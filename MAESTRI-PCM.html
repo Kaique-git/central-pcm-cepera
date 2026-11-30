@@ -8151,14 +8151,31 @@ OMs:\n${JSON.stringify(listaPrompt)}`;
             return Math.round(n);
         }
 
+        function formatarDataBrMaestri(raw) {
+            const s = String(raw || "").trim();
+            if (!s) return "";
+            const mIso = s.match(/^(\d{4})[\-\/](\d{1,2})[\-\/](\d{1,2})/);
+            if (mIso) {
+                return `${mIso[3].padStart(2, "0")}/${mIso[2].padStart(2, "0")}/${mIso[1]}`;
+            }
+            const mBr = s.match(/^(\d{1,2})[\-\/](\d{1,2})[\-\/](\d{2,4})/);
+            if (mBr) {
+                const yy = mBr[3].length === 2 ? `20${mBr[3]}` : mBr[3];
+                return `${mBr[1].padStart(2, "0")}/${mBr[2].padStart(2, "0")}/${yy}`;
+            }
+            return s.slice(0, 10);
+        }
+        window.formatarDataBrMaestri = formatarDataBrMaestri;
+
         function normalizarDataPlanilha(val) {
             if (val === null || val === undefined || val === "") return "";
             if (val instanceof Date && !isNaN(val.getTime())) {
-                const Y = val.getUTCFullYear();
-                const M = String(val.getUTCMonth() + 1).padStart(2, "0");
-                const D = String(val.getUTCDate()).padStart(2, "0");
-                const h = String(val.getUTCHours()).padStart(2, "0");
-                const mi = String(val.getUTCMinutes()).padStart(2, "0");
+                // SheetJS cria Date no fuso local; usar getFullYear/getMonth/getDate evita avanço de +1 dia em UTC-3
+                const Y = val.getFullYear();
+                const M = String(val.getMonth() + 1).padStart(2, "0");
+                const D = String(val.getDate()).padStart(2, "0");
+                const h = String(val.getHours()).padStart(2, "0");
+                const mi = String(val.getMinutes()).padStart(2, "0");
                 return `${Y}-${M}-${D} ${h}:${mi}`;
             }
             const s = String(val).trim();
@@ -8174,6 +8191,14 @@ OMs:\n${JSON.stringify(listaPrompt)}`;
                     const mi = String(dt.getUTCMinutes()).padStart(2, "0");
                     return `${Y}-${M}-${D} ${h}:${mi}`;
                 }
+            }
+            const mIso = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+            if (mIso) {
+                const yy = mIso[1];
+                const mm = mIso[2].padStart(2, "0");
+                const dd = mIso[3].padStart(2, "0");
+                const hm = mIso[4] ? ` ${mIso[4].padStart(2, "0")}:${mIso[5].padStart(2, "0")}` : "";
+                return `${yy}-${mm}-${dd}${hm}`;
             }
             const mBr = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:[ T](\d{1,2}):(\d{2}))?/);
             if (mBr) {
@@ -8479,7 +8504,7 @@ OMs:\n${JSON.stringify(listaPrompt)}`;
                     badge: d.semTempo > 0 ? "ATENÇÃO TEMPO" : "DATAS & TEMPO",
                     cls: d.semTempo > 0 ? "border-amber-200 bg-amber-50/70" : "border-emerald-200 bg-emerald-50/70",
                     bCls: d.semTempo > 0 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800",
-                    titulo: d.dataMin && d.dataMax ? `${d.dataMin.slice(0, 10)} → ${d.dataMax.slice(0, 10)}` : `Ciclo ${preVooEstado.periodoDetectado}`,
+                    titulo: d.dataMin && d.dataMax ? `${formatarDataBrMaestri(d.dataMin)} até ${formatarDataBrMaestri(d.dataMax)}` : `Ciclo ${preVooEstado.periodoDetectado}`,
                     desc: `Tempo médio: ${d.tempoMedioMin} min${d.semTempo > 0 ? ` • ${d.semTempo} OM(s) com 0 min` : " • Todas com duração validada"}.`
                 },
                 {
@@ -9331,7 +9356,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
 
                 const eqCol = lerCampoPlanilha(r, ["Equipe", "equipe", "Descrição (Tipo de serviço de manutenção)", "Tipo de serviço de manutenção"]);
                 const tipoManutCol = lerCampoPlanilha(r, ["Tipo_Manut_ERP", "tipo_manutencao", "Descrição (Tipos de Manutenção)", "Tipos de Manutenção"]);
-                const dataRaw = lerCampoPlanilha(r, ["Data", "data", "Data e hora de conclusão", "Data_Conclusao", "Data e hora de entrada", "Data e hora de cadastro"]);
+                const dataRaw = lerCampoPlanilha(r, ["Data", "data", "Data e hora de entrada", "Data_Entrada", "Data de abertura", "Data e hora de abertura", "Data e hora de cadastro", "Data e hora de conclusão", "Data_Conclusao"]);
 
                 const item = {
                     om: omId,
