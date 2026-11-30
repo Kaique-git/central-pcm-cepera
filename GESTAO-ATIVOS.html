@@ -302,8 +302,7 @@
             box-shadow: none !important;
         }
 
-        /* VIRTUALIZAÇÃO CSS NATIVA P/ ÁRVORE, GRADE E SANEAMENTO */
-        #treeContainer > div,
+        /* VIRTUALIZAÇÃO CSS NATIVA P/ GRADE E SANEAMENTO (Árvore sem content-visibility para preservar scrollTop exato) */
         #gradeTbody > tr,
         #saneamentoContent > div {
             content-visibility: auto;
@@ -3090,6 +3089,7 @@
             const prevTreeScrollTop = box.scrollTop;
             const mainScrollEl = document.getElementById('viewContainer');
             const prevMainScrollTop = mainScrollEl ? mainScrollEl.scrollTop : 0;
+            const prevWinScrollY = window.scrollY || 0;
             const filtrados = getNodesFiltradosArvore();
             const badge = document.getElementById('treeTotalBadge');
             if (badge) badge.innerText = `${filtrados.length} de ${assetNodes.length} registro(s)`;
@@ -3105,11 +3105,6 @@
             }
 
             const tree = construirArvoreMap(filtrados);
-            // Auto-expande primeiro setor na carga inicial se nada estiver aberto
-            if (expandedKeys.size === 0 && !autoExpand) {
-                const firstArea = tree.keys().next().value;
-                if (firstArea) expandedKeys.add(`A|${firstArea}`);
-            }
 
             let html = `<div class="mb-2 px-2.5 py-1.5 rounded-xl bg-sky-50/70 border border-sky-200/70 flex items-center gap-2 text-[10px] font-bold text-sky-800">
                 <svg class="w-3.5 h-3.5 text-sky-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
@@ -3271,9 +3266,11 @@
             box.innerHTML = html;
             box.scrollTop = prevTreeScrollTop;
             if (mainScrollEl) mainScrollEl.scrollTop = prevMainScrollTop;
+            if (prevWinScrollY) window.scrollTo(0, prevWinScrollY);
             requestAnimationFrame(() => {
                 if (box) box.scrollTop = prevTreeScrollTop;
                 if (mainScrollEl) mainScrollEl.scrollTop = prevMainScrollTop;
+                if (prevWinScrollY) window.scrollTo(0, prevWinScrollY);
             });
         }
 
