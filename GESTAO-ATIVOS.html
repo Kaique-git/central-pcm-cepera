@@ -200,6 +200,27 @@
             background: rgba(2, 132, 199, 0.1);
             border-color: rgba(2, 132, 199, 0.35);
         }
+        .tree-row.dragging {
+            opacity: 0.42;
+            background: #e0f2fe;
+            border-color: #38bdf8;
+        }
+        .tree-row.drop-target-active {
+            background: rgba(14, 165, 233, 0.16) !important;
+            border: 1.5px dashed #0284c7 !important;
+            box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14);
+        }
+        .tree-drag-handle {
+            cursor: grab;
+            color: #94a3b8;
+            opacity: 0.55;
+            transition: opacity 0.12s ease, color 0.12s ease;
+        }
+        .tree-row:hover .tree-drag-handle {
+            opacity: 1;
+            color: #0284c7;
+        }
+        .tree-drag-handle:active { cursor: grabbing; }
         .tree-children {
             margin-left: 0.85rem;
             padding-left: 0.65rem;
@@ -994,6 +1015,43 @@
                 <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
                     <button type="button" onclick="fecharModal('modalRenomear')" class="btn-touch bg-slate-100 text-slate-700 text-xs">Cancelar</button>
                     <button type="submit" id="btnConfirmarRenomear" class="btn-pill-dark text-xs">Aplicar em Cascata</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL MOVER NA ÁRVORE (ARRASTAR E SOLTAR SEM PERDER HISTÓRICO) ==================== -->
+    <div id="modalMoverArvoreDrag" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[66] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-sky-600">Reorganização Segura • Histórico Preservado</span>
+                    <h2 id="moverDragTitle" class="text-lg font-extrabold text-slate-900">Mover na Árvore de Ativos</h2>
+                </div>
+                <button type="button" onclick="fecharModal('modalMoverArvoreDrag')" aria-label="Fechar" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div id="moverDragResumo" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-2"></div>
+
+            <form id="formMoverArvoreDrag" class="space-y-3 text-xs">
+                <div id="moverDragSubNomeWrap" hidden class="hidden space-y-1">
+                    <label for="moverDragSubNomeInput" class="block text-[10px] font-extrabold uppercase text-slate-500">Nome do Subconjunto dentro do destino *</label>
+                    <input type="text" id="moverDragSubNomeInput" class="input-clean py-2 text-xs font-bold" placeholder="Ex: Balanças">
+                    <p id="moverDragSubNomeHint" class="text-[11px] text-slate-500 font-medium"></p>
+                </div>
+
+                <label id="moverDragLimparVazioWrap" hidden class="hidden flex items-start gap-2 p-2.5 rounded-xl bg-sky-50/70 border border-sky-200 cursor-pointer">
+                    <input type="checkbox" id="moverDragLimparVazioChk" checked class="mt-0.5 rounded border-sky-300 text-sky-600 focus:ring-sky-500">
+                    <span class="text-[11px] text-sky-900 font-semibold">Remover o registro vazio <strong>"(Subconjunto não definido)"</strong> do conjunto destino após mover.</span>
+                </label>
+
+                <div id="moverDragImpactoBox" class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-semibold"></div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="fecharModal('modalMoverArvoreDrag')" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs">Cancelar</button>
+                    <button type="submit" id="btnConfirmarMoverDrag" class="btn-pill-dark text-xs">Confirmar e Mover</button>
                 </div>
             </form>
         </div>
@@ -3024,6 +3082,7 @@
 
         const CHEVRON_SVG = `<svg class="w-3 h-3 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>`;
         const TRASH_TREE_SVG = `<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>`;
+        const DRAG_GRIP_SVG = `<svg class="w-3 h-3 tree-drag-handle shrink-0" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><circle cx="5.5" cy="3.5" r="1.2"/><circle cx="10.5" cy="3.5" r="1.2"/><circle cx="5.5" cy="8" r="1.2"/><circle cx="10.5" cy="8" r="1.2"/><circle cx="5.5" cy="12.5" r="1.2"/><circle cx="10.5" cy="12.5" r="1.2"/></svg>`;
 
         function renderTree(autoExpand = false) {
             const box = document.getElementById('treeContainer');
@@ -3049,7 +3108,10 @@
                 if (firstArea) expandedKeys.add(`A|${firstArea}`);
             }
 
-            let html = '';
+            let html = `<div class="mb-2 px-2.5 py-1.5 rounded-xl bg-sky-50/70 border border-sky-200/70 flex items-center gap-2 text-[10px] font-bold text-sky-800">
+                <svg class="w-3.5 h-3.5 text-sky-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                <span>Arraste <strong>Conjuntos</strong> ou <strong>Subconjuntos</strong> e solte sobre outro Conjunto ou Equipamento para reorganizar sem perder histórico.</span>
+            </div>`;
             tree.forEach((mMap, area) => {
                 const kA = `A|${area}`;
                 const openA = autoExpand || expandedKeys.has(kA);
@@ -3121,7 +3183,7 @@
                                 const eqJs = JSON.stringify(eq).replace(/"/g, '&quot;');
 
                                 html += `<div>
-                                    <div class="tree-row ${isSelected('equipamento', area, maq, eq) ? 'selected' : ''}" data-tree-sel="${escapeHtml(getTreeSelKey('equipamento', area, maq, eq))}" onclick="selecionarAlvo('equipamento', ${aJs}, ${mJs}, ${eqJs})">
+                                    <div class="tree-row ${isSelected('equipamento', area, maq, eq) ? 'selected' : ''}" data-tree-sel="${escapeHtml(getTreeSelKey('equipamento', area, maq, eq))}" ondragover="onTreeDragOver(event, 'equipamento', ${aJs}, ${mJs}, ${eqJs})" ondragleave="onTreeDragLeave(event)" ondrop="onTreeDrop(event, 'equipamento', ${aJs}, ${mJs}, ${eqJs})" onclick="selecionarAlvo('equipamento', ${aJs}, ${mJs}, ${eqJs})">
                                         <div class="flex items-center gap-1.5 min-w-0">
                                             <span class="tree-chevron ${openE ? 'open' : ''}" onclick="event.stopPropagation(); toggleBranch(${JSON.stringify(kE).replace(/"/g, '&quot;')})">${CHEVRON_SVG}</span>
                                             <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3" stroke-width="2"/></svg>
@@ -3150,8 +3212,9 @@
                                         const cjJs = JSON.stringify(cj).replace(/"/g, '&quot;');
 
                                         html += `<div>
-                                            <div class="tree-row ${isSelected('conjunto', area, maq, eq, cj) ? 'selected' : ''}" data-tree-sel="${escapeHtml(getTreeSelKey('conjunto', area, maq, eq, cj))}" onclick="selecionarAlvo('conjunto', ${aJs}, ${mJs}, ${eqJs}, ${cjJs})">
+                                            <div class="tree-row ${isSelected('conjunto', area, maq, eq, cj) ? 'selected' : ''}" draggable="true" title="Arraste este Conjunto e solte sobre outro Conjunto (para virar Subconjunto) ou sobre outro Equipamento" data-tree-sel="${escapeHtml(getTreeSelKey('conjunto', area, maq, eq, cj))}" ondragstart="onTreeDragStart(event, 'conjunto', ${aJs}, ${mJs}, ${eqJs}, ${cjJs})" ondragend="onTreeDragEnd(event)" ondragover="onTreeDragOver(event, 'conjunto', ${aJs}, ${mJs}, ${eqJs}, ${cjJs})" ondragleave="onTreeDragLeave(event)" ondrop="onTreeDrop(event, 'conjunto', ${aJs}, ${mJs}, ${eqJs}, ${cjJs})" onclick="selecionarAlvo('conjunto', ${aJs}, ${mJs}, ${eqJs}, ${cjJs})">
                                                 <div class="flex items-center gap-1.5 min-w-0">
+                                                    ${DRAG_GRIP_SVG}
                                                     <span class="tree-chevron ${openC ? 'open' : ''}" onclick="event.stopPropagation(); toggleBranch(${JSON.stringify(kC).replace(/"/g, '&quot;')})">${CHEVRON_SVG}</span>
                                                     <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                                                     <span class="text-[11px] font-bold text-slate-700 truncate">${escapeHtml(cj)}</span>
@@ -3172,8 +3235,9 @@
                                                 const stDot = (STATUS_ATIVOS[leaf.status_ativo] || STATUS_ATIVOS['Ativo']).dot;
                                                 const nomeSub = leaf.subconjunto || '(Subconjunto não definido)';
                                                 const nJs = JSON.stringify(leaf.nodeId).replace(/"/g, '&quot;');
-                                                html += `<div class="tree-row ${isSelected('leaf', area, maq, eq, cj, leaf.nodeId) ? 'selected' : ''}" data-tree-sel="${escapeHtml(getTreeSelKey('leaf', area, maq, eq, cj, leaf.nodeId))}" onclick="selecionarAlvo('leaf', ${aJs}, ${mJs}, ${eqJs}, ${cjJs}, ${nJs})">
+                                                html += `<div class="tree-row ${isSelected('leaf', area, maq, eq, cj, leaf.nodeId) ? 'selected' : ''}" draggable="true" title="Arraste este Subconjunto para outro Conjunto ou para um Equipamento" data-tree-sel="${escapeHtml(getTreeSelKey('leaf', area, maq, eq, cj, leaf.nodeId))}" ondragstart="onTreeDragStart(event, 'leaf', ${aJs}, ${mJs}, ${eqJs}, ${cjJs}, ${nJs})" ondragend="onTreeDragEnd(event)" onclick="selecionarAlvo('leaf', ${aJs}, ${mJs}, ${eqJs}, ${cjJs}, ${nJs})">
                                                     <div class="flex items-center gap-1.5 min-w-0">
+                                                        ${DRAG_GRIP_SVG}
                                                         <span class="w-2 h-2 rounded-full ${stDot} shrink-0" title="${escapeHtml(leaf.status_ativo)}"></span>
                                                         <span class="text-[11px] font-semibold ${leaf.subconjunto ? 'text-slate-700' : 'text-slate-400 italic'} truncate">${escapeHtml(nomeSub)}</span>
                                                     </div>
@@ -3203,6 +3267,425 @@
 
             box.innerHTML = html;
         }
+
+        // ================= DRAG & DROP NA ÁRVORE (REORGANIZAÇÃO SEM PERDER HISTÓRICO) =================
+        let treeDragSource = null;
+        let pendingDragMoveCtx = null;
+
+        function limparHighlightDropArvore() {
+            document.querySelectorAll('#treeContainer .tree-row.drop-target-active').forEach(el => el.classList.remove('drop-target-active'));
+            document.querySelectorAll('#treeContainer .tree-row.dragging').forEach(el => el.classList.remove('dragging'));
+        }
+
+        function validarDropArvore(src, dst) {
+            if (!src || !dst) return false;
+            if (src.level === 'conjunto' && dst.level === 'conjunto') {
+                return !(normKey(src.area) === normKey(dst.area) && normKey(src.maquina) === normKey(dst.maquina) && normKey(src.equipamento) === normKey(dst.equipamento) && normKey(src.conjunto) === normKey(dst.conjunto));
+            }
+            if (src.level === 'conjunto' && dst.level === 'equipamento') {
+                return !(normKey(src.area) === normKey(dst.area) && normKey(src.maquina) === normKey(dst.maquina) && normKey(src.equipamento) === normKey(dst.equipamento));
+            }
+            if (src.level === 'leaf' && dst.level === 'conjunto') {
+                return !(normKey(src.area) === normKey(dst.area) && normKey(src.maquina) === normKey(dst.maquina) && normKey(src.equipamento) === normKey(dst.equipamento) && normKey(src.conjunto) === normKey(dst.conjunto));
+            }
+            if (src.level === 'leaf' && dst.level === 'equipamento') {
+                return true;
+            }
+            return false;
+        }
+
+        function sugerirNomeSubconjuntoLimpo(nomeOrigem, nomeConjuntoDestino) {
+            const orig = String(nomeOrigem || '').trim();
+            const dest = String(nomeConjuntoDestino || '').trim();
+            if (!orig || !dest) return orig;
+            const normOrig = normKey(orig);
+            const normDest = normKey(dest);
+            if (normOrig.startsWith(normDest) && orig.length > dest.length) {
+                const resto = orig.slice(dest.length).replace(/^[\s\-–—:\/|>]+/, '').trim();
+                if (resto.length >= 2) return resto;
+            }
+            return orig;
+        }
+
+        window.onTreeDragStart = (event, level, area, maquina, equipamento, conjunto, nodeId = '') => {
+            event.stopPropagation();
+            treeDragSource = { level, area, maquina, equipamento, conjunto, nodeId };
+            try {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', JSON.stringify(treeDragSource));
+            } catch (_) {}
+            event.currentTarget?.classList?.add('dragging');
+        };
+
+        window.onTreeDragEnd = () => {
+            treeDragSource = null;
+            limparHighlightDropArvore();
+        };
+
+        window.onTreeDragOver = (event, dstLevel, area, maquina, equipamento, conjunto = '') => {
+            if (!treeDragSource) return;
+            const dst = { level: dstLevel, area, maquina, equipamento, conjunto };
+            if (!validarDropArvore(treeDragSource, dst)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+            const row = event.currentTarget;
+            if (row && !row.classList.contains('drop-target-active')) {
+                document.querySelectorAll('#treeContainer .tree-row.drop-target-active').forEach(el => {
+                    if (el !== row) el.classList.remove('drop-target-active');
+                });
+                row.classList.add('drop-target-active');
+            }
+        };
+
+        window.onTreeDragLeave = (event) => {
+            const row = event.currentTarget;
+            if (row && !row.contains(event.relatedTarget)) {
+                row.classList.remove('drop-target-active');
+            }
+        };
+
+        window.onTreeDrop = (event, dstLevel, area, maquina, equipamento, conjunto = '') => {
+            event.preventDefault();
+            event.stopPropagation();
+            let src = treeDragSource;
+            if (!src) {
+                try { src = JSON.parse(event.dataTransfer.getData('text/plain') || 'null'); } catch (_) {}
+            }
+            limparHighlightDropArvore();
+            treeDragSource = null;
+            const dst = { level: dstLevel, area, maquina, equipamento, conjunto };
+            if (!validarDropArvore(src, dst)) return;
+            abrirModalConfirmacaoDrag(src, dst);
+        };
+
+        function coletarVinculosExistentesNodes(nodes) {
+            const idSet = new Set();
+            nodes.forEach(n => {
+                if (n.nodeId) idSet.add(String(n.nodeId));
+                if (n.docId) idSet.add(String(n.docId));
+                if (n.isLegacyArray && n.legacyIndex !== undefined) {
+                    idSet.add(`${n.docId}_${n.legacyIndex}`);
+                    idSet.add(`${n.docId}__leg_${n.legacyIndex}`);
+                }
+            });
+            const rotas = listaAgenda.filter(a => a.id_node && idSet.has(String(a.id_node)));
+            const planos = listaChecklists.filter(c => {
+                const { parsedNodeId } = extrairChecklistParse(c);
+                return parsedNodeId && idSet.has(parsedNodeId);
+            });
+            const manuts = listaManutencao.filter(m => m.ativoId && idSet.has(String(m.ativoId)));
+            const rotaIds = new Set(rotas.map(r => r.id));
+            const anoms = listaAnomalias.filter(an => (an.id_node && idSet.has(String(an.id_node))) || (an.id_agenda && rotaIds.has(an.id_agenda)));
+            const docs = listaDocsAtivos.filter(d =>
+                (d.ativoNodeId && idSet.has(String(d.ativoNodeId))) ||
+                nodes.some(n => normKey(d.area) === normKey(n.area) && normKey(d.maquina) === normKey(n.maquina) && normKey(d.equipamento) === normKey(n.equipamento) && normKey(d.conjunto) === normKey(n.conjunto))
+            );
+            const obsols = listaObsPecas.filter(p =>
+                nodes.some(n =>
+                    normKey(p.equipamento || p.maquina) === normKey(n.equipamento) &&
+                    normKey(p.conjunto) === normKey(n.conjunto) &&
+                    (!n.subconjunto || !p.subconjunto || normKey(p.subconjunto) === normKey(n.subconjunto))
+                )
+            );
+            return { idSet, rotas, planos, manuts, anoms, docs, obsols };
+        }
+
+        function abrirModalConfirmacaoDrag(src, dst) {
+            let nodesOrigem = [];
+            if (src.level === 'conjunto') {
+                nodesOrigem = assetNodes.filter(n =>
+                    normKey(n.area) === normKey(src.area) &&
+                    normKey(n.maquina) === normKey(src.maquina) &&
+                    normKey(n.equipamento) === normKey(src.equipamento) &&
+                    normKey(n.conjunto) === normKey(src.conjunto)
+                );
+            } else if (src.level === 'leaf') {
+                const n = assetNodes.find(x => x.nodeId === src.nodeId);
+                if (n) nodesOrigem = [n];
+            }
+            if (!nodesOrigem.length) {
+                showToast("Nenhum registro encontrado para mover.", "error");
+                return;
+            }
+
+            const vinculos = coletarVinculosExistentesNodes(nodesOrigem);
+            const placeholderDestino = dst.level === 'conjunto'
+                ? assetNodes.find(n =>
+                    !n.isLegacyArray &&
+                    normKey(n.area) === normKey(dst.area) &&
+                    normKey(n.maquina) === normKey(dst.maquina) &&
+                    normKey(n.equipamento) === normKey(dst.equipamento) &&
+                    normKey(n.conjunto) === normKey(dst.conjunto) &&
+                    !String(n.subconjunto || '').trim()
+                )
+                : null;
+            const placeholderTemVinculos = placeholderDestino
+                ? (() => {
+                    const v = coletarVinculosExistentesNodes([placeholderDestino]);
+                    return (v.rotas.length + v.planos.length + v.manuts.length + v.anoms.length + v.docs.length + v.obsols.length) > 0;
+                })()
+                : false;
+
+            const isConjToSubSingle = src.level === 'conjunto' && dst.level === 'conjunto' && nodesOrigem.length === 1 && !String(nodesOrigem[0].subconjunto || '').trim();
+            const isLeafToEq = src.level === 'leaf' && dst.level === 'equipamento';
+            const tituloEl = document.getElementById('moverDragTitle');
+            const resumoEl = document.getElementById('moverDragResumo');
+            const subWrap = document.getElementById('moverDragSubNomeWrap');
+            const subInput = document.getElementById('moverDragSubNomeInput');
+            const subHint = document.getElementById('moverDragSubNomeHint');
+            const limparWrap = document.getElementById('moverDragLimparVazioWrap');
+            const limparChk = document.getElementById('moverDragLimparVazioChk');
+            const impBox = document.getElementById('moverDragImpactoBox');
+
+            let acaoTitulo = 'Mover na Árvore de Ativos';
+            let origemLabel = '';
+            let destinoLabel = '';
+            if (src.level === 'conjunto' && dst.level === 'conjunto') {
+                acaoTitulo = 'Aninhar Conjunto como Subconjunto';
+                origemLabel = `Conjunto: <strong>${escapeHtml(src.conjunto)}</strong> (${nodesOrigem.length} registro${nodesOrigem.length > 1 ? 's' : ''})`;
+                destinoLabel = `Dentro do Conjunto: <strong>${escapeHtml(dst.conjunto)}</strong> (${escapeHtml(dst.equipamento)})`;
+            } else if (src.level === 'leaf' && dst.level === 'conjunto') {
+                acaoTitulo = 'Mover Subconjunto para outro Conjunto';
+                origemLabel = `Subconjunto: <strong>${escapeHtml(nodesOrigem[0].subconjunto || src.conjunto)}</strong> (de ${escapeHtml(src.conjunto)})`;
+                destinoLabel = `Para o Conjunto: <strong>${escapeHtml(dst.conjunto)}</strong> (${escapeHtml(dst.equipamento)})`;
+            } else if (isLeafToEq) {
+                acaoTitulo = 'Promover Subconjunto a Conjunto';
+                origemLabel = `Subconjunto: <strong>${escapeHtml(nodesOrigem[0].subconjunto || src.conjunto)}</strong>`;
+                destinoLabel = `Novo Conjunto no Equipamento: <strong>${escapeHtml(dst.equipamento)}</strong>`;
+            } else if (src.level === 'conjunto' && dst.level === 'equipamento') {
+                acaoTitulo = 'Mover Conjunto para outro Equipamento';
+                origemLabel = `Conjunto: <strong>${escapeHtml(src.conjunto)}</strong> (${nodesOrigem.length} registro${nodesOrigem.length > 1 ? 's' : ''})`;
+                destinoLabel = `Para o Equipamento: <strong>${escapeHtml(dst.equipamento)}</strong> (${escapeHtml(dst.maquina)})`;
+            }
+
+            if (tituloEl) tituloEl.innerText = acaoTitulo;
+            if (resumoEl) {
+                resumoEl.innerHTML = `
+                    <div class="flex items-center gap-2 text-slate-700">
+                        <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 font-extrabold text-[10px] uppercase">Origem</span>
+                        <span>${origemLabel}</span>
+                    </div>
+                    <div class="flex items-center gap-2 text-slate-800">
+                        <span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-900 font-extrabold text-[10px] uppercase">Destino</span>
+                        <span>${destinoLabel}</span>
+                    </div>`;
+            }
+
+            if (isConjToSubSingle) {
+                const sugerido = sugerirNomeSubconjuntoLimpo(src.conjunto, dst.conjunto);
+                if (subWrap) { subWrap.hidden = false; subWrap.classList.remove('hidden'); }
+                if (subInput) { subInput.value = sugerido; subInput.required = true; }
+                if (subHint) {
+                    subHint.innerText = sugerido !== src.conjunto
+                        ? `Prefixo redundante "${dst.conjunto}" limpo automaticamente (você pode ajustar o nome se preferir).`
+                        : 'Este conjunto passará a ser um Subconjunto dentro do destino, mantendo o mesmo ID e histórico.';
+                }
+            } else {
+                if (subWrap) { subWrap.hidden = true; subWrap.classList.add('hidden'); }
+                if (subInput) { subInput.value = ''; subInput.required = false; }
+            }
+
+            const podeLimparPlaceholder = Boolean(placeholderDestino && !placeholderTemVinculos && !nodesOrigem.some(n => n.docId === placeholderDestino.docId));
+            if (limparWrap) {
+                limparWrap.hidden = !podeLimparPlaceholder;
+                limparWrap.classList.toggle('hidden', !podeLimparPlaceholder);
+            }
+            if (limparChk) limparChk.checked = podeLimparPlaceholder;
+
+            const partes = [];
+            if (vinculos.rotas.length) partes.push(`${vinculos.rotas.length} rota(s)`);
+            if (vinculos.planos.length) partes.push(`${vinculos.planos.length} checklist(s)`);
+            if (vinculos.manuts.length) partes.push(`${vinculos.manuts.length} preventiva(s)/agendamento(s)`);
+            if (vinculos.anoms.length) partes.push(`${vinculos.anoms.length} anomalia(s)`);
+            if (vinculos.docs.length) partes.push(`${vinculos.docs.length} documento(s)`);
+            if (vinculos.obsols.length) partes.push(`${vinculos.obsols.length} peça(s) de obsolescência`);
+            if (impBox) {
+                impBox.innerHTML = partes.length
+                    ? `<strong>Histórico 100% preservado:</strong> ${nodesOrigem.length} registro(s) na árvore + atualização automática em cascata de <strong>${partes.join(', ')}</strong>.`
+                    : `<strong>Zero perda de dados:</strong> ${nodesOrigem.length} registro(s) será(ão) movido(s) diretamente na base <code>ob_linhas</code> mantendo IDs, atributos técnicos e criticidade.`;
+            }
+
+            pendingDragMoveCtx = {
+                src,
+                dst,
+                nodesOrigem,
+                isConjToSubSingle,
+                isLeafToEq,
+                placeholderDestino: podeLimparPlaceholder ? placeholderDestino : null
+            };
+            abrirModal('modalMoverArvoreDrag');
+            if (isConjToSubSingle) setTimeout(() => subInput?.select(), 80);
+        }
+
+        document.getElementById('formMoverArvoreDrag')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!pendingDragMoveCtx) return;
+            const ctx = pendingDragMoveCtx;
+            const btn = document.getElementById('btnConfirmarMoverDrag');
+            if (btn) { btn.disabled = true; btn.innerText = 'Movendo...'; }
+
+            const autor = (usuarioLogado && (usuarioLogado.nome || usuarioLogado.user)) || 'Admin';
+            const agora = new Date().toISOString();
+            const subNomeEscolhido = ctx.isConjToSubSingle
+                ? (document.getElementById('moverDragSubNomeInput')?.value.trim() || ctx.src.conjunto)
+                : '';
+            const removerPlaceholder = Boolean(ctx.placeholderDestino && document.getElementById('moverDragLimparVazioChk')?.checked);
+
+            try {
+                let lastMovedId = '';
+                let destConjFinal = ctx.dst.conjunto || ctx.src.conjunto;
+
+                for (const node of ctx.nodesOrigem) {
+                    const novoArea = ctx.dst.area;
+                    const novoMaq = ctx.dst.maquina;
+                    const novoEq = ctx.dst.equipamento;
+                    let novoConj = ctx.dst.conjunto;
+                    let novoSub = node.subconjunto || '';
+
+                    if (ctx.src.level === 'conjunto' && ctx.dst.level === 'conjunto') {
+                        novoConj = ctx.dst.conjunto;
+                        if (ctx.isConjToSubSingle) {
+                            novoSub = subNomeEscolhido;
+                        } else if (!String(novoSub).trim()) {
+                            novoSub = sugerirNomeSubconjuntoLimpo(ctx.src.conjunto, ctx.dst.conjunto);
+                        }
+                    } else if (ctx.src.level === 'leaf' && ctx.dst.level === 'conjunto') {
+                        novoConj = ctx.dst.conjunto;
+                        novoSub = String(node.subconjunto || '').trim() || sugerirNomeSubconjuntoLimpo(ctx.src.conjunto, ctx.dst.conjunto);
+                    } else if (ctx.isLeafToEq) {
+                        novoConj = String(node.subconjunto || '').trim() || ctx.src.conjunto;
+                        novoSub = '';
+                    } else if (ctx.src.level === 'conjunto' && ctx.dst.level === 'equipamento') {
+                        novoConj = ctx.src.conjunto;
+                    }
+                    destConjFinal = novoConj;
+
+                    const patch = {
+                        setor: novoArea,
+                        area: novoArea,
+                        maquina: novoMaq,
+                        equipamento: novoEq,
+                        conjunto: novoConj,
+                        subconjunto: novoSub,
+                        atualizado_por: autor,
+                        atualizado_em: agora
+                    };
+
+                    let targetDocId = node.docId;
+                    let oldIds = [node.nodeId, node.docId].filter(Boolean);
+
+                    if (node.isLegacyArray) {
+                        const rawEntry = rawLinhasDocs.find(d => d.id === node.docId);
+                        const novoRef = await addDoc(refLinhas, {
+                            ...patch,
+                            tag: node.tag || '',
+                            criticidade: node.criticidade || '',
+                            criticidade_linha: node.criticidade_linha || '',
+                            periodicidade_preventiva: node.periodicidade_preventiva || '',
+                            periodicidade_semanas: node.periodicidade_semanas || 0,
+                            disciplina: node.disciplina || '',
+                            fabricante: node.fabricante || '',
+                            modelo: node.modelo || '',
+                            serie: node.serie || '',
+                            numeroSerie: node.serie || '',
+                            ano_fabricacao: node.ano_fabricacao || '',
+                            status_ativo: node.status_ativo || 'Ativo',
+                            inspecao_ativa: Boolean(node.inspecao_ativa),
+                            inspecao_conjunto_ativa: Boolean(node.inspecao_conjunto_ativa),
+                            padrinho_mec: node.padrinho_mec || '',
+                            padrinho_ele: node.padrinho_ele || '',
+                            observacoes_tecnicas: node.observacoes_tecnicas || '',
+                            origem_cadastro: 'gestao_ativos_drag',
+                            migrado_de_docId: node.docId,
+                            criado_em: agora
+                        });
+                        targetDocId = novoRef.id;
+                        oldIds = [`${node.docId}_${node.legacyIndex}`, `${node.docId}__leg_${node.legacyIndex}`];
+                        if (rawEntry && Array.isArray(rawEntry.data.conjuntos) && rawEntry.data.conjuntos.length === 1) {
+                            oldIds.push(node.docId);
+                        }
+                        if (rawEntry && Array.isArray(rawEntry.data.conjuntos)) {
+                            await atualizarArrayLegadoAposRemocao(rawEntry, node.legacyIndex);
+                        }
+                    } else {
+                        await updateDoc(doc(db, "ob_linhas", node.docId), patch);
+                    }
+                    lastMovedId = targetDocId;
+
+                    const targetNodeObj = { ...node, ...patch, nodeId: targetDocId, docId: targetDocId, isLegacyArray: false };
+                    await migrarReferenciasAtivo(oldIds, targetNodeObj, { updateNames: true });
+
+                    // Cascata em Documentos Técnicos (docs_ativos e docs_revisoes)
+                    const idSet = new Set(oldIds.map(String));
+                    const docsAfetados = listaDocsAtivos.filter(d =>
+                        (d.ativoNodeId && idSet.has(String(d.ativoNodeId))) ||
+                        (normKey(d.area) === normKey(node.area) && normKey(d.maquina) === normKey(node.maquina) && normKey(d.equipamento) === normKey(node.equipamento) && normKey(d.conjunto) === normKey(node.conjunto))
+                    );
+                    const masterIds = new Set(docsAfetados.map(d => d.id));
+                    for (const dRec of docsAfetados) {
+                        const updDoc = { ...dRec, area: novoArea, maquina: novoMaq, equipamento: novoEq, conjunto: novoConj };
+                        await updateDoc(doc(db, "docs_ativos", dRec.id), {
+                            ativoNodeId: targetDocId,
+                            area: novoArea,
+                            maquina: novoMaq,
+                            equipamento: novoEq,
+                            conjunto: novoConj,
+                            sharepointPastaSugerida: construirPastaSugeridaDocGa(updDoc.categoria, novoArea, novoMaq, novoEq),
+                            searchText: construirSearchTextDocGa(updDoc),
+                            atualizado_em: agora
+                        });
+                    }
+                    for (const rRec of listaDocsRevisoes.filter(r => masterIds.has(r.docMasterId))) {
+                        await updateDoc(doc(db, "docs_revisoes", rRec.id), {
+                            area: novoArea,
+                            maquina: novoMaq,
+                            equipamento: novoEq,
+                            conjunto: novoConj,
+                            sharepointPastaSugerida: construirPastaSugeridaDocGa(rRec.categoria, novoArea, novoMaq, novoEq)
+                        });
+                    }
+
+                    // Cascata em Obsolescência (ob_equipamentos)
+                    const obsAfetadas = listaObsPecas.filter(p =>
+                        normKey(p.equipamento || p.maquina) === normKey(node.equipamento) &&
+                        normKey(p.conjunto) === normKey(node.conjunto) &&
+                        (!node.subconjunto || !p.subconjunto || normKey(p.subconjunto) === normKey(node.subconjunto))
+                    );
+                    for (const obs of obsAfetadas) {
+                        await updateDoc(doc(db, "ob_equipamentos", obs.id), {
+                            setor: novoArea,
+                            area: novoArea,
+                            maquina: novoMaq,
+                            equipamento: novoEq,
+                            conjunto: novoConj,
+                            subconjunto: novoSub || obs.subconjunto || '',
+                            atualizado_em: agora
+                        });
+                    }
+                }
+
+                if (removerPlaceholder && ctx.placeholderDestino?.docId) {
+                    await deleteDoc(doc(db, "ob_linhas", ctx.placeholderDestino.docId));
+                }
+
+                expandedKeys.add(`A|${ctx.dst.area}`);
+                expandedKeys.add(`M|${ctx.dst.area}|${ctx.dst.maquina}`);
+                expandedKeys.add(`E|${ctx.dst.area}|${ctx.dst.maquina}|${ctx.dst.equipamento}`);
+                if (destConjFinal) expandedKeys.add(`C|${ctx.dst.area}|${ctx.dst.maquina}|${ctx.dst.equipamento}|${destConjFinal}`);
+
+                selectedTarget = ctx.nodesOrigem.length === 1 && lastMovedId
+                    ? { level: 'leaf', area: ctx.dst.area, maquina: ctx.dst.maquina, equipamento: ctx.dst.equipamento, conjunto: destConjFinal, nodeId: lastMovedId }
+                    : { level: 'conjunto', area: ctx.dst.area, maquina: ctx.dst.maquina, equipamento: ctx.dst.equipamento, conjunto: destConjFinal, nodeId: '' };
+
+                fecharModal('modalMoverArvoreDrag');
+                pendingDragMoveCtx = null;
+                showToast(`Movido com sucesso para "${destConjFinal}" com histórico preservado!`);
+            } catch (err) {
+                showToast("Erro ao mover ativo na árvore.", "error");
+            }
+            if (btn) { btn.disabled = false; btn.innerText = 'Confirmar e Mover'; }
+        });
 
         // ================= AGENDAMENTO DIRETO DO CONJUNTO =================
         function formatDataBr360(val) {
@@ -7524,7 +8007,7 @@
         // ================= ATALHOS DE TECLADO =================
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
-                ['deleteOverlay', 'modalAdminMasterAtivos', 'modalAgendarConjunto', 'modalImportCsv', 'modalRenomear', 'modalClonar', 'modalNovoAtivo', 'modalEspacoUsuario', 'modalAtalhos'].forEach(fecharModal);
+                ['deleteOverlay', 'modalAdminMasterAtivos', 'modalAgendarConjunto', 'modalImportCsv', 'modalMoverArvoreDrag', 'modalRenomear', 'modalClonar', 'modalNovoAtivo', 'modalEspacoUsuario', 'modalAtalhos'].forEach(fecharModal);
                 return;
             }
             if ((e.ctrlKey || e.metaKey) && (e.key === '?' || e.key === '/')) {
@@ -7545,7 +8028,7 @@
                 if (k === '4') { e.preventDefault(); switchView('saneamento'); return; }
             }
             if (e.ctrlKey || e.altKey || e.metaKey) return;
-            const algumModal = ['deleteOverlay', 'modalAdminMasterAtivos', 'modalAgendarConjunto', 'modalImportCsv', 'modalRenomear', 'modalClonar', 'modalNovoAtivo', 'modalEspacoUsuario', 'modalAtalhos']
+            const algumModal = ['deleteOverlay', 'modalAdminMasterAtivos', 'modalAgendarConjunto', 'modalImportCsv', 'modalMoverArvoreDrag', 'modalRenomear', 'modalClonar', 'modalNovoAtivo', 'modalEspacoUsuario', 'modalAtalhos']
                 .some(id => { const el = document.getElementById(id); return el && !el.hidden; });
             if (!algumModal && (e.key === 'n' || e.key === 'N')) {
                 e.preventDefault();
