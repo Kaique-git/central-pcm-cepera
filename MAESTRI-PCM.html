@@ -2410,6 +2410,42 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL: JUSTIFICATIVA DE DESCARTE DE AÇÃO AQF ==================== -->
+    <div id="modalJustificarDescarteAcaoAqf" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/50 z-[83] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl p-6 shadow-2xl border border-rose-200 space-y-4">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div class="flex items-start gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 border border-rose-200 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-rose-600">Rastreabilidade do Plano de Ação</span>
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Justificar Exclusão da Ação</h2>
+                    </div>
+                </div>
+                <button type="button" onclick="fecharModal('modalJustificarDescarteAcaoAqf')" aria-label="Fechar" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form onsubmit="confirmarDescarteAcaoAqf(event)" class="space-y-3 text-xs">
+                <input type="hidden" id="descarteAcaoEstudoId">
+                <input type="hidden" id="descarteAcaoId">
+                <div id="descarteAcaoResumoBox" class="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-slate-700 font-semibold leading-relaxed"></div>
+                <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-900">
+                    Esta ação <strong>não será apagada do histórico</strong>: ela permanecerá visível no estudo como não seguida, registrando seu nome e a justificativa abaixo.
+                </div>
+                <div>
+                    <label for="descarteAcaoJustificativa" class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Justificativa técnica (Obrigatória) *</label>
+                    <textarea id="descarteAcaoJustificativa" rows="3" required minlength="5" class="input-clean py-2 text-xs font-medium" placeholder="Ex.: Equipamento já possui gabarito instalado na última revisão; ação coberta por preventiva semanal..."></textarea>
+                </div>
+                <div class="flex gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="fecharModal('modalJustificarDescarteAcaoAqf')" class="btn-touch bg-slate-100 text-slate-700 flex-1 justify-center text-xs">Cancelar</button>
+                    <button type="submit" class="btn-touch bg-rose-600 hover:bg-rose-700 text-white flex-1 justify-center text-xs shadow-sm">Confirmar e Justificar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- ==================== MODAL CONFIRMAÇÃO EXCLUSÃO ==================== -->
     <div id="deleteOverlay" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/60 z-[75] flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
@@ -12651,13 +12687,60 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             showToast(idx >= 0 ? "Ação atualizada no Estudo AQF!" : "Nova ação adicionada ao Plano de Ação AQF!", "success");
         };
 
-        window.removerAcaoAqf = async (estudoId, acaoId) => {
+        window.removerAcaoAqf = (estudoId, acaoId) => {
+            const est = estudosAqf.find(x => x.id === estudoId);
+            if (!est) return;
+            const ac = (est.plano_acao || []).find(a => a.id === acaoId);
+            if (!ac) return;
+            document.getElementById("descarteAcaoEstudoId").value = estudoId;
+            document.getElementById("descarteAcaoId").value = acaoId;
+            const box = document.getElementById("descarteAcaoResumoBox");
+            if (box) {
+                box.innerHTML = `<div class="text-[10px] font-extrabold uppercase text-slate-500 mb-0.5">${escapeHtml(est.ativo || "Ativo")} • ${escapeHtml(ac.tipo || "AÇÃO")}</div><div class="text-xs font-extrabold text-slate-900">${escapeHtml(ac.titulo || "Ação")}</div><div class="text-[11px] font-medium text-slate-600 mt-1">${escapeHtml(ac.procedimento || "")}</div>`;
+            }
+            const inp = document.getElementById("descarteAcaoJustificativa");
+            if (inp) {
+                inp.value = ac.descartada_justificativa || "";
+                setTimeout(() => inp.focus(), 60);
+            }
+            abrirModal("modalJustificarDescarteAcaoAqf");
+        };
+
+        window.confirmarDescarteAcaoAqf = async (event) => {
+            event.preventDefault();
+            const estudoId = document.getElementById("descarteAcaoEstudoId")?.value;
+            const acaoId = document.getElementById("descarteAcaoId")?.value;
+            const justificativa = (document.getElementById("descarteAcaoJustificativa")?.value || "").trim();
+            if (justificativa.length < 5) {
+                showToast("Informe uma justificativa técnica com pelo menos 5 caracteres.", "error");
+                return;
+            }
             const est = estudosAqf.find(x => x.id === estudoId);
             if (!est) return;
             const copia = JSON.parse(JSON.stringify(est));
-            copia.plano_acao = (copia.plano_acao || []).filter(a => a.id !== acaoId);
+            const alvo = (copia.plano_acao || []).find(a => a.id === acaoId);
+            if (!alvo) return;
+            alvo.descartada = true;
+            alvo.descartada_por = usuarioLogado?.nome || usuarioLogado?.user || "Usuário";
+            alvo.descartada_cargo = usuarioLogado?.role || "";
+            alvo.descartada_em = new Date().toISOString();
+            alvo.descartada_justificativa = justificativa;
+            fecharModal("modalJustificarDescarteAcaoAqf");
             await salvarEstudoAqfPersistente(copia);
-            showToast("Ação removida do Plano de Ação.", "info");
+            showToast("Ação mantida no histórico como não seguida com justificativa registrada.", "info");
+        };
+
+        window.restaurarAcaoAqf = async (estudoId, acaoId) => {
+            const est = estudosAqf.find(x => x.id === estudoId);
+            if (!est) return;
+            const copia = JSON.parse(JSON.stringify(est));
+            const alvo = (copia.plano_acao || []).find(a => a.id === acaoId);
+            if (!alvo) return;
+            alvo.descartada = false;
+            alvo.restaurada_por = usuarioLogado?.nome || usuarioLogado?.user || "Usuário";
+            alvo.restaurada_em = new Date().toISOString();
+            await salvarEstudoAqfPersistente(copia);
+            showToast("Ação restaurada para o Plano de Ação ativo.", "success");
         };
 
         // VIEW 6: NÓ 8 & NÓ 9 — ESTUDOS AQF COMPLETOS & FLUXO PARALELO DE APROVAÇÃO
@@ -13077,12 +13160,12 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     <div class="p-4 rounded-2xl ${st.liberado ? "bg-emerald-50/70 border border-emerald-200" : "bg-slate-50 border border-slate-200"} space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
-                                <span class="text-[11px] font-extrabold uppercase tracking-wider ${st.liberado ? "text-emerald-800" : "text-slate-800"}">5. Plano de Ação Completo 5W2H (${acoes.length} ações) — Nó 9</span>
-                                <p class="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5 flex-wrap">${st.liberado ? `${SVG_ICO.check}<span>Estudo 100% aprovado! Edite se necessário e dispare cada ação em 1 clique para Preventivas, Rota ou Agenda.</span>` : `${SVG_ICO.lock}<span>Você já pode editar, adicionar ou remover ações. Os botões de envio aos módulos serão liberados automaticamente após todas as aprovações.</span>`}</p>
+                                <span class="text-[11px] font-extrabold uppercase tracking-wider ${st.liberado ? "text-emerald-800" : "text-slate-800"}">5. Plano de Ação Completo 5W2H (${(() => { const descCnt = acoes.filter(a => a.descartada).length; return descCnt ? `${acoes.length - descCnt} ativas • ${descCnt} apagada(s)/justificada(s)` : `${acoes.length} ações`; })()}) — Nó 9</span>
+                                <p class="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5 flex-wrap">${st.liberado ? `${SVG_ICO.check}<span>Estudo 100% aprovado! Edite se necessário e dispare cada ação em 1 clique para Preventivas, Rota ou Agenda.</span>` : `${SVG_ICO.lock}<span>Você já pode editar, adicionar ou justificar a não execução de ações. Os botões de envio aos módulos serão liberados após todas as aprovações.</span>`}</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <button type="button" onclick="abrirModalEditarAcaoAqf('${est.id}', '')" class="btn-touch bg-white hover:bg-sky-50 text-sky-800 border border-sky-200 text-xs py-1.5 px-3">${SVG_ICO.plus}<span>Adicionar Ação</span></button>
-                                ${st.liberado && acoes.some(a => !a.enviada_em) ? `<button type="button" onclick="desdobrarTodasAcoesAprovadasAqf('${est.id}')" class="btn-touch bg-emerald-600 hover:bg-emerald-700 text-white text-xs py-1.5 px-3 shadow-xs">${SVG_ICO.bolt}<span>Enviar Todas Pendentes</span></button>` : ""}
+                                ${st.liberado && acoes.some(a => !a.descartada && !a.enviada_em) ? `<button type="button" onclick="desdobrarTodasAcoesAprovadasAqf('${est.id}')" class="btn-touch bg-emerald-600 hover:bg-emerald-700 text-white text-xs py-1.5 px-3 shadow-xs">${SVG_ICO.bolt}<span>Enviar Todas Pendentes</span></button>` : ""}
                             </div>
                         </div>
 
@@ -13090,30 +13173,46 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                             ${acoes.map((ac, aIdx) => {
                                 const dInfo = destLabels[ac.destino_portal] || destLabels.AGENDA_PCM;
                                 const tCls = tipoBadgeCls[ac.tipo] || "bg-slate-100 text-slate-700";
+                                const descartada = Boolean(ac.descartada);
                                 const enviada = Boolean(ac.enviada_em);
                                 const dtEnv = ac.enviada_em ? new Date(ac.enviada_em).toLocaleDateString("pt-BR") : "";
+                                const dtDesc = ac.descartada_em ? new Date(ac.descartada_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
                                 return `
-                                <div class="p-4 rounded-2xl bg-white border ${enviada ? "border-emerald-300" : "border-slate-200"} flex flex-col justify-between gap-3 text-xs shadow-2xs">
+                                <div data-acao-id="${escapeHtml(ac.id)}" class="p-4 rounded-2xl ${descartada ? "bg-rose-50/40 border-2 border-dashed border-rose-300" : `bg-white border ${enviada ? "border-emerald-300" : "border-slate-200"}`} flex flex-col justify-between gap-3 text-xs shadow-2xs">
                                     <div class="space-y-1.5">
                                         <div class="flex flex-wrap items-center justify-between gap-1.5">
                                             <div class="flex flex-wrap items-center gap-1.5">
-                                                <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold ${tCls}">${escapeHtml(ac.tipo || "AÇÃO")}</span>
+                                                ${descartada ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold uppercase">${SVG_ICO.xCircle}<span>Apagada / Não Seguida</span></span>` : `<span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold ${tCls}">${escapeHtml(ac.tipo || "AÇÃO")}</span>`}
                                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[9px] font-extrabold">${SVG_ICO.clock}<span>${escapeHtml(ac.prazo || "7 dias")}</span></span>
                                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[9px] font-extrabold">${SVG_ICO.user}<span>${escapeHtml(ac.responsavel_funcao || ac.equipe)}</span></span>
                                             </div>
                                             <div class="inline-flex items-center gap-1">
-                                                <button type="button" onclick="abrirModalEditarAcaoAqf('${est.id}', '${ac.id}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-900 text-[10px] font-extrabold" title="Editar esta ação">${SVG_ICO.edit}<span>Editar</span></button>
-                                                <button type="button" onclick="removerAcaoAqf('${est.id}', '${ac.id}')" class="inline-flex items-center justify-center px-1.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 text-[10px] font-extrabold" title="Remover ação" aria-label="Remover ação">${SVG_ICO.trash}</button>
+                                                ${descartada ? `
+                                                    <button type="button" onclick="removerAcaoAqf('${est.id}', '${ac.id}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold" title="Editar justificativa">${SVG_ICO.edit}<span>Justificativa</span></button>
+                                                    <button type="button" onclick="restaurarAcaoAqf('${est.id}', '${ac.id}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-extrabold" title="Restaurar esta ação para o plano ativo">${SVG_ICO.refresh}<span>Restaurar</span></button>
+                                                ` : `
+                                                    <button type="button" onclick="abrirModalEditarAcaoAqf('${est.id}', '${ac.id}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-900 text-[10px] font-extrabold" title="Editar esta ação">${SVG_ICO.edit}<span>Editar</span></button>
+                                                    <button type="button" onclick="removerAcaoAqf('${est.id}', '${ac.id}')" class="inline-flex items-center justify-center px-1.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 text-[10px] font-extrabold" title="Descartar ação com justificativa" aria-label="Descartar ação com justificativa">${SVG_ICO.trash}</button>
+                                                `}
                                             </div>
                                         </div>
-                                        <div class="font-extrabold text-slate-900 leading-snug">${aIdx + 1}. ${escapeHtml(ac.titulo)}</div>
-                                        <div class="text-[11px] font-medium text-slate-600 leading-relaxed">${escapeHtml(ac.procedimento)}</div>
+                                        <div class="font-extrabold leading-snug ${descartada ? "line-through text-slate-500" : "text-slate-900"}">${aIdx + 1}. ${escapeHtml(ac.titulo)}</div>
+                                        <div class="text-[11px] font-medium leading-relaxed ${descartada ? "text-slate-500" : "text-slate-600"}">${escapeHtml(ac.procedimento)}</div>
                                         ${ac.part_numbers && ac.part_numbers !== "—" ? `<div class="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold text-indigo-800 bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-200">${SVG_ICO.wrench}<span>Peças / PN: ${escapeHtml(ac.part_numbers)}</span></div>` : ""}
                                         <div class="text-[10px] font-semibold text-slate-500"><strong>Causa:</strong> ${escapeHtml(ac.causa_vinculada || "—")} • <strong>Destino:</strong> ${escapeHtml(dInfo.txt)} (${escapeHtml(ac.periodicidade || "Pontual")}, ${ac.duracao_min || 60} min)</div>
+                                        ${descartada ? `
+                                            <div class="mt-2 p-3 rounded-xl bg-rose-100/80 border border-rose-300 space-y-1 text-[11px] text-rose-950">
+                                                <div class="font-extrabold">Apagado por: <span>${escapeHtml(ac.descartada_por || "Usuário")}</span>${ac.descartada_cargo ? ` <span class="font-semibold text-rose-800">(${escapeHtml(ac.descartada_cargo)})</span>` : ""}${dtDesc ? ` <span class="font-semibold text-rose-800">• ${escapeHtml(dtDesc)}</span>` : ""}</div>
+                                                <div class="font-semibold leading-snug"><strong>Justificativa:</strong> ${escapeHtml(ac.descartada_justificativa || "Não informada.")}</div>
+                                            </div>` : ""}
                                     </div>
 
-                                    <div class="pt-2 border-t border-slate-100">
-                                        ${!st.liberado ? `
+                                    <div class="pt-2 border-t ${descartada ? "border-rose-200" : "border-slate-100"}">
+                                        ${descartada ? `
+                                            <div class="w-full py-2 px-3 rounded-xl bg-rose-100/60 text-rose-800 font-extrabold text-[11px] flex items-center justify-center gap-1.5">
+                                                ${SVG_ICO.info}<span>Não será dada sequência — mantida no histórico com justificativa</span>
+                                            </div>
+                                        ` : !st.liberado ? `
                                             <button type="button" disabled class="w-full py-2 px-3 rounded-xl bg-slate-200 text-slate-500 font-extrabold text-[11px] cursor-not-allowed flex items-center justify-center gap-1.5" title="Bloqueado até aprovação paralela de todos os signatários (${faltantesNomes})">
                                                 ${SVG_ICO.lock}<span>Bloqueado — Aguardando Aprovação (${st.aprovados}/${st.total})</span>
                                             </button>
@@ -13227,6 +13326,10 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             }
             const ac = (est.plano_acao || []).find(a => a.id === acaoId);
             if (!ac) return;
+            if (ac.descartada) {
+                showToast("Esta ação foi marcada como não seguida com justificativa. Restaure-a caso deseje enviar ao módulo.", "info");
+                return;
+            }
             const hojeIso = new Date().toISOString().slice(0, 10);
             const descCompleta = `${ac.procedimento}${ac.part_numbers && ac.part_numbers !== "—" ? `\nPeças / Part Numbers: ${ac.part_numbers}` : ""}\nCausa Raiz (AQF): ${ac.causa_vinculada || est.causa_raiz || ""}`;
 
@@ -13315,9 +13418,9 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             const est = estudosAqf.find(e => e.id === estudoId);
             if (!est) return;
             if (!calcularStatusAprovacaoEstudo(est).liberado) {
-                return showToast("🔒 Estudo ainda não possui 100% de aprovação.", "error");
+                return showToast("Estudo ainda não possui 100% de aprovação.", "error");
             }
-            const pendentes = (est.plano_acao || []).filter(a => !a.enviada_em);
+            const pendentes = (est.plano_acao || []).filter(a => !a.descartada && !a.enviada_em);
             for (const ac of pendentes) {
                 await executarAcaoPlanejador1Clique(estudoId, ac.id);
             }
@@ -13386,7 +13489,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 `INTERPRETAÇÃO: ${mttrObj.interpretacao || ""}`,
                 ``,
                 `## 5. Plano de Ação`,
-                ...(est.plano_acao || []).map(a => `${a.titulo}${a.part_numbers && a.part_numbers !== "—" ? ` [PN: ${a.part_numbers}]` : ""} | ${a.responsavel_funcao || a.equipe} | ${a.prazo} | ${a.tipo} | ${a.causa_vinculada || ""}`),
+                ...(est.plano_acao || []).map(a => `${a.descartada ? "[APAGADA / NÃO SEGUIDA] " : ""}${a.titulo}${a.part_numbers && a.part_numbers !== "—" ? ` [PN: ${a.part_numbers}]` : ""} | ${a.responsavel_funcao || a.equipe} | ${a.prazo} | ${a.tipo} | ${a.causa_vinculada || ""}${a.descartada ? ` | Apagado por: ${a.descartada_por || "Usuário"} — Justificativa: ${a.descartada_justificativa || ""}` : ""}`),
                 ``,
                 `## 6. Sugestões e Melhorias`,
                 ...(est.sugestoes_melhorias || []).map((m, i) => `SUGESTÃO ${m.numero || (i + 1)}: ${m.titulo} — ${m.descricao}${m.impacto_esperado ? ` (Impacto: ${m.impacto_esperado})` : ""}`),
@@ -13523,7 +13626,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 <div class="box">
                     <div class="sec-title">5. Plano de Ação 5W2H (${(est.plano_acao || []).length} Ações)</div>
                     <table><thead><tr><th>Ação &amp; Procedimento / Peças</th><th>Resp.</th><th>Prazo</th><th>Tipo</th><th>Causa Vinculada</th></tr></thead>
-                    <tbody>${(est.plano_acao || []).map(p => `<tr><td><strong>${escapeHtml(p.titulo)}</strong><br>${escapeHtml(p.procedimento)}${p.part_numbers && p.part_numbers !== "—" ? `<br><em>PN: ${escapeHtml(p.part_numbers)}</em>` : ""}</td><td>${escapeHtml(p.responsavel_funcao || p.equipe)}</td><td>${escapeHtml(p.prazo)}</td><td>${escapeHtml(p.tipo)}</td><td>${escapeHtml(p.causa_vinculada || "")}</td></tr>`).join("")}</tbody></table>
+                    <tbody>${(est.plano_acao || []).map(p => `<tr${p.descartada ? ' style="background:#fff1f2;color:#881337"' : ""}><td><strong${p.descartada ? ' style="text-decoration:line-through"' : ""}>${escapeHtml(p.titulo)}</strong><br>${escapeHtml(p.procedimento)}${p.part_numbers && p.part_numbers !== "—" ? `<br><em>PN: ${escapeHtml(p.part_numbers)}</em>` : ""}${p.descartada ? `<br><strong>APAGADA / NÃO SEGUIDA — Apagado por: ${escapeHtml(p.descartada_por || "Usuário")} • Justificativa:</strong> ${escapeHtml(p.descartada_justificativa || "")}` : ""}</td><td>${escapeHtml(p.responsavel_funcao || p.equipe)}</td><td>${escapeHtml(p.prazo)}</td><td>${escapeHtml(p.descartada ? "NÃO SEGUIDA" : p.tipo)}</td><td>${escapeHtml(p.causa_vinculada || "")}</td></tr>`).join("")}</tbody></table>
                 </div>
 
                 <div class="box">
@@ -14695,6 +14798,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     "modalPreProcessamentoErp",
                     "modalEditarAcaoAqf",
                     "modalParecerAprovacaoAqf",
+                    "modalJustificarDescarteAcaoAqf",
                     "deleteOverlay"
                 ].forEach(fecharModal);
             } else if (e.altKey && (e.key === "u" || e.key === "U")) {
