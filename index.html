@@ -635,13 +635,15 @@
 
     <!-- ==================== MODAL ADMIN MASTER (SENHA OCULTA) ==================== -->
     <div id="modalAdminMaster" role="dialog" aria-modal="true" class="fixed inset-0 bg-slate-900/65 backdrop-blur-sm z-[85] hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-white w-full sm:max-w-md sm:rounded-3xl rounded-t-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
+        <div class="bg-white w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
                     <span class="text-[10px] font-extrabold uppercase tracking-widest text-rose-600">Segurança Avançada • PCM</span>
                     <h2 class="text-lg font-extrabold text-slate-900">Modo Admin Master</h2>
                 </div>
-                <button type="button" onclick="fecharModal('modalAdminMaster')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+                <button type="button" onclick="fecharModal('modalAdminMaster')" aria-label="Fechar" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
             </div>
 
             <div id="masterStatusBannerCentral" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1"></div>
@@ -655,6 +657,23 @@
             </form>
 
             <div id="secMasterAtivoCentral" class="hidden space-y-4 text-xs">
+                <!-- LINK DA HOSPEDAGEM & E-MAIL DINÂMICO DE ACESSO -->
+                <div class="p-3.5 rounded-2xl bg-emerald-50/75 border border-emerald-200 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="font-extrabold text-emerald-900 uppercase text-[10px] tracking-wider">Link Oficial do Sistema &amp; E-mail Dinâmico</div>
+                        <span id="badgeHostingUrlStatus" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-extrabold">Sincronizado</span>
+                    </div>
+                    <p class="text-[11px] text-emerald-900/80 font-medium">Defina o endereço oficial da hospedagem (se mudar no futuro para Azure ou novo domínio, basta atualizar aqui) e gere o e-mail pronto de acesso com pré-visualização ao vivo.</p>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="inpPortalHostingUrl" placeholder="https://central-pcm-cepera..." class="input-clean py-2 text-xs font-mono flex-1">
+                        <button type="button" id="btnSalvarHostingUrl" onclick="salvarLinkHospedagemMaster()" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-xs py-2 px-3.5 shrink-0">Salvar Link</button>
+                    </div>
+                    <button type="button" onclick="abrirModalEmailConviteSistema()" class="btn-touch bg-slate-900 hover:bg-slate-800 text-white w-full py-2.5 text-xs shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                        <span>Montar &amp; Pré-visualizar E-mail de Acesso</span>
+                    </button>
+                </div>
+
                 <div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 space-y-2">
                     <div class="font-extrabold text-sky-900 uppercase text-[10px] tracking-wider">Módulo de Documentos • Fluxo de Aprovação &amp; Taxonomia Master</div>
                     <p class="text-[11px] text-sky-800 font-medium">Configure quais usuários cadastrados devem aprovar documentos antes do lançamento ou cadastre novas Categorias, Subtipos e Disciplinas.</p>
@@ -673,6 +692,119 @@
 
                 <button type="button" onclick="travarAdminMasterCentral()" class="btn-touch bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 w-full py-2.5 text-xs">
                     Travar Modo Admin Master Nesta Sessão
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: E-MAIL DINÂMICO DE ACESSO AO SISTEMA (PRÉ-VISUALIZAÇÃO AO VIVO) ==================== -->
+    <div id="modalEmailConviteSistema" role="dialog" aria-modal="true" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-[90] hidden flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+        <div class="bg-white w-full sm:max-w-6xl sm:rounded-3xl rounded-t-3xl shadow-2xl border border-slate-200 max-h-[94vh] flex flex-col overflow-hidden">
+            <div class="px-5 sm:px-7 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold uppercase tracking-wider">Comunicação PCM Cepêra</span>
+                        <span id="conviteWebhookStatusBadge" class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-extrabold">Verificando Power Automate...</span>
+                    </div>
+                    <h2 class="text-lg font-extrabold text-slate-900 mt-0.5">E-mail Dinâmico de Acesso ao Sistema — Pré-visualização ao Vivo</h2>
+                </div>
+                <button type="button" onclick="fecharModal('modalEmailConviteSistema')" aria-label="Fechar" class="w-9 h-9 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- COLUNA ESQUERDA: CONFIGURAÇÃO DINÂMICA -->
+                <div class="lg:col-span-5 space-y-3.5 text-xs">
+                    <div>
+                        <label for="conviteLinkBase" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Link da Hospedagem do Sistema *</label>
+                        <div class="flex gap-1.5">
+                            <input type="url" id="conviteLinkBase" oninput="atualizarPreviaEmailConvite()" class="input-clean py-2 text-xs font-mono flex-1" placeholder="https://...">
+                            <button type="button" onclick="salvarLinkHospedagemMaster(true)" title="Salvar este link como oficial no banco" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-extrabold text-[11px] shrink-0">Salvar</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="conviteUsuarioSelect" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Selecionar Usuário Cadastrado</label>
+                            <select id="conviteUsuarioSelect" onchange="aplicarUsuarioNoConviteEmail()" class="input-clean py-2 text-xs font-bold">
+                                <option value="">— Personalizado / Equipe —</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="conviteModuloDestino" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Direcionar para Módulo</label>
+                            <select id="conviteModuloDestino" onchange="atualizarPreviaEmailConvite()" class="input-clean py-2 text-xs font-bold">
+                                <option value="">Portal Central PCM (Início)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="conviteNomeDest" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nome do Destinatário</label>
+                            <input type="text" id="conviteNomeDest" oninput="atualizarPreviaEmailConvite()" class="input-clean py-2 text-xs font-bold" placeholder="Ex: Equipe de Manutenção">
+                        </div>
+                        <div>
+                            <label for="conviteLoginDest" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Usuário de Login (Opcional)</label>
+                            <input type="text" id="conviteLoginDest" oninput="atualizarPreviaEmailConvite()" class="input-clean py-2 text-xs font-mono" placeholder="Ex: carlos.mecanica">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="conviteEmailsDest" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">E-mail(s) de Destino (separados por ponto e vírgula ;)</label>
+                        <input type="text" id="conviteEmailsDest" class="input-clean py-2 text-xs font-mono" placeholder="ex: nome@cepera.com.br; equipe@cepera.com.br">
+                    </div>
+
+                    <div>
+                        <label for="conviteAssunto" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Assunto do E-mail</label>
+                        <input type="text" id="conviteAssunto" oninput="atualizarPreviaEmailConvite()" class="input-clean py-2 text-xs font-extrabold" value="[Central PCM Cepêra] Seu Acesso ao Sistema de Gestão de Manutenção">
+                    </div>
+
+                    <div>
+                        <label for="conviteMensagem" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Mensagem de Boas-vindas / Orientação</label>
+                        <textarea id="conviteMensagem" rows="3" oninput="atualizarPreviaEmailConvite()" class="input-clean py-2 text-xs font-medium">Seu acesso à Central PCM Cepêra já está disponível. Clique no botão abaixo para abrir o sistema, salve o endereço nos seus favoritos do navegador e acompanhe em tempo real suas rotinas, indicadores e aprovações.</textarea>
+                    </div>
+
+                    <div class="flex flex-wrap gap-4 pt-1">
+                        <label class="inline-flex items-center gap-2 text-[11px] font-bold text-slate-700 cursor-pointer">
+                            <input type="checkbox" id="conviteChkCredenciais" checked onchange="atualizarPreviaEmailConvite()" class="rounded border-slate-300 text-sky-600">
+                            <span>Exibir bloco de acesso &amp; dica de favoritos</span>
+                        </label>
+                        <label class="inline-flex items-center gap-2 text-[11px] font-bold text-slate-700 cursor-pointer">
+                            <input type="checkbox" id="conviteChkModulos" checked onchange="atualizarPreviaEmailConvite()" class="rounded border-slate-300 text-sky-600">
+                            <span>Listar módulos da Central PCM</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- COLUNA DIREITA: PRÉ-VISUALIZAÇÃO HTML AO VIVO -->
+                <div class="lg:col-span-7 flex flex-col gap-2 min-h-[420px]">
+                    <div class="flex items-center justify-between text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
+                        <span>Pré-visualização Real do E-mail</span>
+                        <span id="conviteLinkFinalBadge" class="font-mono text-[10px] normal-case text-sky-700 truncate max-w-[320px]"></span>
+                    </div>
+                    <div class="flex-1 rounded-2xl border border-slate-200 overflow-hidden bg-slate-100 shadow-inner min-h-[440px]">
+                        <iframe id="conviteEmailPreviewFrame" title="Pré-visualização do E-mail de Acesso" class="w-full h-full min-h-[440px] border-0 bg-slate-100"></iframe>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 sm:px-7 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="copiarHtmlEmailConvite()" class="btn-touch bg-slate-900 hover:bg-slate-800 text-white text-xs py-2 px-3.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        <span>Copiar E-mail Visual (Colar no Outlook)</span>
+                    </button>
+                    <button type="button" onclick="copiarTextoEmailConvite()" class="btn-touch bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs py-2 px-3">
+                        <span>Copiar Texto (Teams / WhatsApp)</span>
+                    </button>
+                    <button type="button" onclick="abrirOutlookEmailConvite()" class="btn-touch bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs py-2 px-3">
+                        <span>Abrir no Outlook</span>
+                    </button>
+                </div>
+                <button type="button" id="btnEnviarConvitePowerAutomate" onclick="dispararEmailConvitePowerAutomate()" class="btn-pill-dark !bg-emerald-600 hover:!bg-emerald-700 text-xs py-2.5 px-5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                    <span>Enviar E-mail (Power Automate)</span>
                 </button>
             </div>
         </div>
@@ -841,8 +973,12 @@
         const auth = getAuth(app);
         const refFunc = collection(db, "ir_funcionarios");
         const refMasterCfg = doc(db, "pcm_config", "admin_master");
+        const refPortalAcessoCfg = doc(db, "pcm_config", "portal_acesso");
+        const refNotifAgendaCfg = doc(db, "config", "agenda_notificacoes");
         const DEFAULT_MASTER_HASH = "7c2cce436d043699877f19ad8a6aef78dc5b1f167d97fbfa5d316885c2150a59";
         let customMasterHash = null;
+        let portalHostingUrl = safeStorage.get('cepera_portal_hosting_url') || '';
+        let portalWebhookUrl = '';
 
         const memSession = {};
         function safeSessionGet(k) { try { return window.sessionStorage.getItem(k); } catch (_) { return memSession[k] || null; } }
@@ -995,7 +1131,303 @@
             }
             if (formUnlock) formUnlock.classList.toggle('hidden', ativo);
             if (secAtivo) secAtivo.classList.toggle('hidden', !ativo);
+            const inpHost = document.getElementById('inpPortalHostingUrl');
+            if (inpHost) inpHost.value = obterLinkHospedagemOficial();
         }
+
+        function obterLinkHospedagemOficial() {
+            const salvo = String(portalHostingUrl || safeStorage.get('cepera_portal_hosting_url') || '').trim();
+            if (salvo) return salvo;
+            try {
+                const u = new URL(window.location.href);
+                u.search = '';
+                u.hash = '';
+                return u.toString();
+            } catch (_) {
+                return 'https://central-pcm-cepera.web.app/';
+            }
+        }
+
+        function escapeHtmlConvite(s) {
+            return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function montarUrlFinalConvite() {
+            let base = String(document.getElementById('conviteLinkBase')?.value || obterLinkHospedagemOficial()).trim();
+            if (!base) base = obterLinkHospedagemOficial();
+            const mod = String(document.getElementById('conviteModuloDestino')?.value || '').trim();
+            if (!mod) return base;
+            try {
+                const u = new URL(base);
+                u.searchParams.set('app', mod);
+                return u.toString();
+            } catch (_) {
+                return base + (base.includes('?') ? '&' : '?') + 'app=' + encodeURIComponent(mod);
+            }
+        }
+
+        window.salvarLinkHospedagemMaster = async (fromConviteModal = false) => {
+            if (!isAdminMasterAtivoCentral()) {
+                showToast('Desbloqueie o Modo Admin Master primeiro.', 'error');
+                return;
+            }
+            const srcId = fromConviteModal ? 'conviteLinkBase' : 'inpPortalHostingUrl';
+            const raw = String(document.getElementById(srcId)?.value || '').trim();
+            if (!raw || !/^https?:\/\//i.test(raw)) {
+                showToast('Informe um endereço válido começando com https:// ou http://', 'error');
+                return;
+            }
+            portalHostingUrl = raw;
+            safeStorage.set('cepera_portal_hosting_url', raw);
+            const otherId = fromConviteModal ? 'inpPortalHostingUrl' : 'conviteLinkBase';
+            const otherEl = document.getElementById(otherId);
+            if (otherEl) otherEl.value = raw;
+
+            const btn = document.getElementById('btnSalvarHostingUrl');
+            if (btn && !fromConviteModal) { btn.disabled = true; btn.innerText = 'Salvando...'; }
+            try {
+                await setDoc(refPortalAcessoCfg, {
+                    hostingUrl: raw,
+                    atualizadoPor: usuarioLogado?.nome || usuarioLogado?.user || 'Admin Master',
+                    atualizadoEm: new Date().toISOString()
+                }, { merge: true });
+                showToast('Link oficial da hospedagem salvo na nuvem!');
+            } catch (_) {
+                showToast('Link salvo localmente neste navegador.');
+            } finally {
+                if (btn && !fromConviteModal) { btn.disabled = false; btn.innerText = 'Salvar Link'; }
+            }
+            atualizarPreviaEmailConvite();
+        };
+
+        window.abrirModalEmailConviteSistema = () => {
+            fecharModal('modalAdminMaster');
+            const inpBase = document.getElementById('conviteLinkBase');
+            if (inpBase) inpBase.value = obterLinkHospedagemOficial();
+
+            const selUser = document.getElementById('conviteUsuarioSelect');
+            if (selUser) {
+                const ordenados = [...listaFunc].sort((a, b) => String(a.nome || a.user || '').localeCompare(String(b.nome || b.user || ''), 'pt-BR'));
+                selUser.innerHTML = `<option value="">— Personalizado / Equipe —</option>` + ordenados.map(u => {
+                    const label = `${u.nome || u.user} (${u.role || 'Usuário'})`;
+                    return `<option value="${escapeHtmlConvite(u.id || u.user)}">${escapeHtmlConvite(label)}</option>`;
+                }).join('');
+            }
+
+            const selMod = document.getElementById('conviteModuloDestino');
+            if (selMod) {
+                selMod.innerHTML = `<option value="">Portal Central PCM (Todos os Módulos)</option>` + APPS_CATALOG.map(a =>
+                    `<option value="${escapeHtmlConvite(a.id)}">${escapeHtmlConvite(a.title)}</option>`
+                ).join('');
+            }
+
+            atualizarBadgeWebhookConvite();
+            atualizarPreviaEmailConvite();
+            document.getElementById('modalEmailConviteSistema')?.classList.remove('hidden');
+        };
+
+        function atualizarBadgeWebhookConvite() {
+            const badge = document.getElementById('conviteWebhookStatusBadge');
+            const btn = document.getElementById('btnEnviarConvitePowerAutomate');
+            const ok = Boolean(String(portalWebhookUrl || '').trim());
+            if (badge) {
+                badge.className = ok
+                    ? 'px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold'
+                    : 'px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-extrabold';
+                badge.innerText = ok ? 'Power Automate Conectado' : 'Sem Webhook (use Copiar Visual / Outlook)';
+            }
+            if (btn) btn.disabled = !ok;
+        }
+
+        window.aplicarUsuarioNoConviteEmail = () => {
+            const idSel = document.getElementById('conviteUsuarioSelect')?.value || '';
+            if (!idSel) return;
+            const u = listaFunc.find(x => String(x.id || x.user) === idSel);
+            if (!u) return;
+            const inpNome = document.getElementById('conviteNomeDest');
+            const inpLogin = document.getElementById('conviteLoginDest');
+            const inpEmail = document.getElementById('conviteEmailsDest');
+            if (inpNome) inpNome.value = u.nome || u.user || '';
+            if (inpLogin) inpLogin.value = u.user || '';
+            if (inpEmail && u.email) inpEmail.value = u.email;
+            atualizarPreviaEmailConvite();
+        };
+
+        function gerarConteudoEmailConvite() {
+            const linkFinal = montarUrlFinalConvite();
+            const nomeDest = String(document.getElementById('conviteNomeDest')?.value || '').trim() || 'Equipe Cepêra';
+            const loginDest = String(document.getElementById('conviteLoginDest')?.value || '').trim();
+            const assunto = String(document.getElementById('conviteAssunto')?.value || '[Central PCM Cepêra] Acesso ao Sistema').trim();
+            const mensagem = String(document.getElementById('conviteMensagem')?.value || '').trim();
+            const modId = String(document.getElementById('conviteModuloDestino')?.value || '').trim();
+            const modObj = modId ? APPS_CATALOG.find(a => a.id === modId) : null;
+            const modLabel = modObj ? modObj.title : 'Portal Central PCM Cepêra';
+            const showCred = Boolean(document.getElementById('conviteChkCredenciais')?.checked);
+            const showMods = Boolean(document.getElementById('conviteChkModulos')?.checked);
+            const remetente = usuarioLogado?.nome || usuarioLogado?.user || 'Equipe PCM Cepêra';
+
+            const modsListaHtml = showMods
+                ? `<div style="margin-top:18px;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+                    <div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:8px;">Principais Módulos da Central PCM</div>
+                    <table style="width:100%;border-collapse:collapse;font-size:12px;color:#334155;">
+                        <tr><td style="padding:3px 0;"><strong>• Gestão de Ativos</strong> — Árvore hierárquica, criticidade e prontuário 360°</td></tr>
+                        <tr><td style="padding:3px 0;"><strong>• Preventivas &amp; Inspeção de Rota</strong> — Planos 52 semanas, checklists e anomalias</td></tr>
+                        <tr><td style="padding:3px 0;"><strong>• MAESTRI-PCM (Auditoria &amp; AQF)</strong> — Auditoria de OMs, confiabilidade e aprovações</td></tr>
+                        <tr><td style="padding:3px 0;"><strong>• Obsolescência, Documentos &amp; Agenda PCM</strong> — Controle técnico integrado</td></tr>
+                    </table>
+                </div>`
+                : '';
+
+            const credHtml = showCred
+                ? `<div style="margin-top:18px;padding:14px 16px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;">
+                    <div style="font-size:11px;font-weight:800;color:#0369a1;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;">Como Acessar</div>
+                    <div style="font-size:12px;color:#0f172a;line-height:1.55;">
+                        ${loginDest ? `<div><strong>Usuário de Login:</strong> <code style="background:#ffffff;padding:2px 6px;border-radius:6px;border:1px solid #cbd5e1;font-family:Consolas,monospace;">${escapeHtmlConvite(loginDest)}</code></div>` : '<div><strong>Login:</strong> Utilize seu usuário corporativo cadastrado pelo PCM.</div>'}
+                        <div style="margin-top:4px;"><strong>Dica rápida:</strong> Ao abrir o link, clique na estrela do navegador (<strong>Ctrl + D</strong>) para salvar a Central PCM nos seus favoritos.</div>
+                    </div>
+                </div>`
+                : '';
+
+            const corpoHtml = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background:#f1f5f9;">
+<div style="background-color:#f1f5f9;padding:24px 12px;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+    <div style="max-width:620px;margin:0 auto;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 12px 28px rgba(15,23,42,0.08);">
+        <div style="background:#0f172a;background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);padding:22px 26px;border-bottom:4px solid #dc2626;">
+            <table style="width:100%;border-collapse:collapse;">
+                <tr>
+                    <td style="vertical-align:middle;">
+                        <div style="background:#ffffff;padding:5px 12px;border-radius:10px;display:inline-block;vertical-align:middle;">
+                            <img src="https://raw.githubusercontent.com/Kaique-git/central-pcm-cepera/main/CEPERA_LOGO.png" alt="Cepêra" height="32" style="height:32px;max-height:32px;width:auto;display:block;border:0;">
+                        </div>
+                        <span style="color:#475569;margin:0 8px;vertical-align:middle;">•</span>
+                        <span style="color:#38bdf8;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;vertical-align:middle;">CENTRAL PCM CEPÊRA</span>
+                    </td>
+                    <td style="text-align:right;vertical-align:middle;">
+                        <span style="display:inline-block;background:#0284c7;color:#ffffff;font-size:10px;font-weight:800;padding:4px 10px;border-radius:20px;">ACESSO AO SISTEMA</span>
+                    </td>
+                </tr>
+            </table>
+            <h1 style="margin:16px 0 4px 0;font-size:20px;font-weight:800;color:#ffffff;line-height:1.25;">Bem-vindo à ${escapeHtmlConvite(modLabel)}</h1>
+            <p style="margin:0;font-size:12px;color:#94a3b8;">Plataforma Integrada de Planejamento e Controle de Manutenção</p>
+        </div>
+        <div style="padding:24px 26px;">
+            <p style="margin:0 0 12px 0;font-size:14px;font-weight:700;color:#0f172a;">Olá, ${escapeHtmlConvite(nomeDest)}!</p>
+            <p style="margin:0 0 20px 0;font-size:13px;line-height:1.6;color:#334155;">${escapeHtmlConvite(mensagem).replace(/\n/g, '<br>')}</p>
+            <div style="text-align:center;margin:22px 0;">
+                <a href="${escapeHtmlConvite(linkFinal)}" target="_blank" rel="noopener" style="display:inline-block;background:#0284c7;color:#ffffff;text-decoration:none;font-weight:800;font-size:14px;padding:13px 28px;border-radius:12px;">Acessar ${escapeHtmlConvite(modLabel)} →</a>
+            </div>
+            <div style="text-align:center;font-size:11px;color:#64748b;word-break:break-all;">
+                Link direto: <a href="${escapeHtmlConvite(linkFinal)}" style="color:#0284c7;font-weight:700;">${escapeHtmlConvite(linkFinal)}</a>
+            </div>
+            ${credHtml}
+            ${modsListaHtml}
+        </div>
+        <div style="padding:14px 26px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;text-align:center;">
+            Enviado por <strong>${escapeHtmlConvite(remetente)}</strong> • PCM Cepêra Alimentos
+        </div>
+    </div>
+</div>
+</body></html>`;
+
+            const corpoTexto = [
+                `Olá, ${nomeDest}!`,
+                '',
+                mensagem,
+                '',
+                `Acesse a ${modLabel} pelo link abaixo:`,
+                linkFinal,
+                loginDest ? `\nUsuário de login: ${loginDest}` : '',
+                '',
+                'Dica: salve o endereço nos favoritos do seu navegador (Ctrl + D).',
+                '',
+                `Atenciosamente,\n${remetente} — PCM Cepêra`
+            ].filter(v => v !== null).join('\n');
+
+            return { linkFinal, assunto, corpoHtml, corpoTexto };
+        }
+
+        window.atualizarPreviaEmailConvite = () => {
+            const { linkFinal, corpoHtml } = gerarConteudoEmailConvite();
+            const badge = document.getElementById('conviteLinkFinalBadge');
+            if (badge) badge.innerText = linkFinal;
+            const frame = document.getElementById('conviteEmailPreviewFrame');
+            if (frame) frame.srcdoc = corpoHtml;
+        };
+
+        window.copiarHtmlEmailConvite = async () => {
+            const { corpoHtml, corpoTexto } = gerarConteudoEmailConvite();
+            try {
+                if (navigator.clipboard && window.ClipboardItem) {
+                    const item = new ClipboardItem({
+                        'text/html': new Blob([corpoHtml], { type: 'text/html' }),
+                        'text/plain': new Blob([corpoTexto], { type: 'text/plain' })
+                    });
+                    await navigator.clipboard.write([item]);
+                    showToast('E-mail visual copiado! Cole (Ctrl+V) direto no Outlook.');
+                    return;
+                }
+            } catch (_) {}
+            try {
+                await navigator.clipboard.writeText(corpoTexto);
+                showToast('Texto do e-mail copiado para a área de transferência!');
+            } catch (_) {
+                showToast('Não foi possível copiar automaticamente.', 'error');
+            }
+        };
+
+        window.copiarTextoEmailConvite = async () => {
+            const { corpoTexto } = gerarConteudoEmailConvite();
+            try {
+                await navigator.clipboard.writeText(corpoTexto);
+                showToast('Texto copiado! Cole no Teams ou WhatsApp.');
+            } catch (_) {
+                showToast('Falha ao copiar texto.', 'error');
+            }
+        };
+
+        window.abrirOutlookEmailConvite = () => {
+            const { assunto, corpoTexto } = gerarConteudoEmailConvite();
+            const para = String(document.getElementById('conviteEmailsDest')?.value || '').trim();
+            window.location.href = `mailto:${encodeURIComponent(para)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpoTexto)}`;
+        };
+
+        window.dispararEmailConvitePowerAutomate = async () => {
+            const webhook = String(portalWebhookUrl || '').trim();
+            if (!webhook) {
+                showToast('Webhook do Power Automate não configurado. Use "Copiar E-mail Visual" ou "Abrir no Outlook".', 'error');
+                return;
+            }
+            const rawPara = String(document.getElementById('conviteEmailsDest')?.value || '').trim();
+            const lista = rawPara.split(/[;,]+/).map(s => s.trim()).filter(s => s.includes('@'));
+            if (!lista.length) {
+                showToast('Informe ao menos um e-mail de destino válido.', 'error');
+                return;
+            }
+            const { assunto, corpoTexto, corpoHtml } = gerarConteudoEmailConvite();
+            const btn = document.getElementById('btnEnviarConvitePowerAutomate');
+            if (btn) { btn.disabled = true; btn.innerText = 'Enviando...'; }
+            try {
+                const resp = await fetch(webhook, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        para: lista.join(';'),
+                        destinatarios: lista,
+                        assunto,
+                        titulo: assunto,
+                        corpoTexto,
+                        corpoHtml,
+                        origem: 'portal_convite_acesso'
+                    })
+                });
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                showToast(`E-mail de acesso enviado para ${lista.length} destinatário(s)!`);
+                fecharModal('modalEmailConviteSistema');
+            } catch (err) {
+                showToast('Erro ao disparar via Power Automate: ' + (err?.message || ''), 'error');
+            } finally {
+                if (btn) { btn.disabled = false; btn.innerText = 'Enviar E-mail (Power Automate)'; }
+            }
+        };
 
         window.abrirModalAdminMaster = () => {
             if (!usuarioLogado || !isPerfilAdminCentral(usuarioLogado.role)) {
@@ -1363,6 +1795,26 @@
                     const data = snapDoc.exists() ? snapDoc.data() : null;
                     customMasterHash = (data && data.pass_hash) ? String(data.pass_hash) : null;
                     atualizarBadgeMasterCentral();
+                }, () => {});
+            } catch (_) {}
+
+            try {
+                onSnapshot(refPortalAcessoCfg, (snapDoc) => {
+                    const data = snapDoc.exists() ? snapDoc.data() : null;
+                    if (data && data.hostingUrl) {
+                        portalHostingUrl = String(data.hostingUrl).trim();
+                        safeStorage.set('cepera_portal_hosting_url', portalHostingUrl);
+                        const inpHost = document.getElementById('inpPortalHostingUrl');
+                        if (inpHost && document.activeElement !== inpHost) inpHost.value = portalHostingUrl;
+                    }
+                }, () => {});
+            } catch (_) {}
+
+            try {
+                onSnapshot(refNotifAgendaCfg, (snapDoc) => {
+                    const data = snapDoc.exists() ? snapDoc.data() : null;
+                    portalWebhookUrl = (data && data.webhookUrl) ? String(data.webhookUrl).trim() : '';
+                    atualizarBadgeWebhookConvite();
                 }, () => {});
             } catch (_) {}
 
@@ -2308,6 +2760,7 @@
         // Atalhos de teclado da Central PCM (Preferências, Tela Leve e fechar modais)
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
+                fecharModal('modalEmailConviteSistema');
                 fecharModal('modalEspacoUsuario');
                 fecharModal('modalUsuarioRbac');
                 fecharModal('modalAdminMaster');
