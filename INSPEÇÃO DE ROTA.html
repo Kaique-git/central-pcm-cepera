@@ -1139,16 +1139,22 @@
 
                     <!-- ==================== PAGE 9: MINHAS PENDÊNCIAS ==================== -->
                     <section id="view-pendencias" aria-label="Minhas Pendências de Manutenção" class="hidden space-y-6 max-w-6xl mx-auto">
-                        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                             <div>
                                 <p class="text-xs font-bold uppercase tracking-widest text-rose-600 mb-1">Manutenção Corretiva Programada</p>
                                 <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Minhas Pendências (Anomalias Delegadas)</h1>
-                                <p class="text-sm text-slate-500 mt-1">Execute os reparos delegados a você e envie para validação final do seu supervisor.</p>
+                                <p class="text-sm text-slate-500 mt-1">Execute os reparos delegados a você, imprima a folha de campo com foto e envie para validação final do seu supervisor.</p>
                             </div>
-                            <div class="flex items-center gap-1.5 bg-white/80 p-1.5 rounded-full border border-slate-200/80 self-start">
-                                <button type="button" id="btnPendAtivas" onclick="setFiltroPendencias('Ativas')" class="px-4 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white">Para Executar</button>
-                                <button type="button" id="btnPendVal" onclick="setFiltroPendencias('Validacao')" class="px-4 py-1.5 rounded-full text-xs font-bold text-slate-600">Em Validação</button>
-                                <button type="button" id="btnPendConc" onclick="setFiltroPendencias('Concluidas')" class="px-4 py-1.5 rounded-full text-xs font-bold text-slate-600">Concluídas</button>
+                            <div class="flex flex-wrap items-center gap-2.5 self-start lg:self-end">
+                                <button type="button" id="btnImprimirTodasPendencias" onclick="imprimirTodasMinhasPendencias()" class="btn-touch bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-sm text-xs py-2 px-3.5 rounded-full">
+                                    <svg class="w-4 h-4 text-slate-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                                    <span>Imprimir Todas c/ Foto (<span id="countPendImprimir">0</span>)</span>
+                                </button>
+                                <div class="flex items-center gap-1.5 bg-white/80 p-1.5 rounded-full border border-slate-200/80">
+                                    <button type="button" id="btnPendAtivas" onclick="setFiltroPendencias('Ativas')" class="px-4 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white">Para Executar</button>
+                                    <button type="button" id="btnPendVal" onclick="setFiltroPendencias('Validacao')" class="px-4 py-1.5 rounded-full text-xs font-bold text-slate-600">Em Validação</button>
+                                    <button type="button" id="btnPendConc" onclick="setFiltroPendencias('Concluidas')" class="px-4 py-1.5 rounded-full text-xs font-bold text-slate-600">Concluídas</button>
+                                </div>
                             </div>
                         </div>
                         <div id="listaMinhasPendencias" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
@@ -8350,15 +8356,12 @@
             renderMinhasPendencias();
         };
 
-        window.renderMinhasPendencias = () => {
-            const container = document.getElementById('listaMinhasPendencias');
-            if (!container || !usuarioLogado) return;
-
+        function getPendenciasFiltradasTec() {
+            if (!usuarioLogado) return [];
             let minhas = getAnomaliasOficiais().filter(a =>
                 (Array.isArray(a.tecnicos_ids) && a.tecnicos_ids.includes(usuarioLogado.id)) ||
                 (Array.isArray(a.tecnicos_nomes) && a.tecnicos_nomes.includes(usuarioLogado.nome))
             );
-
             if (filtroPendenciasTec === 'Ativas') {
                 minhas = minhas.filter(a => a.status === 'Pendente' || a.status === 'Em Andamento');
             } else if (filtroPendenciasTec === 'Validacao') {
@@ -8366,11 +8369,362 @@
             } else {
                 minhas = minhas.filter(a => a.status === 'Concluída');
             }
+            const pesoUrg = { Alta: 0, Média: 1, Media: 1, Baixa: 2 };
+            return minhas.sort((a, b) => {
+                const pa = pesoUrg[a.urgencia] ?? 1;
+                const pb = pesoUrg[b.urgencia] ?? 1;
+                if (pa !== pb) return pa - pb;
+                return (b.timestamp || 0) - (a.timestamp || 0);
+            });
+        }
+
+        function safeImgSrcPendencia(src) {
+            const s = String(src || '').trim();
+            if (/^(data:image\/[a-zA-Z0-9.+-]+;base64,|https?:\/\/)/i.test(s)) return s;
+            return '';
+        }
+
+        function getEstilosImpressaoPendencia() {
+            return `<style>
+                @page { size: A4 portrait; margin: 11mm; }
+                * { box-sizing: border-box; }
+                body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 0; padding: 14px; background: #f1f5f9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                .no-print-bar { max-width: 210mm; margin: 0 auto 14px; background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }
+                .no-print-bar .bar-actions { display: flex; gap: 8px; }
+                .no-print-bar button { border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; font-size: 12px; cursor: pointer; }
+                .no-print-bar .btn-p { background: #0ea5e9; color: #fff; }
+                .no-print-bar .btn-c { background: #334155; color: #e2e8f0; }
+                .sheet { max-width: 210mm; margin: 0 auto 18px; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px 18px; page-break-after: always; break-after: page; }
+                .sheet:last-of-type { page-break-after: auto; break-after: auto; margin-bottom: 0; }
+                .sheet-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2.5px solid #0f172a; padding-bottom: 10px; margin-bottom: 12px; }
+                .brand-box { display: flex; align-items: center; gap: 11px; }
+                .brand-box img { height: 36px; width: auto; object-fit: contain; }
+                .sheet-kicker { font-size: 9px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #be123c; }
+                .sheet-title { font-size: 16px; font-weight: 900; margin: 2px 0 0; color: #0f172a; letter-spacing: -0.01em; }
+                .sheet-meta { text-align: right; font-size: 10px; color: #475569; line-height: 1.45; }
+                .badges-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+                .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; }
+                .badge-alta { background: #ffe4e6; border-color: #fda4af; color: #be123c; }
+                .badge-media { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+                .badge-baixa { background: #f1f5f9; border-color: #cbd5e1; color: #475569; }
+                .badge-risco { background: #dc2626; border-color: #dc2626; color: #ffffff; }
+                .badge-status-ok { background: #dcfce7; border-color: #86efac; color: #166534; }
+                .badge-status-val { background: #e0f2fe; border-color: #7dd3fc; color: #075985; }
+                .badge-status-pend { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+                .asset-banner { background: #f8fafc; border: 1.5px solid #cbd5e1; border-left: 5px solid #0284c7; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+                .asset-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
+                .field-lbl { display: block; font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; margin-bottom: 2px; }
+                .field-val { font-size: 11.5px; font-weight: 800; color: #0f172a; word-break: break-word; }
+                .field-val.hi { font-size: 12.5px; color: #0369a1; }
+                .info-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+                .info-card { border: 1px solid #cbd5e1; border-radius: 7px; padding: 7px 9px; background: #ffffff; }
+                .section-box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+                .section-title { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; color: #0f172a; margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; }
+                .desc-text { font-size: 12px; line-height: 1.5; color: #1e293b; white-space: pre-wrap; margin: 0; font-weight: 500; }
+                .sup-box { margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: #eef2ff; border: 1px solid #c7d2fe; color: #312e81; font-size: 11.5px; line-height: 1.45; }
+                .photos-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+                .photos-grid.two { grid-template-columns: 1fr 1fr; }
+                .photo-frame { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; background: #f8fafc; text-align: center; }
+                .photo-frame img { max-width: 100%; max-height: 290px; width: auto; height: auto; object-fit: contain; border-radius: 6px; border: 1px solid #e2e8f0; display: block; margin: 0 auto; background: #fff; }
+                .photos-grid.two .photo-frame img { max-height: 230px; }
+                .photo-caption { font-size: 9.5px; font-weight: 700; color: #475569; margin-top: 5px; text-transform: uppercase; letter-spacing: 0.04em; }
+                .photo-empty { border: 1.5px dashed #cbd5e1; border-radius: 8px; padding: 16px; text-align: center; color: #64748b; font-size: 11px; font-weight: 600; background: #f8fafc; }
+                .check-row { display: flex; flex-wrap: wrap; gap: 12px 18px; font-size: 10.5px; font-weight: 700; color: #1e293b; margin-bottom: 10px; padding: 7px 10px; background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0; }
+                .chk-item { display: inline-flex; align-items: center; gap: 5px; }
+                .chk-box { display: inline-block; width: 12px; height: 12px; border: 1.5px solid #334155; border-radius: 2px; background: #fff; }
+                .apont-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+                .apont-cell { border: 1px solid #94a3b8; border-radius: 6px; padding: 6px 8px; min-height: 40px; }
+                .apont-cell .val-line { font-size: 11px; font-weight: 700; color: #0f172a; margin-top: 4px; }
+                .lined-notes { margin-top: 4px; }
+                .lined-notes .line { border-bottom: 1px solid #94a3b8; height: 22px; }
+                .exec-done-box { background: #ecfdf5; border: 1px solid #86efac; border-radius: 7px; padding: 9px 11px; font-size: 11.5px; color: #065f46; line-height: 1.5; }
+                .sign-row { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 16px; padding-top: 4px; }
+                .sign-col { text-align: center; }
+                .sign-line { border-top: 1.2px solid #334155; margin-top: 24px; padding-top: 4px; font-size: 10px; font-weight: 700; color: #334155; }
+                @media print {
+                    body { background: #fff; padding: 0; }
+                    .no-print-bar { display: none !important; }
+                    .sheet { border: 0; border-radius: 0; padding: 0; margin: 0; max-width: none; }
+                }
+            </style>`;
+        }
+
+        function construirFolhaPendenciaHtml(a, idx = 0, total = 1) {
+            const logoUrl = new URL('CEPERA_LOGO.png', window.location.href).href;
+            const emitidoEm = new Date().toLocaleString('pt-BR');
+            const abertoEm = a.timestamp ? new Date(a.timestamp).toLocaleString('pt-BR') : '-';
+            const urg = a.urgencia || 'Média';
+            const urgCls = urg === 'Alta' ? 'badge-alta' : (urg === 'Baixa' ? 'badge-baixa' : 'badge-media');
+            const stCls = a.status === 'Concluída'
+                ? 'badge-status-ok'
+                : (a.status === 'Aguardando Validação' ? 'badge-status-val' : 'badge-status-pend');
+            const isDireta = a.origem === 'Anomalia Direta' || a.id_agenda === 'DIRETA';
+            const equipeEscalados = Array.isArray(a.tecnicos_nomes) && a.tecnicos_nomes.length
+                ? a.tecnicos_nomes.join(', ')
+                : (usuarioLogado?.nome || 'Não definido');
+            const fotoAntes = safeImgSrcPendencia(a.fotoB64);
+            const fotoDepois = safeImgSrcPendencia(a.foto_execucaoB64);
+            const jaExecutada = a.status === 'Aguardando Validação' || a.status === 'Concluída';
+            const codigoCurto = String(a.id || '').slice(0, 8).toUpperCase() || 'PEND';
+
+            let fotosBlock = '';
+            if (fotoAntes && fotoDepois) {
+                fotosBlock = `
+                    <div class="photos-grid two">
+                        <div class="photo-frame">
+                            <img src="${fotoAntes}" alt="Foto da anomalia">
+                            <div class="photo-caption">Antes — Evidência da Anomalia</div>
+                        </div>
+                        <div class="photo-frame">
+                            <img src="${fotoDepois}" alt="Foto do reparo executado">
+                            <div class="photo-caption">Depois — Reparo Executado</div>
+                        </div>
+                    </div>`;
+            } else if (fotoAntes) {
+                fotosBlock = `
+                    <div class="photos-grid">
+                        <div class="photo-frame">
+                            <img src="${fotoAntes}" alt="Foto da anomalia">
+                            <div class="photo-caption">Evidência Fotográfica da Anomalia — Use como referência visual no equipamento</div>
+                        </div>
+                    </div>`;
+            } else if (fotoDepois) {
+                fotosBlock = `
+                    <div class="photos-grid">
+                        <div class="photo-frame">
+                            <img src="${fotoDepois}" alt="Foto do reparo executado">
+                            <div class="photo-caption">Foto do Reparo Executado</div>
+                        </div>
+                    </div>`;
+            } else {
+                fotosBlock = `<div class="photo-empty">Nenhuma foto anexada neste registro de anomalia.</div>`;
+            }
+
+            const blocoCampo = jaExecutada ? `
+                <div class="section-box">
+                    <h3 class="section-title">Registro de Execução do Reparo</h3>
+                    <div class="exec-done-box">
+                        <div><strong>Executado por:</strong> ${escapeHtml(a.executado_por || equipeEscalados)} &nbsp;|&nbsp; <strong>Data:</strong> ${a.data_execucao ? escapeHtml(new Date(a.data_execucao).toLocaleString('pt-BR')) : '-'}</div>
+                        <div><strong>Horário:</strong> ${escapeHtml(a.hora_inicio || '--:--')} às ${escapeHtml(a.hora_fim || '--:--')} &nbsp;|&nbsp; <strong>Tempo Real:</strong> ${escapeHtml(a.tempo_real || '-')} ${a.descontou_almoco ? '(-1h almoço)' : ''}</div>
+                        ${a.relato_execucao ? `<div style="margin-top:5px;"><strong>Relato Técnico:</strong> ${escapeHtml(a.relato_execucao)}</div>` : ''}
+                        ${a.validado_por ? `<div style="margin-top:4px;"><strong>Validado por:</strong> ${escapeHtml(a.validado_por)}</div>` : ''}
+                    </div>
+                </div>
+            ` : `
+                <div class="section-box">
+                    <h3 class="section-title">Apontamento de Campo (Preencher na Execução)</h3>
+                    <div class="check-row">
+                        <span class="chk-item"><span class="chk-box"></span> Bloqueio / LOTO (se aplicável)</span>
+                        <span class="chk-item"><span class="chk-box"></span> EPIs conferidos</span>
+                        <span class="chk-item"><span class="chk-box"></span> Peças / Ferramentas conferidas</span>
+                        <span class="chk-item"><span class="chk-box"></span> Limpeza 5S &amp; Teste OK</span>
+                    </div>
+                    <div class="apont-grid">
+                        <div class="apont-cell"><span class="field-lbl">Data Execução</span><div class="val-line">____/____/______</div></div>
+                        <div class="apont-cell"><span class="field-lbl">Hora Início</span><div class="val-line">_____ : _____</div></div>
+                        <div class="apont-cell"><span class="field-lbl">Hora Fim</span><div class="val-line">_____ : _____</div></div>
+                        <div class="apont-cell"><span class="field-lbl">Descontou Almoço?</span><div class="val-line">[ &nbsp; ] Sim &nbsp; [ &nbsp; ] Não</div></div>
+                        <div class="apont-cell"><span class="field-lbl">Tempo Real</span><div class="val-line">_____ : _____</div></div>
+                    </div>
+                    <span class="field-lbl">Relato Técnico do Serviço Executado / Peças Utilizadas</span>
+                    <div class="lined-notes">
+                        <div class="line"></div>
+                        <div class="line"></div>
+                        <div class="line"></div>
+                    </div>
+                </div>
+            `;
+
+            return `
+            <section class="sheet">
+                <header class="sheet-header">
+                    <div class="brand-box">
+                        <img src="${logoUrl}" alt="Cepêra">
+                        <div>
+                            <div class="sheet-kicker">Central PCM Cepêra • Inspeção de Rota</div>
+                            <h1 class="sheet-title">Ordem de Execução de Pendência</h1>
+                        </div>
+                    </div>
+                    <div class="sheet-meta">
+                        <div><strong>Ref.:</strong> #${escapeHtml(codigoCurto)} &nbsp;|&nbsp; <strong>Folha:</strong> ${idx + 1} / ${total}</div>
+                        <div><strong>Emitido em:</strong> ${escapeHtml(emitidoEm)}</div>
+                        <div><strong>Impresso por:</strong> ${escapeHtml(usuarioLogado?.nome || '-')}</div>
+                    </div>
+                </header>
+
+                <div class="badges-row">
+                    <span class="badge ${urgCls}">Urgência: ${escapeHtml(urg)}</span>
+                    <span class="badge ${stCls}">Status: ${escapeHtml(a.status || 'Pendente')}</span>
+                    <span class="badge">${isDireta ? 'Origem: Anomalia Direta' : 'Origem: Inspeção de Rota'}</span>
+                    ${a.risco_parada ? `<span class="badge badge-risco">Risco de Parada</span>` : ''}
+                    ${a.classificacao_os ? `<span class="badge">Classif.: ${escapeHtml(a.classificacao_os)}</span>` : ''}
+                </div>
+
+                <div class="asset-banner">
+                    <div class="asset-grid">
+                        <div>
+                            <span class="field-lbl">Área / Setor</span>
+                            <div class="field-val">${escapeHtml(a.area || '-')}</div>
+                        </div>
+                        <div>
+                            <span class="field-lbl">Máquina / Linha</span>
+                            <div class="field-val">${escapeHtml(a.maquina || '-')}</div>
+                        </div>
+                        <div>
+                            <span class="field-lbl">Equipamento</span>
+                            <div class="field-val hi">${escapeHtml(a.equipamento || '-')}</div>
+                        </div>
+                        <div>
+                            <span class="field-lbl">Conjunto${a.subconjunto ? ' / Subconjunto' : ''}</span>
+                            <div class="field-val">${escapeHtml(a.conjunto || 'Geral do Equipamento')}${a.subconjunto ? ` › ${escapeHtml(a.subconjunto)}` : ''}</div>
+                        </div>
+                    </div>
+                    <div style="margin-top:8px; padding-top:7px; border-top:1px dashed #cbd5e1;">
+                        <span class="field-lbl">Ponto / Componente Específico</span>
+                        <div class="field-val">${escapeHtml(a.componente || 'Não especificado — verificar descrição e foto abaixo')}</div>
+                    </div>
+                </div>
+
+                <div class="info-grid">
+                    <div class="info-card">
+                        <span class="field-lbl">Equipe / Especialidade</span>
+                        <div class="field-val">${escapeHtml(a.equipe_responsavel || a.especialidade || 'Manutenção')}</div>
+                    </div>
+                    <div class="info-card">
+                        <span class="field-lbl">Técnicos Escalados (${escapeHtml(String(a.qtd_tecnicos || 1))})</span>
+                        <div class="field-val">${escapeHtml(equipeEscalados)}</div>
+                    </div>
+                    <div class="info-card">
+                        <span class="field-lbl">Tempo Estimado (H/H)</span>
+                        <div class="field-val hi">${escapeHtml(a.tempo_estimado || '01:00')}</div>
+                    </div>
+                    <div class="info-card">
+                        <span class="field-lbl">Detectado por / Data</span>
+                        <div class="field-val">${escapeHtml(a.relator || '-')}<br><span style="font-weight:600; font-size:10px; color:#475569;">${escapeHtml(abertoEm)}</span></div>
+                    </div>
+                </div>
+
+                <div class="section-box">
+                    <h3 class="section-title">Descrição do Defeito / Problema Encontrado</h3>
+                    <p class="desc-text">${escapeHtml(a.descricao || 'Sem descrição informada.')}</p>
+                    ${a.obs_supervisor ? `<div class="sup-box"><strong>Orientação do Supervisor${a.aprovado_por ? ` (${escapeHtml(a.aprovado_por)})` : ''}:</strong> ${escapeHtml(a.obs_supervisor)}</div>` : ''}
+                </div>
+
+                <div class="section-box">
+                    <h3 class="section-title">Evidência Fotográfica</h3>
+                    ${fotosBlock}
+                </div>
+
+                ${blocoCampo}
+
+                <div class="sign-row">
+                    <div class="sign-col">
+                        <div class="sign-line">Executante (${escapeHtml(equipeEscalados)})</div>
+                    </div>
+                    <div class="sign-col">
+                        <div class="sign-line">Validação Supervisão / PCM${a.validado_por ? ` (${escapeHtml(a.validado_por)})` : ''}</div>
+                    </div>
+                </div>
+            </section>`;
+        }
+
+        function abrirJanelaImpressaoPendencias(itens, tituloDoc) {
+            if (!Array.isArray(itens) || itens.length === 0) {
+                showToast("Nenhuma pendência disponível para imprimir.", "error");
+                return;
+            }
+            const folhasHtml = itens.map((a, i) => construirFolhaPendenciaHtml(a, i, itens.length)).join('');
+            const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>${escapeHtml(tituloDoc)}</title>
+    ${getEstilosImpressaoPendencia()}
+</head>
+<body>
+    <div class="no-print-bar">
+        <div><strong>Folha de Campo — ${itens.length} pendência(s) com foto</strong> • Confira abaixo e clique em Imprimir ou Salvar PDF.</div>
+        <div class="bar-actions">
+            <button type="button" class="btn-p" onclick="window.print()">Imprimir / Salvar PDF</button>
+            <button type="button" class="btn-c" onclick="window.close()">Fechar</button>
+        </div>
+    </div>
+    ${folhasHtml}
+    <script>
+        (function(){
+            var imgs = Array.prototype.slice.call(document.images || []);
+            var pending = imgs.filter(function(img){ return !img.complete; });
+            var printed = false;
+            function go(){
+                if (printed) return;
+                printed = true;
+                setTimeout(function(){ window.focus(); window.print(); }, 250);
+            }
+            if (pending.length === 0) { go(); return; }
+            var left = pending.length;
+            pending.forEach(function(img){
+                img.addEventListener('load', function(){ if (--left <= 0) go(); });
+                img.addEventListener('error', function(){ if (--left <= 0) go(); });
+            });
+            setTimeout(go, 1800);
+        })();
+    <\/script>
+</body>
+</html>`;
+
+            const win = window.open('', '_blank');
+            if (!win) {
+                showToast("Permita pop-ups no navegador para abrir a folha de impressão.", "error");
+                return;
+            }
+            win.document.open();
+            win.document.write(html);
+            win.document.close();
+        }
+
+        window.imprimirPendenciaIndividual = (idAnom) => {
+            const a = listaAnomalias.find(x => x.id === idAnom);
+            if (!a) {
+                showToast("Pendência não encontrada para impressão.", "error");
+                return;
+            }
+            const nomeAtivo = String(a.equipamento || a.maquina || 'Pendencia').replace(/[^\wÀ-ÿ-]+/g, '_');
+            abrirJanelaImpressaoPendencias([a], `Pendencia_${nomeAtivo}_PCM_Cepera`);
+        };
+
+        window.imprimirTodasMinhasPendencias = () => {
+            const minhas = getPendenciasFiltradasTec();
+            if (minhas.length === 0) {
+                showToast("Nenhuma pendência neste filtro para imprimir.", "error");
+                return;
+            }
+            if (minhas.length > 20 && !confirm(`Você vai gerar ${minhas.length} folhas A4 com foto para impressão. Deseja continuar?`)) {
+                return;
+            }
+            const labelFiltro = filtroPendenciasTec === 'Ativas' ? 'Para_Executar' : (filtroPendenciasTec === 'Validacao' ? 'Em_Validacao' : 'Concluidas');
+            abrirJanelaImpressaoPendencias(minhas, `Minhas_Pendencias_${labelFiltro}_PCM_Cepera`);
+        };
+
+        window.renderMinhasPendencias = () => {
+            const container = document.getElementById('listaMinhasPendencias');
+            if (!container || !usuarioLogado) return;
+
+            const minhas = getPendenciasFiltradasTec();
+            const cntEl = document.getElementById('countPendImprimir');
+            const btnAll = document.getElementById('btnImprimirTodasPendencias');
+            if (cntEl) cntEl.innerText = String(minhas.length);
+            if (btnAll) {
+                btnAll.disabled = minhas.length === 0;
+                btnAll.classList.toggle('opacity-50', minhas.length === 0);
+                btnAll.classList.toggle('cursor-not-allowed', minhas.length === 0);
+            }
 
             if (minhas.length === 0) {
                 container.innerHTML = `<div class="col-span-full p-10 text-center text-slate-400 font-bold border-2 border-dashed border-slate-200 rounded-3xl bg-white/50">Nenhuma pendência neste filtro para você no momento.</div>`;
                 return;
             }
+
+            const icoPrintSvg = `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>`;
 
             container.innerHTML = minhas.map(a => {
                 const equipeEscalados = Array.isArray(a.tecnicos_nomes) ? a.tecnicos_nomes.join(', ') : usuarioLogado.nome;
@@ -8397,15 +8751,19 @@
                         </div>
 
                         ${fotoHtml}
-                        <p class="text-xs text-slate-700 font-medium">${escapeHtml(a.descricao)}</p>
+                        <p class="text-xs text-slate-700 font-medium whitespace-pre-wrap">${escapeHtml(a.descricao)}</p>
                     </div>
 
-                    <div class="pt-3 border-t border-slate-100">
+                    <div class="pt-3 border-t border-slate-100 space-y-2">
+                        <button type="button" onclick="imprimirPendenciaIndividual('${a.id}')" class="btn-touch bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 w-full py-2.5 text-xs">
+                            ${icoPrintSvg}
+                            <span>Imprimir Folha c/ Foto</span>
+                        </button>
                         ${a.status === 'Pendente' || a.status === 'Em Andamento'
-                            ? `<button type="button" onclick="abrirModalBaixaPendencia('${a.id}')" class="btn-pill-dark w-full py-3 text-xs">✓ Finalizar Reparo e Enviar p/ Supervisão</button>`
+                            ? `<button type="button" onclick="abrirModalBaixaPendencia('${a.id}')" class="btn-pill-dark w-full py-3 text-xs">Finalizar Reparo e Enviar p/ Supervisão</button>`
                             : a.status === 'Aguardando Validação'
                                 ? `<div class="w-full py-2.5 px-3 rounded-2xl bg-sky-50 text-sky-800 border border-sky-200 text-center text-xs font-extrabold">Aguardando OK Final do Supervisor</div>`
-                                : `<div class="w-full py-2.5 px-3 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-center text-xs font-extrabold">✓ Validado por ${escapeHtml(a.validado_por || 'Supervisão')}</div>`
+                                : `<div class="w-full py-2.5 px-3 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-center text-xs font-extrabold">Validado por ${escapeHtml(a.validado_por || 'Supervisão')}</div>`
                         }
                     </div>
                 </article>`;
@@ -9254,6 +9612,10 @@
                             <span>${new Date(a.timestamp).toLocaleDateString('pt-BR')}</span>
                         </div>
                         ${a.aprovado_por ? `<div class="text-[10px] text-emerald-700 mt-0.5">Aprovada por: ${escapeHtml(a.aprovado_por)}</div>` : ''}
+                        <button type="button" onclick="imprimirPendenciaIndividual('${a.id}')" class="btn-touch bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 py-2 px-3 text-xs w-full mt-2.5">
+                            <svg class="w-4 h-4 shrink-0 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                            <span>Imprimir Folha c/ Foto</span>
+                        </button>
                         ${acoesGestor}
                     </div>
                 </article>`;
