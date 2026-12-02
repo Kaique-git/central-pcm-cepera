@@ -217,6 +217,89 @@
             font-size: 0.92rem !important;
         }
 
+        /* Personalização do Portal (Drag & Drop, Favoritos, Ocultos e Notas) */
+        .portal-edit-mode .portal-app-card {
+            border: 1.5px dashed rgba(2, 132, 199, 0.55) !important;
+            cursor: grab;
+        }
+        .portal-edit-mode .portal-app-card:active { cursor: grabbing; }
+        .portal-app-card.portal-dragging {
+            opacity: 0.42 !important;
+            transform: scale(0.98);
+        }
+        .portal-app-card.portal-drag-over {
+            border: 2px solid var(--accent) !important;
+            box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.18) !important;
+        }
+        .portal-card-edit-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 14px;
+            background: rgba(241, 245, 249, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            margin-bottom: 10px;
+        }
+        .portal-edit-mode .portal-card-edit-bar { display: flex; }
+        body.theme-dark .portal-card-edit-bar {
+            background: rgba(15, 23, 42, 0.92);
+            border-color: #334155;
+        }
+        .portal-edit-icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 5px 7px;
+            border-radius: 9px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+        }
+        .portal-edit-icon-btn:hover { background: #f1f5f9; border-color: #94a3b8; }
+        .portal-edit-icon-btn.is-pinned {
+            background: #fef3c7;
+            border-color: #f59e0b;
+            color: #b45309;
+        }
+        .portal-edit-icon-btn.is-hidden-app {
+            background: #e2e8f0;
+            border-color: #64748b;
+            color: #1e293b;
+        }
+        body.theme-dark .portal-edit-icon-btn {
+            background: #1e293b;
+            border-color: #475569;
+            color: #e2e8f0;
+        }
+        body.theme-dark .portal-edit-icon-btn:hover { background: #334155; }
+        body.theme-dark .portal-edit-icon-btn.is-pinned {
+            background: rgba(245, 158, 11, 0.2);
+            border-color: #f59e0b;
+            color: #fcd34d;
+        }
+        body.theme-dark #portalEditToolbar {
+            background: rgba(15, 23, 42, 0.95) !important;
+            border-color: #0284c7 !important;
+        }
+        body.theme-dark #portalPersonalNotesBox {
+            background: rgba(30, 41, 59, 0.92) !important;
+            border-color: #b45309 !important;
+        }
+        body.theme-dark #portalPersonalNotesBox h3 { color: #fcd34d !important; }
+        body.theme-dark #lblPortalNotesSync { color: #fbbf24 !important; }
+        body.theme-dark #txtPortalPersonalNotes {
+            background: #0f172a !important;
+            color: #f8fafc !important;
+            border-color: #475569 !important;
+        }
+
         *:focus-visible { outline: 3px solid var(--accent) !important; outline-offset: 2px; }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -354,18 +437,120 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2.5">
-                            <div class="relative w-full sm:w-64">
+                            <div class="relative w-full sm:w-60">
                                 <input type="text" id="inpBuscaApp" oninput="debounceCentral('appsBusca', renderizarCardsApps, 160)" placeholder="Buscar aplicativo..." class="input-clean py-2 pl-9 pr-3 text-xs font-semibold">
                                 <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                             </div>
+                            <button type="button" id="btnTogglePortalEditMode" onclick="toggleModoPersonalizacaoPortal()" class="btn-touch bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-sm text-xs py-2 px-3.5 rounded-xl" title="Reordenar módulos, fixar favoritos, mudar layout e anotações">
+                                <svg id="icoPortalEditBtn" class="w-4 h-4 text-sky-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                <span id="lblBtnPortalEditMode">Personalizar</span>
+                            </button>
                             <span id="badgeAppsLiberados" class="px-3.5 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 font-extrabold text-xs">
                                 0 módulos liberados
                             </span>
                         </div>
                     </div>
 
+                    <!-- BARRA DE PERSONALIZAÇÃO DO PORTAL (MODO EDIÇÃO) -->
+                    <div id="portalEditToolbar" class="hidden glass-card rounded-2xl p-4 border-2 border-sky-400/80 bg-sky-50/85 space-y-3.5 shadow-sm">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <div class="w-8 h-8 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="text-xs font-extrabold text-slate-900">Modo Personalização da Sua Central</div>
+                                    <p class="text-[11px] font-semibold text-slate-600">Arraste os cartões para mudar a ordem, clique na estrela para fixar no topo ou no olho para guardar em Mais Módulos. Salvo automaticamente na nuvem no seu login.</p>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <button type="button" onclick="restaurarPersonalizacaoPortal()" class="btn-touch bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 py-1.5 px-3 text-xs">
+                                    Restaurar Padrão
+                                </button>
+                                <button type="button" onclick="toggleModoPersonalizacaoPortal(false)" class="btn-touch bg-emerald-600 hover:bg-emerald-700 text-white py-1.5 px-4 text-xs shadow-sm">
+                                    Concluir
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-sky-200/80 flex flex-wrap items-center gap-3">
+                            <!-- Visualização -->
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Visualização:</span>
+                                <div class="inline-flex items-center bg-white border border-slate-200 rounded-xl p-0.5 gap-0.5">
+                                    <button type="button" id="btnViewMode_cards" onclick="definirModoVisualizacaoPortal('cards')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-slate-900 text-white">Cards</button>
+                                    <button type="button" id="btnViewMode_compact" onclick="definirModoVisualizacaoPortal('compact')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-slate-600 hover:text-slate-900">Compacto</button>
+                                    <button type="button" id="btnViewMode_list" onclick="definirModoVisualizacaoPortal('list')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-slate-600 hover:text-slate-900">Lista</button>
+                                </div>
+                            </div>
+
+                            <!-- Descrições -->
+                            <button type="button" id="btnTogglePortalDesc" onclick="toggleDescricoesPortal()" class="btn-touch bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 py-1.5 px-3 text-[11px]">
+                                Descrições: ON
+                            </button>
+
+                            <!-- Bloco de Anotações -->
+                            <button type="button" id="btnTogglePortalNotes" onclick="toggleNotasTurnoPortal()" class="btn-touch bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 py-1.5 px-3 text-[11px]">
+                                Anotações do Turno: OFF
+                            </button>
+
+                            <!-- Módulo Inicial Automático -->
+                            <div class="flex items-center gap-1.5 ml-auto">
+                                <label for="selAutoOpenAppPortal" class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 whitespace-nowrap">Abrir ao logar:</label>
+                                <select id="selAutoOpenAppPortal" onchange="definirAutoOpenAppPortal(this.value)" class="input-clean py-1.5 px-2.5 text-xs font-bold w-auto min-w-[180px] bg-white">
+                                    <option value="">Portal Central (Padrão)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BLOCO OPCIONAL: ANOTAÇÕES RÁPIDAS DO MEU TURNO -->
+                    <div id="portalPersonalNotesBox" class="hidden glass-card rounded-2xl p-4 border border-amber-300/80 bg-amber-50/75 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-900">Anotações Rápidas do Meu Turno</h3>
+                                <span id="lblPortalNotesSync" class="text-[10px] font-bold text-amber-700/80">Salvo no seu login</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="limparNotasTurnoPortal()" class="px-2 py-1 rounded-lg bg-white/80 hover:bg-white border border-amber-200 text-[10px] font-extrabold text-amber-800">Limpar</button>
+                                <button type="button" onclick="toggleNotasTurnoPortal(false)" title="Ocultar bloco de anotações" class="w-6 h-6 rounded-lg bg-white/80 hover:bg-white border border-amber-200 text-amber-800 font-bold text-xs flex items-center justify-center">×</button>
+                            </div>
+                        </div>
+                        <textarea id="txtPortalPersonalNotes" rows="2" oninput="agendarSalvarNotasTurnoPortal()" placeholder="Anote lembretes do seu turno, peças para conferir, O.S. prioritárias..." class="w-full rounded-xl border border-amber-200/90 bg-white/90 px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-amber-500 resize-y"></textarea>
+                    </div>
+
+                    <!-- SEÇÃO: MÓDULOS FIXADOS (FAVORITOS NO TOPO) -->
+                    <div id="secPinnedApps" class="hidden space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-amber-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Fixados / Acesso Rápido</h3>
+                            </div>
+                            <span id="lblPinnedAppsCount" class="text-[11px] font-bold text-slate-400"></span>
+                        </div>
+                        <div id="gridPinnedApps" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+                    </div>
+
+                    <!-- CABEÇALHO OPCIONAL DOS DEMAIS MÓDULOS (QUANDO HÁ FIXADOS) -->
+                    <div id="hdrMainApps" class="hidden flex items-center justify-between gap-2 pt-1">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Demais Módulos</h3>
+                    </div>
+
                     <!-- GRADE DOS APPS -->
                     <div id="gridAppsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+
+                    <!-- GAVETA RECOLHIDA: MAIS MÓDULOS OCULTOS -->
+                    <div id="secHiddenAppsDrawer" class="hidden pt-2">
+                        <button type="button" id="btnToggleHiddenAppsDrawer" onclick="toggleGavetaOcultosPortal()" class="w-full glass-card rounded-2xl px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-white/95 transition-colors">
+                            <div class="flex items-center gap-2 text-xs font-extrabold text-slate-600">
+                                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
+                                <span id="lblHiddenAppsDrawer">Mais Módulos Ocultos (0)</span>
+                            </div>
+                            <svg id="icoHiddenAppsChevron" class="w-4 h-4 text-slate-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div id="gridHiddenApps" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-3"></div>
+                    </div>
                 </section>
 
                 <!-- ==================== ABA 2: CONTROLE RBAC & DELEGAÇÃO DE ACESSOS (ADMIN / GERENTE) ==================== -->
@@ -1568,9 +1753,25 @@
             inp.type = inp.type === 'password' ? 'text' : 'password';
         };
 
-        // ================= PREFERÊNCIAS VISUAIS & MODO TELA LEVE =================
-        let userPrefs = { tema: 'padrao', accent: '#0284c7', tabletMode: false, fontLevel: 0 };
+        // ================= PREFERÊNCIAS VISUAIS, MODO TELA LEVE & PERSONALIZAÇÃO DO PORTAL =================
+        let userPrefs = {
+            tema: 'padrao',
+            accent: '#0284c7',
+            tabletMode: false,
+            fontLevel: 0,
+            appOrder: [],
+            pinnedApps: [],
+            hiddenApps: [],
+            viewMode: 'cards',
+            showDescriptions: true,
+            autoOpenApp: '',
+            showNotesWidget: false,
+            personalNotes: ''
+        };
         let prefsSyncLockUntil = 0;
+        let portalEditMode = false;
+        let portalHiddenDrawerOpen = false;
+        let _portalAutoOpenedSessao = false;
 
         window.abrirEspacoUsuario = () => {
             atualizarUIPreferencias();
@@ -1613,6 +1814,74 @@
             }
         }
 
+        function atualizarControlesPersonalizacaoPortal() {
+            const sec = document.getElementById('portalSecApps');
+            const bar = document.getElementById('portalEditToolbar');
+            const btnEdit = document.getElementById('btnTogglePortalEditMode');
+            const lblEdit = document.getElementById('lblBtnPortalEditMode');
+            const icoEdit = document.getElementById('icoPortalEditBtn');
+            if (sec) sec.classList.toggle('portal-edit-mode', portalEditMode);
+            if (bar) bar.classList.toggle('hidden', !portalEditMode);
+            if (btnEdit) {
+                btnEdit.className = portalEditMode
+                    ? 'btn-touch bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 shadow-sm text-xs py-2 px-3.5 rounded-xl'
+                    : 'btn-touch bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 shadow-sm text-xs py-2 px-3.5 rounded-xl';
+            }
+            if (lblEdit) lblEdit.innerText = portalEditMode ? 'Concluir' : 'Personalizar';
+            if (icoEdit) {
+                icoEdit.setAttribute('class', portalEditMode ? 'w-4 h-4 text-white shrink-0' : 'w-4 h-4 text-sky-600 shrink-0');
+                icoEdit.innerHTML = portalEditMode
+                    ? '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>'
+                    : '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>';
+            }
+
+            const vm = userPrefs.viewMode || 'cards';
+            ['cards', 'compact', 'list'].forEach(mode => {
+                const b = document.getElementById('btnViewMode_' + mode);
+                if (!b) return;
+                b.className = vm === mode
+                    ? 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-slate-900 text-white'
+                    : 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-slate-600 hover:text-slate-900';
+            });
+
+            const btnDesc = document.getElementById('btnTogglePortalDesc');
+            if (btnDesc) {
+                const on = userPrefs.showDescriptions !== false;
+                btnDesc.innerText = on ? 'Descrições: ON' : 'Descrições: OFF';
+                btnDesc.className = on
+                    ? 'btn-touch bg-sky-600 hover:bg-sky-700 text-white border border-sky-700 py-1.5 px-3 text-[11px]'
+                    : 'btn-touch bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 py-1.5 px-3 text-[11px]';
+            }
+
+            const btnNotes = document.getElementById('btnTogglePortalNotes');
+            if (btnNotes) {
+                const on = Boolean(userPrefs.showNotesWidget);
+                btnNotes.innerText = on ? 'Anotações do Turno: ON' : 'Anotações do Turno: OFF';
+                btnNotes.className = on
+                    ? 'btn-touch bg-amber-500 hover:bg-amber-600 text-white border border-amber-600 py-1.5 px-3 text-[11px]'
+                    : 'btn-touch bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 py-1.5 px-3 text-[11px]';
+            }
+
+            const notesBox = document.getElementById('portalPersonalNotesBox');
+            const notesTxt = document.getElementById('txtPortalPersonalNotes');
+            if (notesBox) notesBox.classList.toggle('hidden', !userPrefs.showNotesWidget);
+            if (notesTxt && document.activeElement !== notesTxt) {
+                notesTxt.value = userPrefs.personalNotes || '';
+            }
+
+            const selAuto = document.getElementById('selAutoOpenAppPortal');
+            if (selAuto && usuarioLogado) {
+                const permitidos = getAppsPermitidosUsuario(usuarioLogado);
+                const opts = ['<option value="">Portal Central (Padrão)</option>'].concat(
+                    APPS_CATALOG.filter(a => permitidos.includes(a.id)).map(a =>
+                        `<option value="${a.id}">${escapeHtml(a.title)}</option>`
+                    )
+                );
+                selAuto.innerHTML = opts.join('');
+                selAuto.value = (userPrefs.autoOpenApp && permitidos.includes(userPrefs.autoOpenApp)) ? userPrefs.autoOpenApp : '';
+            }
+        }
+
         function atualizarUIPreferencias() {
             const btnTab = document.getElementById('btnToggleTabletMode');
             if (btnTab) {
@@ -1645,6 +1914,7 @@
                         : 'p-3 rounded-xl border border-slate-200 text-xs font-extrabold text-center text-slate-700';
                 }
             });
+            atualizarControlesPersonalizacaoPortal();
         }
 
         async function persistirPreferenciasUsuario() {
@@ -1680,11 +1950,21 @@
             if (!carregado && safeStorage.get('cepera_central_theme') === 'dark') {
                 carregado = { tema: 'dark' };
             }
+            const vmRaw = carregado && carregado.viewMode;
+            const validVm = ['cards', 'compact', 'list'].includes(vmRaw) ? vmRaw : 'cards';
             userPrefs = {
                 tema: (carregado && carregado.tema) || 'padrao',
                 accent: (carregado && carregado.accent) || '#0284c7',
                 tabletMode: Boolean(carregado && carregado.tabletMode),
-                fontLevel: Number((carregado && carregado.fontLevel) || 0)
+                fontLevel: Number((carregado && carregado.fontLevel) || 0),
+                appOrder: Array.isArray(carregado?.appOrder) ? carregado.appOrder.filter(x => typeof x === 'string') : [],
+                pinnedApps: Array.isArray(carregado?.pinnedApps) ? carregado.pinnedApps.filter(x => typeof x === 'string') : [],
+                hiddenApps: Array.isArray(carregado?.hiddenApps) ? carregado.hiddenApps.filter(x => typeof x === 'string') : [],
+                viewMode: validVm,
+                showDescriptions: carregado?.showDescriptions !== false,
+                autoOpenApp: typeof carregado?.autoOpenApp === 'string' ? carregado.autoOpenApp : '',
+                showNotesWidget: Boolean(carregado?.showNotesWidget),
+                personalNotes: typeof carregado?.personalNotes === 'string' ? carregado.personalNotes : ''
             };
             aplicarPreferenciasVisuais();
         }
@@ -1953,6 +2233,7 @@
             agendarPrefetchModulos();
 
             atualizarHeaderUsuario();
+            atualizarControlesPersonalizacaoPortal();
             renderizarCardsApps();
 
             if (isPerfilAdminCentral(userObj.role)) {
@@ -1965,7 +2246,15 @@
             const params = new URLSearchParams(window.location.search);
             const targetApp = params.get('app');
             if (targetApp && usuarioPodeAcessarApp(userObj, targetApp)) {
+                _portalAutoOpenedSessao = true;
                 abrirAppWorkspace(targetApp);
+                return;
+            }
+
+            // Módulo inicial automático configurado pelo usuário (abre 1 vez na entrada)
+            if (!_portalAutoOpenedSessao && userPrefs.autoOpenApp && usuarioPodeAcessarApp(userObj, userPrefs.autoOpenApp)) {
+                _portalAutoOpenedSessao = true;
+                abrirAppWorkspace(userPrefs.autoOpenApp);
             }
         }
 
@@ -1991,6 +2280,9 @@
             sincronizarSessaoSSO(null);
             usuarioLogado = null;
             appAtualWorkspace = null;
+            portalEditMode = false;
+            portalHiddenDrawerOpen = false;
+            _portalAutoOpenedSessao = false;
 
             const frame = document.getElementById('centralAppFrame');
             if (frame) frame.src = 'about:blank';
@@ -2023,15 +2315,406 @@
             }
         };
 
-        // ================= RENDERIZAR CATÁLOGO DE APLICATIVOS (FILTRADO POR RBAC) =================
+        // ================= MOTOR DE PERSONALIZAÇÃO DO PORTAL (POR USUÁRIO) =================
+        function getAppsOrdenadosUsuario(idsPermitidos) {
+            const base = APPS_CATALOG.filter(a => idsPermitidos.includes(a.id));
+            const orderArr = Array.isArray(userPrefs.appOrder) ? userPrefs.appOrder : [];
+            if (!orderArr.length) return base;
+            const rank = new Map();
+            orderArr.forEach((id, i) => rank.set(id, i));
+            return [...base].sort((a, b) => {
+                const ra = rank.has(a.id) ? rank.get(a.id) : 9999;
+                const rb = rank.has(b.id) ? rank.get(b.id) : 9999;
+                if (ra !== rb) return ra - rb;
+                return APPS_CATALOG.findIndex(x => x.id === a.id) - APPS_CATALOG.findIndex(x => x.id === b.id);
+            });
+        }
+
+        function sincronizarOrdemBaseApps() {
+            if (!usuarioLogado) return [];
+            const idsPermitidos = getAppsPermitidosUsuario(usuarioLogado);
+            const ordenados = getAppsOrdenadosUsuario(idsPermitidos).map(a => a.id);
+            const extras = (userPrefs.appOrder || []).filter(id => !idsPermitidos.includes(id));
+            userPrefs.appOrder = [...ordenados, ...extras];
+            return ordenados;
+        }
+
+        window.toggleModoPersonalizacaoPortal = (forcarEstado) => {
+            portalEditMode = typeof forcarEstado === 'boolean' ? forcarEstado : !portalEditMode;
+            if (portalEditMode && (userPrefs.hiddenApps || []).length > 0) {
+                portalHiddenDrawerOpen = true;
+            }
+            atualizarControlesPersonalizacaoPortal();
+            renderizarCardsApps();
+            if (!portalEditMode) {
+                showToast('Personalização da sua Central salva!');
+            }
+        };
+
+        window.definirModoVisualizacaoPortal = (mode) => {
+            if (!['cards', 'compact', 'list'].includes(mode)) return;
+            userPrefs.viewMode = mode;
+            atualizarControlesPersonalizacaoPortal();
+            persistirPreferenciasUsuario();
+            renderizarCardsApps();
+        };
+
+        window.toggleDescricoesPortal = () => {
+            userPrefs.showDescriptions = !(userPrefs.showDescriptions !== false);
+            atualizarControlesPersonalizacaoPortal();
+            persistirPreferenciasUsuario();
+            renderizarCardsApps();
+        };
+
+        window.toggleNotasTurnoPortal = (forcarEstado) => {
+            userPrefs.showNotesWidget = typeof forcarEstado === 'boolean' ? forcarEstado : !userPrefs.showNotesWidget;
+            atualizarControlesPersonalizacaoPortal();
+            persistirPreferenciasUsuario();
+            if (userPrefs.showNotesWidget) {
+                setTimeout(() => document.getElementById('txtPortalPersonalNotes')?.focus(), 60);
+            }
+        };
+
+        window.agendarSalvarNotasTurnoPortal = () => {
+            const el = document.getElementById('txtPortalPersonalNotes');
+            const lbl = document.getElementById('lblPortalNotesSync');
+            if (!el) return;
+            userPrefs.personalNotes = el.value;
+            if (lbl) lbl.innerText = 'Salvando...';
+            debounceCentral('portalPersonalNotes', async () => {
+                await persistirPreferenciasUsuario();
+                if (lbl) lbl.innerText = 'Salvo na nuvem';
+            }, 450);
+        };
+
+        window.limparNotasTurnoPortal = () => {
+            const el = document.getElementById('txtPortalPersonalNotes');
+            if (el) el.value = '';
+            userPrefs.personalNotes = '';
+            persistirPreferenciasUsuario();
+            const lbl = document.getElementById('lblPortalNotesSync');
+            if (lbl) lbl.innerText = 'Anotações limpas';
+        };
+
+        window.definirAutoOpenAppPortal = (appId) => {
+            userPrefs.autoOpenApp = appId || '';
+            persistirPreferenciasUsuario();
+            if (appId) {
+                const app = APPS_CATALOG.find(a => a.id === appId);
+                showToast(`Ao entrar, abrirá direto em "${app?.shortTitle || appId}".`);
+            } else {
+                showToast('Ao entrar, permanecerá no Portal Central.');
+            }
+        };
+
+        window.toggleFixarAppPortal = (appId) => {
+            const pinned = Array.isArray(userPrefs.pinnedApps) ? [...userPrefs.pinnedApps] : [];
+            const idx = pinned.indexOf(appId);
+            if (idx >= 0) {
+                pinned.splice(idx, 1);
+                showToast('Módulo desafixado dos favoritos.');
+            } else {
+                pinned.push(appId);
+                // Se estava oculto, traz de volta automaticamente
+                userPrefs.hiddenApps = (userPrefs.hiddenApps || []).filter(id => id !== appId);
+                showToast('Módulo fixado no topo!');
+            }
+            userPrefs.pinnedApps = pinned;
+            persistirPreferenciasUsuario();
+            renderizarCardsApps();
+            if (appAtualWorkspace) renderizarBarraWorkspace();
+        };
+
+        window.toggleOcultarAppPortal = (appId) => {
+            const hidden = Array.isArray(userPrefs.hiddenApps) ? [...userPrefs.hiddenApps] : [];
+            const idx = hidden.indexOf(appId);
+            if (idx >= 0) {
+                hidden.splice(idx, 1);
+                showToast('Módulo restaurado para a tela principal.');
+            } else {
+                hidden.push(appId);
+                userPrefs.pinnedApps = (userPrefs.pinnedApps || []).filter(id => id !== appId);
+                showToast('Módulo guardado em "Mais Módulos Ocultos".');
+            }
+            userPrefs.hiddenApps = hidden;
+            persistirPreferenciasUsuario();
+            renderizarCardsApps();
+            if (appAtualWorkspace) renderizarBarraWorkspace();
+        };
+
+        window.toggleGavetaOcultosPortal = () => {
+            portalHiddenDrawerOpen = !portalHiddenDrawerOpen;
+            const grid = document.getElementById('gridHiddenApps');
+            const chev = document.getElementById('icoHiddenAppsChevron');
+            if (grid) grid.classList.toggle('hidden', !portalHiddenDrawerOpen);
+            if (chev) chev.style.transform = portalHiddenDrawerOpen ? 'rotate(180deg)' : '';
+        };
+
+        window.moverOrdemAppPortal = (appId, delta, grupo = 'main') => {
+            const idsPermitidos = getAppsPermitidosUsuario(usuarioLogado);
+            const ordenados = sincronizarOrdemBaseApps();
+            const pinnedSet = new Set(userPrefs.pinnedApps || []);
+            const hiddenSet = new Set(userPrefs.hiddenApps || []);
+
+            const grupoIds = ordenados.filter(id => {
+                if (grupo === 'pinned') return pinnedSet.has(id) && !hiddenSet.has(id);
+                if (grupo === 'hidden') return hiddenSet.has(id);
+                return !pinnedSet.has(id) && !hiddenSet.has(id);
+            });
+
+            const posGrupo = grupoIds.indexOf(appId);
+            const alvoGrupo = posGrupo + delta;
+            if (posGrupo < 0 || alvoGrupo < 0 || alvoGrupo >= grupoIds.length) return;
+
+            const vizinhoId = grupoIds[alvoGrupo];
+            const ordem = [...userPrefs.appOrder];
+            const iA = ordem.indexOf(appId);
+            const iB = ordem.indexOf(vizinhoId);
+            if (iA < 0 || iB < 0) return;
+
+            [ordem[iA], ordem[iB]] = [ordem[iB], ordem[iA]];
+            userPrefs.appOrder = ordem;
+            persistirPreferenciasUsuario();
+            renderizarCardsApps();
+            if (appAtualWorkspace) renderizarBarraWorkspace();
+        };
+
+        function reordenarPortalViaDragDrop(fromId, toId) {
+            if (!fromId || !toId || fromId === toId) return;
+            sincronizarOrdemBaseApps();
+            const ordem = [...userPrefs.appOrder];
+            const iFrom = ordem.indexOf(fromId);
+            const iTo = ordem.indexOf(toId);
+            if (iFrom < 0 || iTo < 0) return;
+
+            const [movido] = ordem.splice(iFrom, 1);
+            ordem.splice(iTo, 0, movido);
+            userPrefs.appOrder = ordem;
+            persistirPreferenciasUsuario();
+            renderizarCardsApps();
+            if (appAtualWorkspace) renderizarBarraWorkspace();
+            showToast('Ordem dos módulos atualizada!');
+        }
+
+        let _portalDragAppId = null;
+        let _portalDragGroup = null;
+        function vincularDragDropPortalApps() {
+            if (!portalEditMode) return;
+            document.querySelectorAll('.portal-app-card[data-app-id]').forEach(card => {
+                card.addEventListener('dragstart', (e) => {
+                    _portalDragAppId = card.dataset.appId;
+                    _portalDragGroup = card.dataset.appGroup;
+                    card.classList.add('portal-dragging');
+                    try {
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', _portalDragAppId);
+                    } catch (_) {}
+                });
+                card.addEventListener('dragend', () => {
+                    card.classList.remove('portal-dragging');
+                    document.querySelectorAll('.portal-drag-over').forEach(el => el.classList.remove('portal-drag-over'));
+                    _portalDragAppId = null;
+                    _portalDragGroup = null;
+                });
+                card.addEventListener('dragover', (e) => {
+                    if (!_portalDragAppId || _portalDragAppId === card.dataset.appId) return;
+                    if (_portalDragGroup && card.dataset.appGroup !== _portalDragGroup) return;
+                    e.preventDefault();
+                    card.classList.add('portal-drag-over');
+                });
+                card.addEventListener('dragleave', () => {
+                    card.classList.remove('portal-drag-over');
+                });
+                card.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    card.classList.remove('portal-drag-over');
+                    const fromId = _portalDragAppId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
+                    const toId = card.dataset.appId;
+                    if (fromId && toId && fromId !== toId && (!_portalDragGroup || card.dataset.appGroup === _portalDragGroup)) {
+                        reordenarPortalViaDragDrop(fromId, toId);
+                    }
+                });
+            });
+        }
+
+        window.restaurarPersonalizacaoPortal = () => {
+            userPrefs.appOrder = [];
+            userPrefs.pinnedApps = [];
+            userPrefs.hiddenApps = [];
+            userPrefs.viewMode = 'cards';
+            userPrefs.showDescriptions = true;
+            userPrefs.autoOpenApp = '';
+            portalHiddenDrawerOpen = false;
+            atualizarControlesPersonalizacaoPortal();
+            persistirPreferenciasUsuario();
+            renderizarCardsApps();
+            if (appAtualWorkspace) renderizarBarraWorkspace();
+            showToast('Layout padrão da Central restaurado!');
+        };
+
+        // ================= RENDERIZAR CATÁLOGO DE APLICATIVOS (FILTRADO POR RBAC + PERSONALIZAÇÃO) =================
+        function getGridClassesModoPortal(vm) {
+            if (vm === 'compact') return 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5';
+            if (vm === 'list') return 'grid grid-cols-1 lg:grid-cols-2 gap-3';
+            return 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5';
+        }
+
+        function construirCardAppPortal(app, opts = {}) {
+            const { isPinned = false, isHidden = false, grupo = 'main', idx = 0, total = 1, viewMode = 'cards', showDesc = true } = opts;
+            const qtdUsuariosComAcesso = listaFunc.filter(u => usuarioPodeAcessarApp(u, app.id)).length;
+            const tagsCols = app.collections.map(c => `<span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/80">${escapeHtml(c)}</span>`).join('');
+            const badgeAdminLock = app.adminOnly
+                ? `<span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-slate-900 text-white border border-slate-800">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    <span>Exclusivo Admin</span>
+                   </span>`
+                : '';
+
+            const icoGrip = `<svg class="w-3.5 h-3.5 text-slate-400" fill="currentColor" viewBox="0 0 20 20"><path d="M7 4a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm9-12a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm0 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z"/></svg>`;
+            const icoStar = isPinned
+                ? `<svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`
+                : `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>`;
+            const icoEye = isHidden
+                ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>`
+                : `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>`;
+            const icoLeft = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M15 19l-7-7 7-7"/></svg>`;
+            const icoRight = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M9 5l7 7-7 7"/></svg>`;
+
+            const editBarHtml = `
+                <div class="portal-card-edit-bar">
+                    <div class="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                        ${icoGrip}
+                        <span>Arrastar</span>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button type="button" onclick="moverOrdemAppPortal('${app.id}', -1, '${grupo}')" ${idx === 0 ? 'disabled' : ''} class="portal-edit-icon-btn ${idx === 0 ? 'opacity-35 cursor-not-allowed' : ''}" title="Mover antes">${icoLeft}</button>
+                        <button type="button" onclick="moverOrdemAppPortal('${app.id}', 1, '${grupo}')" ${idx >= total - 1 ? 'disabled' : ''} class="portal-edit-icon-btn ${idx >= total - 1 ? 'opacity-35 cursor-not-allowed' : ''}" title="Mover depois">${icoRight}</button>
+                        <button type="button" onclick="toggleFixarAppPortal('${app.id}')" class="portal-edit-icon-btn ${isPinned ? 'is-pinned' : ''}" title="${isPinned ? 'Desafixar dos favoritos' : 'Fixar no topo'}">${icoStar}</button>
+                        <button type="button" onclick="toggleOcultarAppPortal('${app.id}')" class="portal-edit-icon-btn ${isHidden ? 'is-hidden-app' : ''}" title="${isHidden ? 'Mostrar novamente no portal' : 'Guardar em Mais Módulos'}">${icoEye}</button>
+                    </div>
+                </div>`;
+
+            const pinDotHtml = isPinned && !portalEditMode
+                ? `<span title="Módulo fixado no topo" class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-100 text-amber-600 border border-amber-200 shrink-0"><svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></span>`
+                : '';
+
+            const dragAttrs = `data-app-id="${app.id}" data-app-group="${grupo}" draggable="${portalEditMode ? 'true' : 'false'}"`;
+
+            if (viewMode === 'list') {
+                return `
+                <div class="portal-app-card glass-card glass-card-hover rounded-2xl p-3.5 flex flex-col gap-2 relative overflow-hidden ${isHidden ? 'opacity-80' : ''}" ${dragAttrs}>
+                    ${editBarHtml}
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-sm shrink-0" style="background:${app.accentColor}">
+                                ${app.iconHtml}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <h3 class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(app.title)}</h3>
+                                    ${pinDotHtml}
+                                    <span class="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${app.badgeClass}">${escapeHtml(app.category)}</span>
+                                </div>
+                                ${showDesc ? `<p class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(app.description)}</p>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            ${isHidden && !portalEditMode ? `<button type="button" onclick="toggleOcultarAppPortal('${app.id}')" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 px-2.5 text-[11px] border border-slate-200">Mostrar</button>` : ''}
+                            <button type="button" onclick="abrirAppWorkspace('${app.id}')" class="btn-pill-dark py-2 px-3.5 text-xs" style="background:${app.accentColor}">
+                                <span>Abrir</span>
+                            </button>
+                            <button type="button" onclick="abrirAppNovaGuia('${app.id}')" title="Abrir em nova guia" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 px-2.5 text-xs border border-slate-200">↗</button>
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            if (viewMode === 'compact') {
+                return `
+                <div class="portal-app-card glass-card glass-card-hover rounded-2xl p-4 flex flex-col justify-between gap-3 relative overflow-hidden ${isHidden ? 'opacity-80' : ''}" ${dragAttrs}>
+                    <div>
+                        ${editBarHtml}
+                        <div class="flex items-center justify-between gap-2 mb-2.5">
+                            <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-sm shrink-0" style="background:${app.accentColor}">
+                                ${app.iconHtml}
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                ${pinDotHtml}
+                                <span class="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${app.badgeClass}">${escapeHtml(app.category)}</span>
+                            </div>
+                        </div>
+                        <h3 class="text-sm font-extrabold text-slate-900 leading-snug">${escapeHtml(app.title)}</h3>
+                        ${showDesc ? `<p class="text-[11px] text-slate-500 leading-relaxed mt-1 line-clamp-2">${escapeHtml(app.description)}</p>` : ''}
+                    </div>
+                    <div class="pt-2.5 border-t border-slate-100 flex items-center gap-1.5">
+                        <button type="button" onclick="abrirAppWorkspace('${app.id}')" class="btn-pill-dark flex-1 py-2 text-[11px]" style="background:${app.accentColor}">
+                            <span>Abrir</span>
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                        </button>
+                        ${isHidden && !portalEditMode ? `<button type="button" onclick="toggleOcultarAppPortal('${app.id}')" title="Mostrar novamente no portal" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 px-2.5 text-[11px] border border-slate-200">Mostrar</button>` : ''}
+                        <button type="button" onclick="abrirAppNovaGuia('${app.id}')" title="Abrir em nova guia" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 px-2.5 text-xs border border-slate-200">↗</button>
+                    </div>
+                </div>`;
+            }
+
+            // Modo padrão: Cards Grandes
+            return `
+            <div class="portal-app-card glass-card glass-card-hover rounded-3xl p-6 flex flex-col justify-between gap-5 relative overflow-hidden ${isHidden ? 'opacity-80' : ''}" ${dragAttrs}>
+                <div class="space-y-3.5">
+                    ${editBarHtml}
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-md shrink-0" style="background:${app.accentColor}">
+                            ${app.iconHtml}
+                        </div>
+                        <div class="flex flex-col items-end gap-1">
+                            <div class="flex items-center gap-1.5">
+                                ${pinDotHtml}
+                                <span class="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full border ${app.badgeClass}">
+                                    ${escapeHtml(app.category)}
+                                </span>
+                            </div>
+                            ${badgeAdminLock}
+                            ${showDesc && isPerfilAdminCentral(usuarioLogado.role) ? `<span class="text-[10px] font-bold text-slate-400">${qtdUsuariosComAcesso} usuário(s) com acesso</span>` : ''}
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-lg font-extrabold text-slate-900 leading-snug">${escapeHtml(app.title)}</h3>
+                        ${showDesc ? `<p class="text-xs text-slate-500 leading-relaxed mt-1.5">${escapeHtml(app.description)}</p>` : ''}
+                    </div>
+
+                    ${showDesc ? `<div class="flex flex-wrap items-center gap-1.5 pt-1">${tagsCols}</div>` : ''}
+                </div>
+
+                <div class="pt-4 border-t border-slate-100 flex items-center gap-2">
+                    <button type="button" onclick="abrirAppWorkspace('${app.id}')" class="btn-pill-dark flex-1 py-2.5 text-xs" style="background:${app.accentColor}">
+                        <span>Abrir Sistema</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                    </button>
+                    ${isHidden && !portalEditMode ? `<button type="button" onclick="toggleOcultarAppPortal('${app.id}')" title="Restaurar para a tela principal" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 px-3 text-xs border border-slate-200">Mostrar</button>` : ''}
+                    <button type="button" onclick="abrirAppNovaGuia('${app.id}')" title="Abrir em nova guia do navegador" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 px-3 text-xs border border-slate-200">
+                        <span>↗</span>
+                    </button>
+                </div>
+            </div>`;
+        }
+
         window.renderizarCardsApps = () => {
             if (!usuarioLogado) return;
             const container = document.getElementById('gridAppsContainer');
-            const busca = (document.getElementById('inpBuscaApp')?.value || '').trim().toLowerCase();
+            const secPinned = document.getElementById('secPinnedApps');
+            const gridPinned = document.getElementById('gridPinnedApps');
+            const lblPinnedCnt = document.getElementById('lblPinnedAppsCount');
+            const hdrMain = document.getElementById('hdrMainApps');
+            const secHidden = document.getElementById('secHiddenAppsDrawer');
+            const lblHidden = document.getElementById('lblHiddenAppsDrawer');
+            const gridHidden = document.getElementById('gridHiddenApps');
+            const icoChev = document.getElementById('icoHiddenAppsChevron');
 
+            const busca = (document.getElementById('inpBuscaApp')?.value || '').trim().toLowerCase();
             const idsPermitidos = getAppsPermitidosUsuario(usuarioLogado);
-            const appsVisiveis = APPS_CATALOG.filter(app => {
-                if (!idsPermitidos.includes(app.id)) return false;
+            const ordenados = getAppsOrdenadosUsuario(idsPermitidos);
+            const appsFiltrados = ordenados.filter(app => {
                 if (!busca) return true;
                 return (app.title + ' ' + app.description + ' ' + app.category).toLowerCase().includes(busca);
             });
@@ -2044,63 +2727,105 @@
                 badge.innerText = `${idsPermitidos.length} de ${totalDisponivelPerfil} módulos liberados`;
             }
 
-            if (appsVisiveis.length === 0) {
+            const vm = userPrefs.viewMode || 'cards';
+            const showDesc = userPrefs.showDescriptions !== false;
+            const gridCls = getGridClassesModoPortal(vm);
+            if (container) container.className = gridCls;
+            if (gridPinned) gridPinned.className = gridCls;
+            if (gridHidden) gridHidden.className = `${portalHiddenDrawerOpen ? '' : 'hidden '}${gridCls} mt-3`;
+            if (icoChev) icoChev.style.transform = portalHiddenDrawerOpen ? 'rotate(180deg)' : '';
+
+            atualizarControlesPersonalizacaoPortal();
+
+            if (appsFiltrados.length === 0) {
+                if (secPinned) secPinned.classList.add('hidden');
+                if (hdrMain) hdrMain.classList.add('hidden');
+                if (secHidden) secHidden.classList.add('hidden');
                 container.innerHTML = `
                     <div class="col-span-full glass-card p-12 rounded-3xl text-center space-y-2">
-                        <div class="text-lg font-extrabold text-slate-800">Nenhum aplicativo encontrado para o seu acesso</div>
-                        <p class="text-xs text-slate-500">Solicite ao Administrador PCM a liberação de módulos no painel RBAC.</p>
+                        <div class="text-lg font-extrabold text-slate-800">${busca ? 'Nenhum aplicativo encontrado na busca' : 'Nenhum aplicativo encontrado para o seu acesso'}</div>
+                        <p class="text-xs text-slate-500">${busca ? 'Limpe o campo de busca para visualizar todos os seus módulos.' : 'Solicite ao Administrador PCM a liberação de módulos no painel RBAC.'}</p>
                     </div>
                 `;
                 return;
             }
 
-            container.innerHTML = appsVisiveis.map(app => {
-                const qtdUsuariosComAcesso = listaFunc.filter(u => usuarioPodeAcessarApp(u, app.id)).length;
-                const tagsCols = app.collections.map(c => `<span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/80">${escapeHtml(c)}</span>`).join('');
-                const badgeAdminLock = app.adminOnly
-                    ? `<span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-slate-900 text-white border border-slate-800">
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                        <span>Exclusivo Admin</span>
-                       </span>`
-                    : '';
+            // Se há busca ativa, mostra todos os resultados direto (inclusive módulos ocultos)
+            if (busca) {
+                if (secPinned) secPinned.classList.add('hidden');
+                if (hdrMain) hdrMain.classList.add('hidden');
+                if (secHidden) secHidden.classList.add('hidden');
+                const pinnedSet = new Set(userPrefs.pinnedApps || []);
+                const hiddenSet = new Set(userPrefs.hiddenApps || []);
+                container.innerHTML = appsFiltrados.map((app, i) =>
+                    construirCardAppPortal(app, {
+                        isPinned: pinnedSet.has(app.id),
+                        isHidden: hiddenSet.has(app.id),
+                        grupo: 'main',
+                        idx: i,
+                        total: appsFiltrados.length,
+                        viewMode: vm,
+                        showDesc
+                    })
+                ).join('');
+                vincularDragDropPortalApps();
+                return;
+            }
 
-                return `
-                <div class="glass-card glass-card-hover rounded-3xl p-6 flex flex-col justify-between gap-5 relative overflow-hidden">
-                    <div class="space-y-3.5">
-                        <div class="flex items-start justify-between gap-3">
-                            <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-md shrink-0" style="background:${app.accentColor}">
-                                ${app.iconHtml}
-                            </div>
-                            <div class="flex flex-col items-end gap-1">
-                                <span class="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full border ${app.badgeClass}">
-                                    ${escapeHtml(app.category)}
-                                </span>
-                                ${badgeAdminLock}
-                                ${isPerfilAdminCentral(usuarioLogado.role) ? `<span class="text-[10px] font-bold text-slate-400">${qtdUsuariosComAcesso} usuário(s) com acesso</span>` : ''}
-                            </div>
-                        </div>
+            const pinnedSet = new Set(userPrefs.pinnedApps || []);
+            const hiddenSet = new Set(userPrefs.hiddenApps || []);
 
-                        <div>
-                            <h3 class="text-lg font-extrabold text-slate-900 leading-snug">${escapeHtml(app.title)}</h3>
-                            <p class="text-xs text-slate-500 leading-relaxed mt-1.5">${escapeHtml(app.description)}</p>
-                        </div>
+            const pinnedList = appsFiltrados.filter(a => pinnedSet.has(a.id) && !hiddenSet.has(a.id));
+            const mainList = appsFiltrados.filter(a => !pinnedSet.has(a.id) && !hiddenSet.has(a.id));
+            const hiddenList = appsFiltrados.filter(a => hiddenSet.has(a.id));
 
-                        <div class="flex flex-wrap items-center gap-1.5 pt-1">
-                            ${tagsCols}
-                        </div>
-                    </div>
+            // 1. Seção Fixados
+            if (secPinned && gridPinned) {
+                if (pinnedList.length > 0) {
+                    secPinned.classList.remove('hidden');
+                    if (lblPinnedCnt) lblPinnedCnt.innerText = `${pinnedList.length} fixado(s)`;
+                    gridPinned.innerHTML = pinnedList.map((app, i) =>
+                        construirCardAppPortal(app, { isPinned: true, isHidden: false, grupo: 'pinned', idx: i, total: pinnedList.length, viewMode: vm, showDesc })
+                    ).join('');
+                } else {
+                    secPinned.classList.add('hidden');
+                    gridPinned.innerHTML = '';
+                }
+            }
 
-                    <div class="pt-4 border-t border-slate-100 flex items-center gap-2">
-                        <button type="button" onclick="abrirAppWorkspace('${app.id}')" class="btn-pill-dark flex-1 py-2.5 text-xs" style="background:${app.accentColor}">
-                            <span>Abrir Sistema</span>
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                        </button>
-                        <button type="button" onclick="abrirAppNovaGuia('${app.id}')" title="Abrir em nova guia do navegador" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 px-3 text-xs border border-slate-200">
-                            <span>↗</span>
-                        </button>
-                    </div>
-                </div>`;
-            }).join('');
+            // 2. Seção Demais Módulos
+            if (hdrMain) {
+                hdrMain.classList.toggle('hidden', !(pinnedList.length > 0 && mainList.length > 0));
+            }
+            if (mainList.length > 0) {
+                container.innerHTML = mainList.map((app, i) =>
+                    construirCardAppPortal(app, { isPinned: false, isHidden: false, grupo: 'main', idx: i, total: mainList.length, viewMode: vm, showDesc })
+                ).join('');
+            } else if (pinnedList.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full glass-card p-8 rounded-3xl text-center space-y-2">
+                        <div class="text-sm font-extrabold text-slate-700">Todos os seus módulos estão guardados em "Mais Módulos Ocultos" abaixo.</div>
+                        <p class="text-xs text-slate-500">Abra a gaveta abaixo ou clique em "Restaurar Padrão" no modo Personalizar.</p>
+                    </div>`;
+            } else {
+                container.innerHTML = '';
+            }
+
+            // 3. Gaveta de Ocultos
+            if (secHidden && gridHidden) {
+                if (hiddenList.length > 0) {
+                    secHidden.classList.remove('hidden');
+                    if (lblHidden) lblHidden.innerText = `Mais Módulos Ocultos (${hiddenList.length})`;
+                    gridHidden.innerHTML = hiddenList.map((app, i) =>
+                        construirCardAppPortal(app, { isPinned: false, isHidden: true, grupo: 'hidden', idx: i, total: hiddenList.length, viewMode: vm, showDesc })
+                    ).join('');
+                } else {
+                    secHidden.classList.add('hidden');
+                    gridHidden.innerHTML = '';
+                }
+            }
+
+            vincularDragDropPortalApps();
         };
 
         // ================= WORKSPACE INTEGRADO (SSO + IFRAME) =================
@@ -2260,17 +2985,31 @@
             }
 
             const idsPermitidos = getAppsPermitidosUsuario(usuarioLogado);
-            const appsPermitidos = APPS_CATALOG.filter(a => idsPermitidos.includes(a.id));
+            const ordenados = getAppsOrdenadosUsuario(idsPermitidos);
+            const pinnedSet = new Set(userPrefs.pinnedApps || []);
+            const hiddenSet = new Set(userPrefs.hiddenApps || []);
+            const appsOrdenadosBarra = [
+                ...ordenados.filter(a => pinnedSet.has(a.id) && !hiddenSet.has(a.id)),
+                ...ordenados.filter(a => !pinnedSet.has(a.id) && !hiddenSet.has(a.id)),
+                ...ordenados.filter(a => hiddenSet.has(a.id))
+            ];
 
-            switcher.innerHTML = appsPermitidos.map(a => {
+            const starMini = `<svg class="w-3 h-3 text-amber-400 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
+
+            switcher.innerHTML = appsOrdenadosBarra.map(a => {
                 const ativo = appAtualWorkspace && appAtualWorkspace.id === a.id;
+                const isPin = pinnedSet.has(a.id) && !hiddenSet.has(a.id);
+                const isHid = hiddenSet.has(a.id);
                 return `
-                    <button type="button" onclick="abrirAppWorkspace('${a.id}')" class="px-3 py-1 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all ${
+                    <button type="button" onclick="abrirAppWorkspace('${a.id}')" class="px-3 py-1 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all inline-flex items-center gap-1.5 ${
                         ativo
                             ? 'bg-sky-600 text-white shadow-sm'
-                            : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
+                            : isHid
+                                ? 'bg-slate-800/50 text-slate-400 hover:bg-slate-800 hover:text-white opacity-70'
+                                : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
                     }">
-                        ${escapeHtml(a.shortTitle)}
+                        ${isPin ? starMini : ''}
+                        <span>${escapeHtml(a.shortTitle)}</span>
                     </button>
                 `;
             }).join('');
