@@ -2499,6 +2499,194 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL: EDITAR ISHIKAWA / 5 PORQUÊS & NOVA ANÁLISE COMPLEMENTAR ==================== -->
+    <div id="modalAnaliseAqfEditor" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[84] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-4xl sm:rounded-3xl rounded-t-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[93vh] overflow-y-auto space-y-4">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div class="space-y-0.5 min-w-0">
+                    <span id="modalAnaliseAqfKicker" class="text-[10px] font-extrabold uppercase tracking-widest text-indigo-600">Estudo AQF • Engenharia &amp; Campo</span>
+                    <h2 id="modalAnaliseAqfTitulo" class="text-base sm:text-lg font-extrabold text-slate-900 truncate">Editar Ishikawa (6M) &amp; 5 Porquês</h2>
+                    <p id="modalAnaliseAqfSubtitulo" class="text-[11px] font-semibold text-slate-500">Disponível enquanto o estudo estiver em análise e aprovação por todos os signatários.</p>
+                </div>
+                <button type="button" onclick="fecharModal('modalAnaliseAqfEditor')" aria-label="Fechar" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <input type="hidden" id="analiseAqfEstudoId">
+            <input type="hidden" id="analiseAqfModo">
+            <input type="hidden" id="analiseAqfCompId">
+
+            <!-- PASSO 1: DEFINIR FALHA DOMINANTE + ESCOLHER MANUAL OU IA -->
+            <div id="analiseAqfPasso1" class="space-y-4 text-xs">
+                <div class="p-3.5 rounded-2xl bg-indigo-50/80 border border-indigo-200 text-indigo-950 font-semibold leading-relaxed flex items-start gap-2.5">
+                    <svg class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span>Informe a <strong>Falha Dominante</strong> observada em campo que ainda não foi coberta na análise principal. Você pode preencher tudo manualmente ou pedir para a <strong>IA gerar o Ishikawa (6M), os 5 Porquês e sugerir ações 5W2H</strong> — e depois ajustar qualquer campo antes de salvar.</span>
+                </div>
+
+                <div>
+                    <label for="analiseAqfP1Falha" class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Falha Dominante / Ponto Observado em Campo *</label>
+                    <input type="text" id="analiseAqfP1Falha" class="input-clean py-2.5 text-xs font-bold" placeholder="Ex.: Desgaste prematuro das guias laterais do êmbolo por falta de lubrificação no 3º turno">
+                </div>
+
+                <div>
+                    <label for="analiseAqfP1Obs" class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Observações / Evidências de Campo do Supervisor (Opcional)</label>
+                    <textarea id="analiseAqfP1Obs" rows="3" class="input-clean py-2 text-xs font-medium" placeholder="Ex.: Identificado em inspeção de bancada folga de 0,8 mm no mancal, aquecimento acima de 70 °C e acúmulo de resíduo de produto na vedação..."></textarea>
+                </div>
+
+                <!-- LOADING INLINE DA IA (COMPATÍVEL COM MODO LEVE) -->
+                <div id="analiseAqfIaLoading" hidden class="hidden p-4 rounded-2xl bg-slate-900 text-white border border-slate-700 flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5 text-sky-400 maestri-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                            <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3.2A4.8 4.8 0 007.2 12H4z"></path>
+                        </svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-extrabold text-white">IA gerando análise complementar completa...</div>
+                        <div id="analiseAqfIaLoadingMsg" class="text-[11px] font-semibold text-sky-300 mt-0.5">Consultando histórico de OMs, manuais técnicos e estruturando Ishikawa 6M + 5 Porquês + ações 5W2H...</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <button type="button" id="btnAnaliseAqfGerarIa" onclick="gerarAnaliseComplementarViaModalIA(false)" class="group text-left p-4 rounded-2xl bg-gradient-to-br from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white shadow-md transition-all border border-indigo-500 flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                                <span>Gerar Estudo com IA</span>
+                            </span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/20 text-[9px] font-extrabold uppercase">Recomendado</span>
+                        </div>
+                        <p class="text-[11px] font-medium text-sky-50 leading-relaxed">A IA monta o Ishikawa (6M), os 5 Porquês, a Causa Raiz e sugere ações 5W2H sobre a sua Falha Dominante — tudo 100% editável antes de salvar.</p>
+                    </button>
+
+                    <button type="button" id="btnAnaliseAqfIrManual" onclick="iniciarAnaliseComplementarManual()" class="group text-left p-4 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-900 border-2 border-slate-200 hover:border-slate-300 transition-all flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-slate-800">
+                                <svg class="w-4 h-4 shrink-0 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                <span>Preencher Manualmente</span>
+                            </span>
+                            <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[9px] font-extrabold uppercase">100% Campo</span>
+                        </div>
+                        <p class="text-[11px] font-medium text-slate-600 leading-relaxed">Abre o formulário estruturado com os 6Ms, os 5 Porquês e a Causa Raiz Consolidada para preenchimento direto pelo supervisor.</p>
+                    </button>
+                </div>
+
+                <div class="flex justify-end pt-2 border-t border-slate-100">
+                    <button type="button" onclick="fecharModal('modalAnaliseAqfEditor')" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-5">Cancelar</button>
+                </div>
+            </div>
+
+            <!-- PASSO 2: EDITOR COMPLETO (ISHIKAWA 6M + 5 PORQUÊS + AÇÕES 5W2H SUGERIDAS) -->
+            <form id="analiseAqfPasso2" hidden onsubmit="salvarAnaliseAqfEditor(event)" class="hidden space-y-4 text-xs">
+                <div id="analiseAqfP2OrigemBar" class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="analiseAqfP2Badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-extrabold uppercase">Editor Técnico</span>
+                        <span id="analiseAqfP2Info" class="text-[11px] font-semibold text-slate-600">Revise e ajuste qualquer campo antes de salvar no estudo.</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="btnAnaliseAqfVoltarP1" hidden onclick="voltarPasso1AnaliseComplementar()" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-extrabold">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                            <span>Voltar</span>
+                        </button>
+                        <button type="button" id="btnAnaliseAqfRegerarIa" hidden onclick="gerarAnaliseComplementarViaModalIA(true)" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                            <span>Regerar c/ IA</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- LOADING INLINE NO PASSO 2 (PARA REGERAR C/ IA) -->
+                <div id="analiseAqfIaLoadingP2" hidden class="hidden p-3.5 rounded-2xl bg-slate-900 text-white border border-slate-700 flex items-center gap-3">
+                    <svg class="w-5 h-5 text-sky-400 maestri-spin shrink-0" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                        <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3.2A4.8 4.8 0 007.2 12H4z"></path>
+                    </svg>
+                    <span id="analiseAqfIaLoadingP2Msg" class="text-[11px] font-bold text-sky-200">Regerando Ishikawa 6M, 5 Porquês e sugestões 5W2H com IA...</span>
+                </div>
+
+                <!-- FALHA DOMINANTE & OBSERVAÇÕES -->
+                <div class="p-4 rounded-2xl bg-rose-50/50 border border-rose-200 space-y-2.5">
+                    <div>
+                        <label for="analiseAqfFalhaDominante" class="block text-[10px] font-extrabold uppercase text-rose-800 mb-1">Falha Dominante *</label>
+                        <input type="text" id="analiseAqfFalhaDominante" required class="input-clean py-2 text-xs font-bold bg-white" placeholder="Descreva a falha dominante analisada...">
+                    </div>
+                    <div id="analiseAqfObsCampoWrap" hidden class="hidden">
+                        <label for="analiseAqfObsCampo" class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Observações / Evidências de Campo do Supervisor (Opcional)</label>
+                        <textarea id="analiseAqfObsCampo" rows="2" class="input-clean py-2 text-xs font-medium bg-white" placeholder="Detalhes observados em campo, medições, turno, sintomas..."></textarea>
+                    </div>
+                </div>
+
+                <!-- ISHIKAWA 6M -->
+                <div id="analiseAqfSecaoIshikawa" class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-800">Diagrama de Ishikawa (6M)</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="analiseAqfIsh_MAQUINA" class="block text-[10px] font-extrabold uppercase text-sky-700 mb-1">MÁQUINA</label>
+                            <textarea id="analiseAqfIsh_MAQUINA" rows="2" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Desgaste, folgas, alinhamento, componentes..."></textarea>
+                        </div>
+                        <div>
+                            <label for="analiseAqfIsh_MAO_DE_OBRA" class="block text-[10px] font-extrabold uppercase text-sky-700 mb-1">MÃO DE OBRA</label>
+                            <textarea id="analiseAqfIsh_MAO_DE_OBRA" rows="2" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Montagem, treinamento, ajuste operacional..."></textarea>
+                        </div>
+                        <div>
+                            <label for="analiseAqfIsh_MATERIAL" class="block text-[10px] font-extrabold uppercase text-sky-700 mb-1">MATERIAL</label>
+                            <textarea id="analiseAqfIsh_MATERIAL" rows="2" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Peças, insumos, vedação, qualidade do componente..."></textarea>
+                        </div>
+                        <div>
+                            <label for="analiseAqfIsh_METODO" class="block text-[10px] font-extrabold uppercase text-sky-700 mb-1">MÉTODO</label>
+                            <textarea id="analiseAqfIsh_METODO" rows="2" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="POP, sequência de aperto, gabarito, preventiva..."></textarea>
+                        </div>
+                        <div>
+                            <label for="analiseAqfIsh_MEDICAO" class="block text-[10px] font-extrabold uppercase text-sky-700 mb-1">MEDIÇÃO</label>
+                            <textarea id="analiseAqfIsh_MEDICAO" rows="2" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Controle dimensional, sensores, calibração, inspeção..."></textarea>
+                        </div>
+                        <div>
+                            <label for="analiseAqfIsh_MEIO_AMBIENTE" class="block text-[10px] font-extrabold uppercase text-sky-700 mb-1">MEIO AMBIENTE</label>
+                            <textarea id="analiseAqfIsh_MEIO_AMBIENTE" rows="2" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Umidade, temperatura, lavagem CIP, resíduos..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5 PORQUÊS & CAUSA RAIZ -->
+                <div id="analiseAqfSecaoPorques" class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-rose-800">Análise dos 5 Porquês &amp; Causa Raiz</div>
+                        <button type="button" onclick="adicionarPassoPorqueModal()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-extrabold">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                            <span>Adicionar Porquê</span>
+                        </button>
+                    </div>
+                    <div id="analiseAqfPorquesLista" class="space-y-2"></div>
+                    <div class="p-3 rounded-2xl bg-slate-900 text-white space-y-1.5">
+                        <label for="analiseAqfCausaRaiz" class="block text-[10px] font-extrabold uppercase tracking-wider text-sky-400">Causa Raiz Consolidada *</label>
+                        <textarea id="analiseAqfCausaRaiz" rows="2" required class="w-full rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-400 px-3 py-2 text-xs font-bold focus:outline-none focus:border-sky-400" placeholder="Sintetize a causa raiz técnica identificada..."></textarea>
+                    </div>
+                </div>
+
+                <!-- BÔNUS: AÇÕES 5W2H SUGERIDAS PELA IA (CHECKBOXES OPCIONAIS) -->
+                <div id="analiseAqfAcoesSugeridasWrap" hidden class="hidden p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900">Ações 5W2H Sugeridas pela IA para esta Falha</div>
+                            <p class="text-[11px] font-semibold text-emerald-800/90">Marque somente as ações que deseja incorporar automaticamente na Seção 5 (Plano de Ação 5W2H).</p>
+                        </div>
+                        <button type="button" onclick="toggleSelecionarTodasAcoesSugeridas()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-extrabold">Marcar / Desmarcar Todas</button>
+                    </div>
+                    <div id="analiseAqfAcoesSugeridasLista" class="space-y-2"></div>
+                </div>
+
+                <div class="flex gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="fecharModal('modalAnaliseAqfEditor')" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 flex-1 justify-center text-xs">Cancelar</button>
+                    <button type="submit" id="btnSalvarAnaliseAqfEditor" class="btn-touch bg-indigo-600 hover:bg-indigo-700 text-white flex-1 justify-center text-xs shadow-sm">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        <span>Salvar Análise no Estudo</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- ==================== MODAL CONFIRMAÇÃO EXCLUSÃO ==================== -->
     <div id="deleteOverlay" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/60 z-[75] flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
@@ -5145,6 +5333,12 @@ service cloud.firestore {
             return { status, aprovados, total: lista.length, pendentes, pendentesLiberadosAgora, ajustes, liberado: status === "APROVADO", modoLivre: false, prontoCheckFinalGerente };
         }
 
+        function estudoPermiteEdicaoAnalise(est, stCalc = null) {
+            if (!est) return false;
+            const st = stCalc || calcularStatusAprovacaoEstudo(est);
+            return !st.liberado;
+        }
+
         function gerarHtmlEmailNotificacaoAqf(est, eventoTipo = "novo_estudo", infoExtra = {}) {
             const st = calcularStatusAprovacaoEstudo(est);
             const rae = est.rae || {};
@@ -5340,6 +5534,7 @@ service cloud.firestore {
             }
             if (!Array.isArray(est.plano_acao)) est.plano_acao = [];
             if (!Array.isArray(est.sugestoes_melhorias)) est.sugestoes_melhorias = [];
+            if (!Array.isArray(est.analises_complementares)) est.analises_complementares = [];
             if (!Array.isArray(est.aprovadores)) {
                 est.aprovadores = est.modo_livre_aprovacao ? [] : obterAprovadoresExigidosPorDisciplina(est.disciplina || est.equipe || "MECANICA");
             } else if (!est.aprovadores.length && !est.modo_livre_aprovacao) {
@@ -5935,6 +6130,278 @@ RETORNE EXCLUSIVAMENTE UM OBJETO JSON VÁLIDO (sem texto fora do JSON) COM A SEG
             }
             atualizarBadgesSidebarMaestri();
             renderCacadorView();
+        }
+
+        function construirAnaliseComplementarFallback(est, falhaDominante, observacoesCampo = "") {
+            const ativo = est?.ativo || "Equipamento";
+            const falha = String(falhaDominante || "").trim() || `Falha complementar observada em ${ativo}`;
+            const obs = String(observacoesCampo || "").trim();
+            const equipePadrao = ["MECANICA", "ELETRICA", "MONTAGEM", "PREDIAL"].includes(String(est?.equipe || "").toUpperCase())
+                ? String(est.equipe).toUpperCase()
+                : (String(est?.disciplina || "").toUpperCase() === "ELETRICA" ? "ELETRICA" : "MECANICA");
+            const respPadrao = equipePadrao === "ELETRICA" ? "Eletricista" : "Mecânico";
+            const causaRaiz = `Falta de padrão de inspeção, controle dimensional/operacional e ação preventiva dirigida especificamente para conter "${falha}" em ${ativo}.`;
+            const baseId = `sug_${Date.now().toString(36)}`;
+            return {
+                modelo_ia: "Motor Local PCM (Fallback)",
+                ishikawa_6m: {
+                    MAQUINA: obs
+                        ? `Sintoma observado em campo (${falha}) com indício de desgaste/folga no conjunto de ${ativo}. Evidência de campo: ${obs.slice(0, 180).replace(/\.+$/, "")}.`
+                        : `Condição mecânica/operacional degradada no subconjunto associado a "${falha}" em ${ativo}.`,
+                    MAO_DE_OBRA: `Possível variação de ajuste, montagem ou verificação entre turnos na tratativa de "${falha}".`,
+                    MATERIAL: `Componentes de desgaste/vedação ou fixação sob esforço contínuo no ponto da falha ("${falha}").`,
+                    METODO: `Ausência de passo específico no plano preventivo/POP cobrindo o modo de falha "${falha}".`,
+                    MEDICAO: `Falta de ponto de checagem quantitativa (folga, temperatura, alinhamento ou calibração) para detectar "${falha}" antes da quebra.`,
+                    MEIO_AMBIENTE: `Exposição operacional do setor ${est?.setor || "Produtivo"} (umidade, lavagem, carga térmica ou resíduo de processo) acelerando o desgaste.`
+                },
+                cinco_porques: {
+                    falha_dominante: falha,
+                    passos: [
+                        {
+                            nivel: 1,
+                            pergunta: `Por que foi observada a falha "${falha}" em ${ativo}?`,
+                            resposta: obs || `Porque o subconjunto operou fora da condição nominal de trabalho, gerando degradação acelerada observada em campo.`
+                        },
+                        {
+                            nivel: 2,
+                            pergunta: "Por que a degradação evoluiu sem ser interceptada antecipadamente?",
+                            resposta: `Porque o sintoma específico ("${falha}") não possuía critério de aceitação e ponto de verificação periódica na rotina atual.`
+                        },
+                        {
+                            nivel: 3,
+                            pergunta: "Por que o ajuste ou a substituição não garantiu estabilidade duradoura?",
+                            resposta: "Porque faltou padronização técnica de bancada/campo (tolerâncias, torque, alinhamento ou lubrificação dedicada) entre os turnos."
+                        },
+                        {
+                            nivel: 4,
+                            pergunta: "Por que o padrão técnico ainda não estava formalizado para este modo de falha?",
+                            resposta: "Porque as OMs anteriores não capturavam este sintoma complementar identificado diretamente pela supervisão em campo."
+                        },
+                        {
+                            nivel: 5,
+                            pergunta: "Por que o sistema de manutenção permitiu a recorrência desta vulnerabilidade?",
+                            resposta: "[EVIDÊNCIA A VALIDAR EM CAMPO] Ausência de plano preventivo/rota cirúrgica e checklist de validação pós-intervenção específicos para esta falha."
+                        }
+                    ],
+                    causa_raiz: causaRaiz
+                },
+                acoes_sugeridas_ia: [
+                    {
+                        id: `${baseId}_1`,
+                        titulo: `Inspeção dirigida e correção em campo: ${falha.slice(0, 85)}`,
+                        procedimento: `Executar inspeção técnica detalhada no subconjunto relacionado a "${falha}" em ${ativo}${obs ? ` (considerando observação de campo: ${obs})` : ""}, registrando medições de folga, alinhamento, temperatura e integridade de fixação.`,
+                        responsavel_funcao: respPadrao,
+                        equipe: equipePadrao,
+                        prazo: "Imediato",
+                        tipo: "CORRETIVA",
+                        destino_portal: "AGENDA_PCM",
+                        periodicidade: "Pontual",
+                        duracao_min: 60,
+                        part_numbers: "—",
+                        causa_vinculada: causaRaiz,
+                        incorporada: false
+                    },
+                    {
+                        id: `${baseId}_2`,
+                        titulo: `Criar ponto cirúrgico de rota para monitorar "${falha.slice(0, 65)}"`,
+                        procedimento: `Incluir ponto de inspeção sensitiva/instrumental na Inspeção de Rota do equipamento ${ativo} com critério claro de aprovação/reprovação para detectar indícios precoces de "${falha}".`,
+                        responsavel_funcao: respPadrao,
+                        equipe: equipePadrao,
+                        prazo: "7 dias",
+                        tipo: "INSPECAO_ROTA",
+                        destino_portal: "INSPECAO_ROTA",
+                        periodicidade: "Semanal",
+                        duracao_min: 20,
+                        part_numbers: "—",
+                        causa_vinculada: causaRaiz,
+                        incorporada: false
+                    },
+                    {
+                        id: `${baseId}_3`,
+                        titulo: `Atualizar plano preventivo / POP cobrindo "${falha.slice(0, 65)}"`,
+                        procedimento: `Incorporar verificação dimensional, ajuste padrão e critérios de troca preventiva no plano de manutenção do ativo ${ativo} para eliminar a recorrência entre turnos.`,
+                        responsavel_funcao: "PCM",
+                        equipe: equipePadrao,
+                        prazo: "15 dias",
+                        tipo: "PREVENTIVA",
+                        destino_portal: "PREVENTIVA",
+                        periodicidade: "Mensal",
+                        duracao_min: 45,
+                        part_numbers: "—",
+                        causa_vinculada: causaRaiz,
+                        incorporada: false
+                    }
+                ]
+            };
+        }
+
+        async function gerarAnaliseComplementarComIA(est, falhaDominante, observacoesCampo = "", onStatus = null) {
+            const reportStatus = (msg) => { if (typeof onStatus === "function") onStatus(msg); };
+            const fallback = construirAnaliseComplementarFallback(est, falhaDominante, observacoesCampo);
+            const cfg = carregarCofreIaLocal();
+            if (!cfg.key || typeof fetch !== "function") {
+                return fallback;
+            }
+
+            try {
+                reportStatus("Consultando histórico de OMs e manuais técnicos do equipamento...");
+                const stats = computarEstatisticasExatasAtivoAqf(est.ativo, true);
+                let manuais = [];
+                try {
+                    manuais = await coletarManuaisHibridosParaAtivo(est.ativo, reportStatus);
+                } catch (_) {
+                    manuais = [];
+                }
+
+                const resumoFalhasPrompt = (stats?.falhas || []).slice(0, 30).map(o =>
+                    `- OM ${o.om} | ${String(o.data || "").slice(0, 10)} | ${o.equipe} | ${o.severidade} | ${o.tempo_min} min | Problema: ${o.problema} | Serviço: ${o.servico || "(vazio)"}`
+                ).join("\n");
+
+                const textosManuais = manuais
+                    .filter(m => m.textoExtraido && m.textoExtraido.trim())
+                    .map(m => `=== MANUAL (${m.origem}): ${m.nome} ===\n${m.textoExtraido.slice(0, 10000)}`)
+                    .join("\n\n");
+
+                const pdfParts = [];
+                let totalB64 = 0;
+                for (const m of manuais) {
+                    if (m.base64 && m.mimeType === "application/pdf" && (totalB64 + m.base64.length) < 12_000_000) {
+                        pdfParts.push({ inline_data: { mime_type: "application/pdf", data: m.base64 } });
+                        totalB64 += m.base64.length;
+                    }
+                }
+
+                const falhaPrincipalJaAnalisada = est?.cinco_porques?.falha_dominante || est?.causa_raiz || "";
+                const equipePadrao = ["MECANICA", "ELETRICA", "MONTAGEM", "PREDIAL"].includes(String(est?.equipe || "").toUpperCase())
+                    ? String(est.equipe).toUpperCase()
+                    : "MECANICA";
+
+                reportStatus(`Gemini analisando a falha complementar informada pelo supervisor (${manuais.length} manual(is))...`);
+
+                const promptComp = `Você é Engenheiro Sênior de Confiabilidade e PCM Industrial da Cepêra Alimentos (Norma EN 13306 / RCM / AQF).
+Um Supervisor de Manutenção está complementando o Estudo AQF do ativo "${est.ativo}" (Setor: ${est.setor || "Produção"}, Disciplina: ${est.disciplina || "MECANICA"}) com uma NOVA FALHA DOMINANTE observada diretamente em campo que não estava plenamente coberta na análise principal.
+
+FALHA PRINCIPAL JÁ ANALISADA NO ESTUDO (NÃO REPITA — COMPLEMENTE COM FOCO NA NOVA FALHA):
+${falhaPrincipalJaAnalisada || "(Análise principal já registrada no estudo)"}
+
+NOVA FALHA DOMINANTE INFORMADA PELO SUPERVISOR (FOCO 100% DESTA ANÁLISE):
+${String(falhaDominante || "").trim()}
+
+OBSERVAÇÕES / EVIDÊNCIAS DE CAMPO DO SUPERVISOR:
+${String(observacoesCampo || "").trim() || "(Nenhuma observação adicional informada — utilize a falha dominante, as OMs e o conhecimento de engenharia industrial.)"}
+
+ORDENS DE FALHA RECENTES DO ATIVO (APOIO):
+${resumoFalhasPrompt || "(Sem OMs recentes carregadas na sessão)"}
+
+${textosManuais ? `TRECHOS DOS MANUAIS TÉCNICOS DO ATIVO:\n${textosManuais}` : ""}
+
+REGRAS RIGOROSAS:
+1. ISHIKAWA 6M (MAQUINA, MAO_DE_OBRA, MATERIAL, METODO, MEDICAO, MEIO_AMBIENTE): Foque estritamente na NOVA FALHA DOMINANTE informada pelo supervisor e nas evidências de campo/OMs. Se um M não tiver relação real, escreva "Sem evidências diretas para esta falha."
+2. 5 PORQUÊS: Construa exatamente 5 passos lógicos encadeados começando pela NOVA FALHA DOMINANTE até chegar à CAUSA RAIZ CONSOLIDADA técnica e acionável. Onde faltar confirmação de campo, sinalize "[VALIDAR EM CAMPO]".
+3. AÇÕES SUGERIDAS (2 a 4 AÇÕES CONCRETAS 5W2H): Sugira entre 2 e 4 ações práticas (Corretiva, Preventiva, Inspeção de Rota, Melhoria ou Compras) diretamente ligadas à nova Causa Raiz (citando part numbers reais se houver manual anexado).
+
+RETORNE EXCLUSIVAMENTE UM OBJETO JSON VÁLIDO (sem texto fora do JSON) COM A ESTRUTURA EXATA:
+{
+  "ishikawa_6m": {
+    "MAQUINA": "...",
+    "MAO_DE_OBRA": "...",
+    "MATERIAL": "...",
+    "METODO": "...",
+    "MEDICAO": "...",
+    "MEIO_AMBIENTE": "..."
+  },
+  "cinco_porques": {
+    "falha_dominante": "${String(falhaDominante || "").replace(/"/g, '\\"')}",
+    "passos": [
+      { "nivel": 1, "pergunta": "Por que...?", "resposta": "..." },
+      { "nivel": 2, "pergunta": "Por que...?", "resposta": "..." },
+      { "nivel": 3, "pergunta": "Por que...?", "resposta": "..." },
+      { "nivel": 4, "pergunta": "Por que...?", "resposta": "..." },
+      { "nivel": 5, "pergunta": "Por que...?", "resposta": "..." }
+    ],
+    "causa_raiz": "..."
+  },
+  "acoes_sugeridas": [
+    {
+      "titulo": "...",
+      "procedimento": "...",
+      "responsavel_funcao": "Mecânico | Eletricista | PCM | Compras | Automação",
+      "equipe": "MECANICA | ELETRICA | MONTAGEM | PREDIAL",
+      "prazo": "Imediato | 7 dias | 15 dias | 30 dias",
+      "tipo": "CORRETIVA | PREVENTIVA | INSPECAO_ROTA | MELHORIA | COMPRAS",
+      "destino_portal": "AGENDA_PCM | PREVENTIVA | INSPECAO_ROTA",
+      "periodicidade": "Pontual | Diária | Semanal | Quinzenal | Mensal",
+      "duracao_min": 60,
+      "part_numbers": "—",
+      "causa_vinculada": "..."
+    }
+  ]
+}`;
+
+                const respIa = await chamarGeminiApiComFallback(cfg.key, promptComp, {
+                    jsonMode: true,
+                    extraParts: pdfParts,
+                    maxOutputTokens: 4096,
+                    temperature: 0.25
+                });
+                const parsed = extrairJsonObjetoGemini(respIa.text);
+                if (parsed && typeof parsed === "object" && (parsed.ishikawa_6m || parsed.cinco_porques)) {
+                    const ishRaw = parsed.ishikawa_6m || {};
+                    const ishNorm = {
+                        MAQUINA: String(ishRaw.MAQUINA || fallback.ishikawa_6m.MAQUINA),
+                        MAO_DE_OBRA: String(ishRaw.MAO_DE_OBRA || fallback.ishikawa_6m.MAO_DE_OBRA),
+                        MATERIAL: String(ishRaw.MATERIAL || fallback.ishikawa_6m.MATERIAL),
+                        METODO: String(ishRaw.METODO || fallback.ishikawa_6m.METODO),
+                        MEDICAO: String(ishRaw.MEDICAO || fallback.ishikawa_6m.MEDICAO),
+                        MEIO_AMBIENTE: String(ishRaw.MEIO_AMBIENTE || fallback.ishikawa_6m.MEIO_AMBIENTE)
+                    };
+                    const pqRaw = parsed.cinco_porques || {};
+                    const passosNorm = Array.isArray(pqRaw.passos) && pqRaw.passos.length
+                        ? pqRaw.passos.map((p, i) => ({
+                            nivel: Number(p.nivel || (i + 1)),
+                            pergunta: String(p.pergunta || `Por que ocorreu o nível ${i + 1}?`),
+                            resposta: String(p.resposta || "")
+                        }))
+                        : fallback.cinco_porques.passos;
+                    const causaRaizNorm = String(pqRaw.causa_raiz || fallback.cinco_porques.causa_raiz);
+                    const baseId = `sug_${Date.now().toString(36)}`;
+                    const acoesNorm = (Array.isArray(parsed.acoes_sugeridas) && parsed.acoes_sugeridas.length ? parsed.acoes_sugeridas : fallback.acoes_sugeridas_ia).slice(0, 5).map((a, idx) => {
+                        const tipoUp = String(a.tipo || "PREVENTIVA").toUpperCase();
+                        const destUp = ["PREVENTIVA", "INSPECAO_ROTA", "AGENDA_PCM"].includes(String(a.destino_portal || "").toUpperCase())
+                            ? String(a.destino_portal).toUpperCase()
+                            : (tipoUp === "PREVENTIVA" ? "PREVENTIVA" : (tipoUp === "INSPECAO_ROTA" ? "INSPECAO_ROTA" : "AGENDA_PCM"));
+                        return {
+                            id: `${baseId}_${idx + 1}`,
+                            titulo: String(a.titulo || "Ação Complementar"),
+                            procedimento: String(a.procedimento || a.titulo || ""),
+                            responsavel_funcao: String(a.responsavel_funcao || "PCM"),
+                            equipe: ["MECANICA", "ELETRICA", "MONTAGEM", "PREDIAL"].includes(String(a.equipe || "").toUpperCase()) ? String(a.equipe).toUpperCase() : equipePadrao,
+                            prazo: String(a.prazo || "7 dias"),
+                            tipo: ["CORRETIVA", "PREVENTIVA", "INSPECAO_ROTA", "MELHORIA", "COMPRAS"].includes(tipoUp) ? tipoUp : "PREVENTIVA",
+                            destino_portal: destUp,
+                            periodicidade: String(a.periodicidade || "Pontual"),
+                            duracao_min: Math.max(5, Number(a.duracao_min || 60)),
+                            part_numbers: String(a.part_numbers || "—"),
+                            causa_vinculada: String(a.causa_vinculada || causaRaizNorm),
+                            incorporada: false
+                        };
+                    });
+
+                    return {
+                        modelo_ia: `${respIa.model}${pdfParts.length ? ` (${pdfParts.length} PDF)` : ""}`,
+                        ishikawa_6m: ishNorm,
+                        cinco_porques: {
+                            falha_dominante: String(pqRaw.falha_dominante || falhaDominante).trim(),
+                            passos: passosNorm,
+                            causa_raiz: causaRaizNorm
+                        },
+                        acoes_sugeridas_ia: acoesNorm
+                    };
+                }
+            } catch (errIa) {
+                showToast(`Aviso Gemini (${errIa?.message || "indisponível"}): análise complementar estruturada via motor local para revisão.`, "info");
+            }
+            return fallback;
         }
 
         // Mantém função legada redirecionando para o modelo rico para compatibilidade
@@ -12943,6 +13410,607 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             showToast("Ação restaurada para o Plano de Ação ativo.", "success");
         };
 
+        // =========================================================================
+        // EDITOR DE ISHIKAWA (6M), 5 PORQUÊS & ANÁLISES COMPLEMENTARES (MANUAL OU IA)
+        // =========================================================================
+        const ISHIKAWA_CHAVES_ORDEM = ["MAQUINA", "MAO_DE_OBRA", "MATERIAL", "METODO", "MEDICAO", "MEIO_AMBIENTE"];
+        let analiseAqfEditorState = {
+            estudoId: "",
+            modo: "editar_principal",
+            compId: "",
+            modoOrigem: "MANUAL",
+            modeloIa: "",
+            snapshotIaInicial: "",
+            passos: [],
+            acoesSugeridas: [],
+            gerandoIa: false
+        };
+
+        function mostrarElementoModalAnalise(id, visivel) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.toggle("hidden", !visivel);
+            el.toggleAttribute("hidden", !visivel);
+        }
+
+        function formatarDataCurtaAqf(isoStr) {
+            if (!isoStr) return "";
+            try {
+                return new Date(isoStr).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+            } catch (_) {
+                return "";
+            }
+        }
+
+        function preencherCamposIshikawaModal(ish = {}) {
+            ISHIKAWA_CHAVES_ORDEM.forEach(k => {
+                const el = document.getElementById(`analiseAqfIsh_${k}`);
+                if (el) el.value = String(ish?.[k] || "");
+            });
+        }
+
+        function lerCamposIshikawaModal() {
+            const out = {};
+            ISHIKAWA_CHAVES_ORDEM.forEach(k => {
+                const el = document.getElementById(`analiseAqfIsh_${k}`);
+                const val = (el?.value || "").trim();
+                out[k] = val || "Sem evidências informadas.";
+            });
+            return out;
+        }
+
+        function construirPassosIniciaisManual(falhaDominante = "") {
+            const falha = String(falhaDominante || "").trim();
+            return [
+                { nivel: 1, pergunta: falha ? `Por que ocorreu "${falha}"?` : "Por que ocorreu a falha observada?", resposta: "" },
+                { nivel: 2, pergunta: "Por que essa condição ocorreu?", resposta: "" },
+                { nivel: 3, pergunta: "Por que o controle ou padrão não impediu a falha?", resposta: "" },
+                { nivel: 4, pergunta: "Por que o processo/manutenção permitiu essa vulnerabilidade?", resposta: "" },
+                { nivel: 5, pergunta: "Qual fator sistêmico sustentou essa causa raiz?", resposta: "" }
+            ];
+        }
+
+        window.renderizarPorquesModalAnalise = () => {
+            const wrap = document.getElementById("analiseAqfPorquesLista");
+            if (!wrap) return;
+            const passos = Array.isArray(analiseAqfEditorState.passos) ? analiseAqfEditorState.passos : [];
+            if (!passos.length) {
+                wrap.innerHTML = `<div class="p-3 rounded-xl bg-white border border-dashed border-slate-300 text-center text-[11px] font-semibold text-slate-500">Nenhum porquê adicionado. Clique em "Adicionar Porquê".</div>`;
+                return;
+            }
+            wrap.innerHTML = passos.map((p, idx) => `
+                <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2" data-porque-idx="${idx}">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase">PORQUÊ ${idx + 1}</span>
+                        ${passos.length > 1 ? `
+                            <button type="button" onclick="removerPassoPorqueModal(${idx})" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 text-[10px] font-extrabold" title="Remover este Porquê">
+                                ${SVG_ICO.trash}<span>Remover</span>
+                            </button>` : ""}
+                    </div>
+                    <input type="text" value="${escapeHtml(p.pergunta || "")}" oninput="atualizarCampoPorqueModal(${idx}, 'pergunta', this.value)" class="input-clean py-1.5 text-xs font-extrabold text-rose-900" placeholder="Pergunta do Porquê ${idx + 1}...">
+                    <textarea rows="2" oninput="atualizarCampoPorqueModal(${idx}, 'resposta', this.value)" class="input-clean py-1.5 text-xs font-medium" placeholder="Evidência técnica / resposta do Porquê ${idx + 1}...">${escapeHtml(p.resposta || "")}</textarea>
+                </div>
+            `).join("");
+        };
+
+        window.atualizarCampoPorqueModal = (idx, campo, valor) => {
+            if (!analiseAqfEditorState.passos[idx]) return;
+            analiseAqfEditorState.passos[idx][campo] = valor;
+        };
+
+        window.adicionarPassoPorqueModal = () => {
+            const prox = analiseAqfEditorState.passos.length + 1;
+            analiseAqfEditorState.passos.push({
+                nivel: prox,
+                pergunta: `Por que ocorreu o nível ${prox}?`,
+                resposta: ""
+            });
+            window.renderizarPorquesModalAnalise();
+        };
+
+        window.removerPassoPorqueModal = (idx) => {
+            if (analiseAqfEditorState.passos.length <= 1) return;
+            analiseAqfEditorState.passos.splice(idx, 1);
+            analiseAqfEditorState.passos.forEach((p, i) => { p.nivel = i + 1; });
+            window.renderizarPorquesModalAnalise();
+        };
+
+        window.renderizarAcoesSugeridasModalAnalise = () => {
+            const lista = Array.isArray(analiseAqfEditorState.acoesSugeridas) ? analiseAqfEditorState.acoesSugeridas : [];
+            const box = document.getElementById("analiseAqfAcoesSugeridasLista");
+            if (!lista.length || analiseAqfEditorState.modo === "editar_principal") {
+                mostrarElementoModalAnalise("analiseAqfAcoesSugeridasWrap", false);
+                if (box) box.innerHTML = "";
+                return;
+            }
+            mostrarElementoModalAnalise("analiseAqfAcoesSugeridasWrap", true);
+            if (!box) return;
+            box.innerHTML = lista.map((ac, idx) => {
+                const jaInc = Boolean(ac.incorporada);
+                const checked = !jaInc && ac._selecionada !== false;
+                return `
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl ${jaInc ? "bg-emerald-100/60 border border-emerald-300 opacity-85" : "bg-white border border-emerald-200 hover:border-emerald-400 cursor-pointer"} transition-colors">
+                        <input type="checkbox" ${jaInc ? "checked disabled" : (checked ? "checked" : "")} onchange="toggleAcaoSugeridaModal(${idx}, this.checked)" class="mt-0.5 w-4 h-4 rounded accent-emerald-600 shrink-0">
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[9px] font-extrabold uppercase">${escapeHtml(ac.tipo || "AÇÃO")}</span>
+                                <span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 text-[9px] font-extrabold">${escapeHtml(ac.prazo || "7 dias")}</span>
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[9px] font-extrabold">${escapeHtml(ac.responsavel_funcao || ac.equipe || "PCM")}</span>
+                                ${jaInc ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-extrabold uppercase">${SVG_ICO.check}<span>Já incorporada ao 5W2H</span></span>` : ""}
+                            </div>
+                            <div class="text-xs font-extrabold text-slate-900">${escapeHtml(ac.titulo || "")}</div>
+                            <div class="text-[11px] font-medium text-slate-600 leading-snug">${escapeHtml(ac.procedimento || "")}</div>
+                            ${ac.part_numbers && ac.part_numbers !== "—" ? `<div class="text-[10px] font-mono font-bold text-indigo-700">Peças / PN: ${escapeHtml(ac.part_numbers)}</div>` : ""}
+                        </div>
+                    </label>`;
+            }).join("");
+        };
+
+        window.toggleAcaoSugeridaModal = (idx, checked) => {
+            if (!analiseAqfEditorState.acoesSugeridas[idx] || analiseAqfEditorState.acoesSugeridas[idx].incorporada) return;
+            analiseAqfEditorState.acoesSugeridas[idx]._selecionada = Boolean(checked);
+        };
+
+        window.toggleSelecionarTodasAcoesSugeridas = () => {
+            const pendentes = (analiseAqfEditorState.acoesSugeridas || []).filter(a => !a.incorporada);
+            if (!pendentes.length) return;
+            const todasMarcadas = pendentes.every(a => a._selecionada !== false);
+            pendentes.forEach(a => { a._selecionada = !todasMarcadas; });
+            window.renderizarAcoesSugeridasModalAnalise();
+        };
+
+        function atualizarBarraOrigemPasso2() {
+            const badge = document.getElementById("analiseAqfP2Badge");
+            const info = document.getElementById("analiseAqfP2Info");
+            const isPrincipal = analiseAqfEditorState.modo === "editar_principal";
+            const isNova = analiseAqfEditorState.modo === "nova_complementar";
+            mostrarElementoModalAnalise("btnAnaliseAqfVoltarP1", isNova);
+            mostrarElementoModalAnalise("btnAnaliseAqfRegerarIa", !isPrincipal);
+            mostrarElementoModalAnalise("analiseAqfObsCampoWrap", !isPrincipal);
+
+            if (isPrincipal) {
+                if (badge) {
+                    badge.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-100 text-sky-900 text-[10px] font-extrabold uppercase";
+                    badge.textContent = "Análise Principal (Seções 2 e 3)";
+                }
+                if (info) info.textContent = "As alterações ficam registradas com seu nome e horário e ficam visíveis para todos os aprovadores.";
+            } else if (analiseAqfEditorState.modoOrigem === "IA" || analiseAqfEditorState.modoOrigem === "IA_REVISADO") {
+                if (badge) {
+                    badge.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-extrabold uppercase";
+                    badge.textContent = `Gerado com IA (${analiseAqfEditorState.modeloIa || "Gemini / Motor PCM"})`;
+                }
+                if (info) info.textContent = "Revise, ajuste qualquer texto e marque as ações 5W2H sugeridas que deseja incorporar.";
+            } else {
+                if (badge) {
+                    badge.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-200 text-slate-800 text-[10px] font-extrabold uppercase";
+                    badge.textContent = "Análise Complementar • Manual";
+                }
+                if (info) info.textContent = "Preencha os 6Ms, os 5 Porquês e a Causa Raiz Consolidada — ou clique em Regerar c/ IA se preferir apoio.";
+            }
+        }
+
+        window.abrirModalEditarAnalisePrincipalAqf = (estudoId, focoSecao = "ishikawa") => {
+            const est = estudosAqf.find(e => e.id === estudoId);
+            if (!est) return;
+            if (!estudoPermiteEdicaoAnalise(est)) {
+                showToast("Este Estudo AQF já foi 100% aprovado por todos os signatários. Edições nos diagramas estão bloqueadas.", "info");
+                return;
+            }
+            const pqs = est.cinco_porques || { falha_dominante: "", passos: [], causa_raiz: est.causa_raiz || "" };
+            const passosBase = Array.isArray(pqs.passos) && pqs.passos.length
+                ? pqs.passos.map((p, i) => ({ nivel: Number(p.nivel || (i + 1)), pergunta: String(p.pergunta || ""), resposta: String(p.resposta || "") }))
+                : construirPassosIniciaisManual(pqs.falha_dominante || "");
+
+            analiseAqfEditorState = {
+                estudoId,
+                modo: "editar_principal",
+                compId: "",
+                modoOrigem: "MANUAL",
+                modeloIa: "",
+                snapshotIaInicial: "",
+                passos: passosBase,
+                acoesSugeridas: [],
+                gerandoIa: false
+            };
+
+            document.getElementById("analiseAqfEstudoId").value = estudoId;
+            document.getElementById("analiseAqfModo").value = "editar_principal";
+            document.getElementById("analiseAqfCompId").value = "";
+            document.getElementById("modalAnaliseAqfKicker").textContent = "Estudo AQF • Revisão Técnica Antes da Aprovação";
+            document.getElementById("modalAnaliseAqfTitulo").textContent = `Editar Ishikawa (6M) & 5 Porquês — ${est.ativo}`;
+            document.getElementById("modalAnaliseAqfSubtitulo").textContent = "Ajuste os 6Ms, a Falha Dominante, os 5 Porquês e a Causa Raiz da análise principal.";
+
+            document.getElementById("analiseAqfFalhaDominante").value = pqs.falha_dominante || "";
+            document.getElementById("analiseAqfObsCampo").value = "";
+            preencherCamposIshikawaModal(est.ishikawa_6m || {});
+            document.getElementById("analiseAqfCausaRaiz").value = pqs.causa_raiz || est.causa_raiz || "";
+            window.renderizarPorquesModalAnalise();
+            window.renderizarAcoesSugeridasModalAnalise();
+            atualizarBarraOrigemPasso2();
+
+            mostrarElementoModalAnalise("analiseAqfPasso1", false);
+            mostrarElementoModalAnalise("analiseAqfPasso2", true);
+            mostrarElementoModalAnalise("analiseAqfIaLoading", false);
+            mostrarElementoModalAnalise("analiseAqfIaLoadingP2", false);
+            abrirModal("modalAnaliseAqfEditor");
+
+            setTimeout(() => {
+                const alvo = document.getElementById(focoSecao === "porques" ? "analiseAqfSecaoPorques" : "analiseAqfSecaoIshikawa");
+                if (alvo && typeof alvo.scrollIntoView === "function") alvo.scrollIntoView({ behavior: "smooth", block: "start" });
+            }, 80);
+        };
+
+        window.abrirModalNovaAnaliseComplementarAqf = (estudoId) => {
+            const est = estudosAqf.find(e => e.id === estudoId);
+            if (!est) return;
+            if (!estudoPermiteEdicaoAnalise(est)) {
+                showToast("Novas análises complementares só podem ser adicionadas enquanto o Estudo AQF estiver em aprovação.", "info");
+                return;
+            }
+            analiseAqfEditorState = {
+                estudoId,
+                modo: "nova_complementar",
+                compId: "",
+                modoOrigem: "MANUAL",
+                modeloIa: "",
+                snapshotIaInicial: "",
+                passos: [],
+                acoesSugeridas: [],
+                gerandoIa: false
+            };
+
+            document.getElementById("analiseAqfEstudoId").value = estudoId;
+            document.getElementById("analiseAqfModo").value = "nova_complementar";
+            document.getElementById("analiseAqfCompId").value = "";
+            document.getElementById("modalAnaliseAqfKicker").textContent = "Incremento de Campo • Nova Análise Complementar";
+            document.getElementById("modalAnaliseAqfTitulo").textContent = `Nova Análise (Ishikawa + 5 Porquês) — ${est.ativo}`;
+            document.getElementById("modalAnaliseAqfSubtitulo").textContent = "Informe a nova Falha Dominante observada em campo e escolha gerar com IA ou preencher manualmente.";
+
+            document.getElementById("analiseAqfP1Falha").value = "";
+            document.getElementById("analiseAqfP1Obs").value = "";
+            mostrarElementoModalAnalise("analiseAqfPasso1", true);
+            mostrarElementoModalAnalise("analiseAqfPasso2", false);
+            mostrarElementoModalAnalise("analiseAqfIaLoading", false);
+            mostrarElementoModalAnalise("analiseAqfIaLoadingP2", false);
+            abrirModal("modalAnaliseAqfEditor");
+            setTimeout(() => document.getElementById("analiseAqfP1Falha")?.focus(), 70);
+        };
+
+        window.abrirModalEditarAnaliseComplementarAqf = (estudoId, compId, focoAcoes = false) => {
+            const est = estudosAqf.find(e => e.id === estudoId);
+            if (!est) return;
+            if (!estudoPermiteEdicaoAnalise(est)) {
+                showToast("Este Estudo AQF já foi 100% aprovado. Análises complementares estão bloqueadas.", "info");
+                return;
+            }
+            const comp = (est.analises_complementares || []).find(c => c.id === compId);
+            if (!comp) return;
+            const pqs = comp.cinco_porques || { falha_dominante: comp.falha_dominante || "", passos: [], causa_raiz: "" };
+            const passosBase = Array.isArray(pqs.passos) && pqs.passos.length
+                ? pqs.passos.map((p, i) => ({ nivel: Number(p.nivel || (i + 1)), pergunta: String(p.pergunta || ""), resposta: String(p.resposta || "") }))
+                : construirPassosIniciaisManual(pqs.falha_dominante || comp.falha_dominante || "");
+            const acoesSug = (Array.isArray(comp.acoes_sugeridas_ia) ? comp.acoes_sugeridas_ia : []).map(a => ({
+                ...a,
+                _selecionada: !a.incorporada
+            }));
+
+            analiseAqfEditorState = {
+                estudoId,
+                modo: "editar_complementar",
+                compId: comp.id,
+                modoOrigem: comp.modo_origem || "MANUAL",
+                modeloIa: comp.modelo_ia || "",
+                snapshotIaInicial: "",
+                passos: passosBase,
+                acoesSugeridas: acoesSug,
+                gerandoIa: false
+            };
+
+            document.getElementById("analiseAqfEstudoId").value = estudoId;
+            document.getElementById("analiseAqfModo").value = "editar_complementar";
+            document.getElementById("analiseAqfCompId").value = comp.id;
+            document.getElementById("modalAnaliseAqfKicker").textContent = "Edição de Análise Complementar • Em Aprovação";
+            document.getElementById("modalAnaliseAqfTitulo").textContent = `Editar Análise Complementar — ${est.ativo}`;
+            document.getElementById("modalAnaliseAqfSubtitulo").textContent = "Ajuste os diagramas, os 5 Porquês ou incorpore ações sugeridas ao Plano 5W2H.";
+
+            document.getElementById("analiseAqfFalhaDominante").value = pqs.falha_dominante || comp.falha_dominante || "";
+            document.getElementById("analiseAqfObsCampo").value = comp.observacoes_campo || "";
+            preencherCamposIshikawaModal(comp.ishikawa_6m || {});
+            document.getElementById("analiseAqfCausaRaiz").value = pqs.causa_raiz || "";
+            window.renderizarPorquesModalAnalise();
+            window.renderizarAcoesSugeridasModalAnalise();
+            atualizarBarraOrigemPasso2();
+
+            mostrarElementoModalAnalise("analiseAqfPasso1", false);
+            mostrarElementoModalAnalise("analiseAqfPasso2", true);
+            mostrarElementoModalAnalise("analiseAqfIaLoading", false);
+            mostrarElementoModalAnalise("analiseAqfIaLoadingP2", false);
+            abrirModal("modalAnaliseAqfEditor");
+
+            if (focoAcoes) {
+                setTimeout(() => {
+                    const alvo = document.getElementById("analiseAqfAcoesSugeridasWrap");
+                    if (alvo && typeof alvo.scrollIntoView === "function") alvo.scrollIntoView({ behavior: "smooth", block: "start" });
+                }, 80);
+            }
+        };
+
+        window.voltarPasso1AnaliseComplementar = () => {
+            if (analiseAqfEditorState.gerandoIa) return;
+            document.getElementById("analiseAqfP1Falha").value = document.getElementById("analiseAqfFalhaDominante").value || "";
+            document.getElementById("analiseAqfP1Obs").value = document.getElementById("analiseAqfObsCampo").value || "";
+            mostrarElementoModalAnalise("analiseAqfPasso2", false);
+            mostrarElementoModalAnalise("analiseAqfPasso1", true);
+        };
+
+        window.iniciarAnaliseComplementarManual = () => {
+            if (analiseAqfEditorState.gerandoIa) return;
+            const falha = (document.getElementById("analiseAqfP1Falha")?.value || "").trim();
+            const obs = (document.getElementById("analiseAqfP1Obs")?.value || "").trim();
+            if (falha.length < 5) {
+                showToast("Informe a Falha Dominante (mínimo de 5 caracteres) antes de prosseguir.", "error");
+                document.getElementById("analiseAqfP1Falha")?.focus();
+                return;
+            }
+            analiseAqfEditorState.modoOrigem = "MANUAL";
+            analiseAqfEditorState.modeloIa = "";
+            analiseAqfEditorState.snapshotIaInicial = "";
+            analiseAqfEditorState.passos = construirPassosIniciaisManual(falha);
+            analiseAqfEditorState.acoesSugeridas = [];
+
+            document.getElementById("analiseAqfFalhaDominante").value = falha;
+            document.getElementById("analiseAqfObsCampo").value = obs;
+            preencherCamposIshikawaModal({});
+            document.getElementById("analiseAqfCausaRaiz").value = "";
+            window.renderizarPorquesModalAnalise();
+            window.renderizarAcoesSugeridasModalAnalise();
+            atualizarBarraOrigemPasso2();
+
+            mostrarElementoModalAnalise("analiseAqfPasso1", false);
+            mostrarElementoModalAnalise("analiseAqfPasso2", true);
+        };
+
+        window.gerarAnaliseComplementarViaModalIA = async (isRegerar = false) => {
+            if (analiseAqfEditorState.gerandoIa) return;
+            const est = estudosAqf.find(e => e.id === analiseAqfEditorState.estudoId);
+            if (!est) return;
+            const falha = (isRegerar
+                ? (document.getElementById("analiseAqfFalhaDominante")?.value || "")
+                : (document.getElementById("analiseAqfP1Falha")?.value || "")
+            ).trim();
+            const obs = (isRegerar
+                ? (document.getElementById("analiseAqfObsCampo")?.value || "")
+                : (document.getElementById("analiseAqfP1Obs")?.value || "")
+            ).trim();
+
+            if (falha.length < 5) {
+                showToast("Informe a Falha Dominante (mínimo de 5 caracteres) para a IA gerar o estudo.", "error");
+                document.getElementById(isRegerar ? "analiseAqfFalhaDominante" : "analiseAqfP1Falha")?.focus();
+                return;
+            }
+
+            analiseAqfEditorState.gerandoIa = true;
+            const btnIa = document.getElementById("btnAnaliseAqfGerarIa");
+            const btnMan = document.getElementById("btnAnaliseAqfIrManual");
+            const btnReg = document.getElementById("btnAnaliseAqfRegerarIa");
+            const btnSav = document.getElementById("btnSalvarAnaliseAqfEditor");
+            if (btnIa) btnIa.disabled = true;
+            if (btnMan) btnMan.disabled = true;
+            if (btnReg) btnReg.disabled = true;
+            if (btnSav) btnSav.disabled = true;
+
+            const setStatusIa = (msg) => {
+                const el1 = document.getElementById("analiseAqfIaLoadingMsg");
+                const el2 = document.getElementById("analiseAqfIaLoadingP2Msg");
+                if (el1) el1.textContent = msg;
+                if (el2) el2.textContent = msg;
+            };
+            mostrarElementoModalAnalise(isRegerar ? "analiseAqfIaLoadingP2" : "analiseAqfIaLoading", true);
+            setStatusIa("Consultando histórico de OMs, manuais e gerando Ishikawa 6M + 5 Porquês + ações 5W2H...");
+
+            try {
+                const res = await gerarAnaliseComplementarComIA(est, falha, obs, setStatusIa);
+                const jaIncorporadas = (analiseAqfEditorState.acoesSugeridas || []).filter(a => a.incorporada);
+                const novasSug = (res.acoes_sugeridas_ia || []).map(a => ({ ...a, incorporada: false, _selecionada: true }));
+
+                analiseAqfEditorState.modoOrigem = "IA";
+                analiseAqfEditorState.modeloIa = res.modelo_ia || "IA PCM";
+                analiseAqfEditorState.passos = (res.cinco_porques?.passos || []).map((p, i) => ({
+                    nivel: i + 1,
+                    pergunta: String(p.pergunta || ""),
+                    resposta: String(p.resposta || "")
+                }));
+                analiseAqfEditorState.acoesSugeridas = [...jaIncorporadas, ...novasSug];
+
+                document.getElementById("analiseAqfFalhaDominante").value = res.cinco_porques?.falha_dominante || falha;
+                document.getElementById("analiseAqfObsCampo").value = obs;
+                preencherCamposIshikawaModal(res.ishikawa_6m || {});
+                document.getElementById("analiseAqfCausaRaiz").value = res.cinco_porques?.causa_raiz || "";
+
+                analiseAqfEditorState.snapshotIaInicial = JSON.stringify({
+                    falha: document.getElementById("analiseAqfFalhaDominante").value,
+                    ish: lerCamposIshikawaModal(),
+                    passos: analiseAqfEditorState.passos,
+                    causa: document.getElementById("analiseAqfCausaRaiz").value
+                });
+
+                window.renderizarPorquesModalAnalise();
+                window.renderizarAcoesSugeridasModalAnalise();
+                atualizarBarraOrigemPasso2();
+                mostrarElementoModalAnalise("analiseAqfPasso1", false);
+                mostrarElementoModalAnalise("analiseAqfPasso2", true);
+                showToast("Estudo complementar gerado pela IA! Revise, ajuste o que quiser e salve.", "success");
+            } finally {
+                analiseAqfEditorState.gerandoIa = false;
+                if (btnIa) btnIa.disabled = false;
+                if (btnMan) btnMan.disabled = false;
+                if (btnReg) btnReg.disabled = false;
+                if (btnSav) btnSav.disabled = false;
+                mostrarElementoModalAnalise("analiseAqfIaLoading", false);
+                mostrarElementoModalAnalise("analiseAqfIaLoadingP2", false);
+            }
+        };
+
+        window.salvarAnaliseAqfEditor = async (event) => {
+            event.preventDefault();
+            if (analiseAqfEditorState.gerandoIa) return;
+            const est = estudosAqf.find(e => e.id === analiseAqfEditorState.estudoId);
+            if (!est) return;
+            if (!estudoPermiteEdicaoAnalise(est)) {
+                showToast("Este Estudo AQF já foi 100% aprovado por todos os signatários. Alterações bloqueadas.", "error");
+                fecharModal("modalAnaliseAqfEditor");
+                return;
+            }
+
+            const falha = (document.getElementById("analiseAqfFalhaDominante")?.value || "").trim();
+            const obs = (document.getElementById("analiseAqfObsCampo")?.value || "").trim();
+            const causaRaiz = (document.getElementById("analiseAqfCausaRaiz")?.value || "").trim();
+            const ishNovo = lerCamposIshikawaModal();
+            const passosLimpos = (analiseAqfEditorState.passos || [])
+                .map((p, i) => ({
+                    nivel: i + 1,
+                    pergunta: String(p.pergunta || "").trim() || `Por que ocorreu o nível ${i + 1}?`,
+                    resposta: String(p.resposta || "").trim()
+                }))
+                .filter(p => p.pergunta || p.resposta);
+
+            if (falha.length < 3) {
+                showToast("Informe a Falha Dominante.", "error");
+                return;
+            }
+            if (!causaRaiz) {
+                showToast("Informe a Causa Raiz Consolidada.", "error");
+                return;
+            }
+            if (!passosLimpos.length) {
+                showToast("Adicione pelo menos 1 passo na Análise dos 5 Porquês.", "error");
+                return;
+            }
+
+            const copia = JSON.parse(JSON.stringify(est));
+            if (!Array.isArray(copia.analises_complementares)) copia.analises_complementares = [];
+            if (!Array.isArray(copia.plano_acao)) copia.plano_acao = [];
+            const autorNome = usuarioLogado?.nome || usuarioLogado?.user || "Supervisor / PCM";
+            const autorCargo = usuarioLogado?.role || "";
+            const agoraIso = new Date().toISOString();
+
+            if (analiseAqfEditorState.modo === "editar_principal") {
+                const ishMudou = JSON.stringify(copia.ishikawa_6m || {}) !== JSON.stringify(ishNovo);
+                const pqsNovo = { falha_dominante: falha, passos: passosLimpos, causa_raiz: causaRaiz };
+                const pqsMudou = JSON.stringify(copia.cinco_porques || {}) !== JSON.stringify(pqsNovo);
+
+                copia.ishikawa_6m = ishNovo;
+                copia.cinco_porques = pqsNovo;
+                copia.causa_raiz = causaRaiz;
+                if (ishMudou || !pqsMudou) {
+                    copia.ishikawa_editado_por = autorNome;
+                    copia.ishikawa_editado_em = agoraIso;
+                }
+                if (pqsMudou || !ishMudou) {
+                    copia.cinco_porques_editado_por = autorNome;
+                    copia.cinco_porques_editado_em = agoraIso;
+                }
+
+                fecharModal("modalAnaliseAqfEditor");
+                await salvarEstudoAqfPersistente(copia);
+                showToast("Ishikawa (6M) e 5 Porquês principais atualizados no Estudo AQF!", "success");
+                return;
+            }
+
+            const compId = analiseAqfEditorState.compId || `acomp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+            let modoFinal = analiseAqfEditorState.modoOrigem || "MANUAL";
+            if (modoFinal === "IA" && analiseAqfEditorState.snapshotIaInicial) {
+                const snapAtual = JSON.stringify({ falha, ish: ishNovo, passos: passosLimpos, causa: causaRaiz });
+                if (snapAtual !== analiseAqfEditorState.snapshotIaInicial) modoFinal = "IA_REVISADO";
+            } else if (analiseAqfEditorState.modo === "editar_complementar" && modoFinal === "IA") {
+                modoFinal = "IA_REVISADO";
+            }
+
+            let incorporadasAgora = 0;
+            const acoesSugPersist = (analiseAqfEditorState.acoesSugeridas || []).map((ac, idx) => {
+                const clean = { ...ac };
+                const querIncorporar = !clean.incorporada && clean._selecionada !== false;
+                delete clean._selecionada;
+                if (querIncorporar) {
+                    incorporadasAgora += 1;
+                    clean.incorporada = true;
+                    copia.plano_acao.push({
+                        id: `${copia.id}_ac_${Date.now().toString(36)}_${idx + 1}`,
+                        titulo: clean.titulo || "Ação Complementar",
+                        procedimento: clean.procedimento || clean.titulo || "",
+                        responsavel_funcao: clean.responsavel_funcao || "PCM",
+                        equipe: clean.equipe || copia.equipe || "MECANICA",
+                        prazo: clean.prazo || "7 dias",
+                        tipo: clean.tipo || "PREVENTIVA",
+                        destino_portal: clean.destino_portal || "AGENDA_PCM",
+                        periodicidade: clean.periodicidade || "Pontual",
+                        duracao_min: Math.max(5, Number(clean.duracao_min || 60)),
+                        part_numbers: clean.part_numbers || "—",
+                        causa_vinculada: clean.causa_vinculada || causaRaiz,
+                        origem_analise_id: compId,
+                        adicionada_por: autorNome,
+                        adicionada_em: agoraIso,
+                        status_execucao: "PENDENTE",
+                        enviada_em: null
+                    });
+                }
+                return clean;
+            });
+
+            const existenteIdx = copia.analises_complementares.findIndex(c => c.id === compId);
+            const registroBase = existenteIdx >= 0 ? copia.analises_complementares[existenteIdx] : null;
+            const registroNovo = {
+                id: compId,
+                falha_dominante: falha,
+                observacoes_campo: obs,
+                modo_origem: modoFinal,
+                modelo_ia: analiseAqfEditorState.modeloIa || registroBase?.modelo_ia || "",
+                criado_por: registroBase?.criado_por || autorNome,
+                criado_cargo: registroBase?.criado_cargo || autorCargo,
+                criado_em: registroBase?.criado_em || agoraIso,
+                editado_por: registroBase ? autorNome : "",
+                editado_em: registroBase ? agoraIso : "",
+                ishikawa_6m: ishNovo,
+                cinco_porques: {
+                    falha_dominante: falha,
+                    passos: passosLimpos,
+                    causa_raiz: causaRaiz
+                },
+                acoes_sugeridas_ia: acoesSugPersist
+            };
+
+            if (existenteIdx >= 0) copia.analises_complementares[existenteIdx] = registroNovo;
+            else copia.analises_complementares.push(registroNovo);
+
+            fecharModal("modalAnaliseAqfEditor");
+            await salvarEstudoAqfPersistente(copia);
+            const msgExtra = incorporadasAgora > 0 ? ` + ${incorporadasAgora} ação(ões) incorporada(s) ao Plano 5W2H!` : "!";
+            showToast(existenteIdx >= 0 ? `Análise complementar atualizada${msgExtra}` : `Nova análise complementar adicionada ao Estudo AQF${msgExtra}`, "success");
+        };
+
+        window.excluirAnaliseComplementarAqf = (estudoId, compId) => {
+            const est = estudosAqf.find(e => e.id === estudoId);
+            if (!est) return;
+            if (!estudoPermiteEdicaoAnalise(est)) {
+                showToast("Este Estudo AQF já foi 100% aprovado. Exclusão bloqueada.", "info");
+                return;
+            }
+            const comp = (est.analises_complementares || []).find(c => c.id === compId);
+            if (!comp) return;
+            pedirConfirmacaoExclusao(
+                "Excluir Análise Complementar",
+                `Deseja remover a análise complementar "${comp.falha_dominante || "Sem título"}" deste Estudo AQF?`,
+                async () => {
+                    const estAtual = estudosAqf.find(e => e.id === estudoId);
+                    if (!estAtual || !estudoPermiteEdicaoAnalise(estAtual)) return;
+                    const copia = JSON.parse(JSON.stringify(estAtual));
+                    copia.analises_complementares = (copia.analises_complementares || []).filter(c => c.id !== compId);
+                    await salvarEstudoAqfPersistente(copia);
+                    showToast("Análise complementar removida do estudo.", "info");
+                }
+            );
+        };
+
         // VIEW 6: NÓ 8 & NÓ 9 — ESTUDOS AQF COMPLETOS & FLUXO PARALELO DE APROVAÇÃO
         let mostrarEstudosNaoDelegados = false;
 
@@ -13199,6 +14267,10 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                         : "bg-slate-600 text-white";
 
                 const faltantesNomes = st.pendentes.map(p => `${p.cargoLabel} (${p.nome})`).join(", ");
+                const podeEditarAnalise = estudoPermiteEdicaoAnalise(est, st);
+                const analisesComp = Array.isArray(est.analises_complementares) ? est.analises_complementares : [];
+                const revIshTxt = est.ishikawa_editado_por ? `Revisado por ${est.ishikawa_editado_por}${est.ishikawa_editado_em ? ` em ${formatarDataCurtaAqf(est.ishikawa_editado_em)}` : ""}` : "";
+                const revPqsTxt = est.cinco_porques_editado_por ? `Revisado por ${est.cinco_porques_editado_por}${est.cinco_porques_editado_em ? ` em ${formatarDataCurtaAqf(est.cinco_porques_editado_em)}` : ""}` : "";
                 const passosHtml = Array.isArray(pqs.passos)
                     ? pqs.passos.map(p => `
                         <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-0.5">
@@ -13206,6 +14278,71 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                             <div class="text-xs font-semibold text-slate-800">${escapeHtml(p.resposta)}</div>
                         </div>`).join("")
                     : (Array.isArray(pqs) ? pqs.map(txt => `<div class="p-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-800">${escapeHtml(txt)}</div>`).join("") : "");
+
+                const analisesCompHtml = analisesComp.map((comp, cIdx) => {
+                    const cIsh = comp.ishikawa_6m || {};
+                    const cPqs = comp.cinco_porques || { falha_dominante: comp.falha_dominante || "", passos: [], causa_raiz: "" };
+                    const cPassosHtml = Array.isArray(cPqs.passos)
+                        ? cPqs.passos.map((p, pIdx) => `
+                            <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-0.5">
+                                <div class="text-[10px] font-extrabold uppercase text-rose-700">PORQUÊ ${escapeHtml(p.nivel || (pIdx + 1))}: ${escapeHtml(p.pergunta)}</div>
+                                <div class="text-xs font-semibold text-slate-800">${escapeHtml(p.resposta)}</div>
+                            </div>`).join("")
+                        : "";
+                    const origemBadge = comp.modo_origem === "IA_REVISADO"
+                        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[9px] font-extrabold uppercase">${SVG_ICO.sparkle}<span>IA + Revisão Campo</span></span>`
+                        : comp.modo_origem === "IA"
+                            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[9px] font-extrabold uppercase">${SVG_ICO.sparkle}<span>Gerado com IA</span></span>`
+                            : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 text-[9px] font-extrabold uppercase">${SVG_ICO.edit}<span>Manual</span></span>`;
+                    const pendentesSug = (Array.isArray(comp.acoes_sugeridas_ia) ? comp.acoes_sugeridas_ia : []).filter(a => !a.incorporada).length;
+                    const metaCriado = `Adicionada por ${comp.criado_por || "Supervisor"}${comp.criado_em ? ` em ${formatarDataCurtaAqf(comp.criado_em)}` : ""}`;
+                    const metaEditado = comp.editado_por ? ` • Editado por ${comp.editado_por}${comp.editado_em ? ` em ${formatarDataCurtaAqf(comp.editado_em)}` : ""}` : "";
+                    return `
+                    <div data-analise-comp-id="${escapeHtml(comp.id)}" class="p-4 rounded-2xl bg-indigo-50/40 border-2 border-indigo-200/80 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200/70 pb-2.5">
+                            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                                <span class="px-2.5 py-0.5 rounded-full bg-indigo-700 text-white text-[10px] font-extrabold uppercase">COMPLEMENTO #${cIdx + 1}</span>
+                                ${origemBadge}
+                                <span class="text-[11px] font-semibold text-slate-600">${escapeHtml(metaCriado)}${escapeHtml(metaEditado)}</span>
+                            </div>
+                            ${podeEditarAnalise ? `
+                                <div class="inline-flex items-center gap-1.5">
+                                    <button type="button" onclick="abrirModalEditarAnaliseComplementarAqf('${est.id}', '${comp.id}', false)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold" title="Editar esta análise complementar">${SVG_ICO.edit}<span>Editar</span></button>
+                                    <button type="button" onclick="excluirAnaliseComplementarAqf('${est.id}', '${comp.id}')" class="inline-flex items-center justify-center px-2 py-1 rounded-lg bg-white hover:bg-rose-100 text-slate-500 hover:text-rose-700 border border-slate-200 text-[10px] font-extrabold" title="Excluir análise complementar" aria-label="Excluir análise complementar">${SVG_ICO.trash}</button>
+                                </div>` : ""}
+                        </div>
+                        ${comp.observacoes_campo ? `
+                            <div class="p-2.5 rounded-xl bg-white border-l-4 border-indigo-500 text-[11px] font-semibold text-slate-700 leading-relaxed">
+                                <span class="text-[10px] font-extrabold uppercase text-indigo-800 mr-1.5">Observação de Campo:</span>${escapeHtml(comp.observacoes_campo)}
+                            </div>` : ""}
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <div class="p-3.5 rounded-2xl bg-white/90 border border-slate-200 space-y-2">
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-800">Ishikawa Complementar #${cIdx + 1} (6M)</div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                    ${ISHIKAWA_CHAVES_ORDEM.map(k => `
+                                        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                                            <div class="text-[10px] font-extrabold uppercase text-sky-700">${escapeHtml(ishLabels[k] || k)}</div>
+                                            <div class="text-[11px] font-semibold text-slate-700 mt-0.5 leading-snug">${escapeHtml(cIsh[k] || "Sem evidências informadas.")}</div>
+                                        </div>`).join("")}
+                                </div>
+                            </div>
+                            <div class="p-3.5 rounded-2xl bg-white/90 border border-slate-200 space-y-2">
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-rose-800">5 Porquês &amp; Causa Raiz — Complemento #${cIdx + 1}</div>
+                                ${(cPqs.falha_dominante || comp.falha_dominante) ? `<div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-extrabold text-rose-900">Falha Dominante: ${escapeHtml(cPqs.falha_dominante || comp.falha_dominante)}</div>` : ""}
+                                <div class="space-y-1.5">${cPassosHtml}</div>
+                                <div class="p-3 rounded-xl bg-slate-900 text-white text-xs space-y-0.5">
+                                    <div class="text-[10px] font-extrabold uppercase text-sky-400">Causa Raiz Consolidada</div>
+                                    <div class="font-bold leading-snug">${escapeHtml(cPqs.causa_raiz || "")}</div>
+                                </div>
+                            </div>
+                        </div>
+                        ${podeEditarAnalise && pendentesSug > 0 ? `
+                            <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px]">
+                                <span class="font-bold text-emerald-900">${pendentesSug} ação(ões) 5W2H sugerida(s) pela IA ainda disponível(is) para incorporar ao Plano de Ação.</span>
+                                <button type="button" onclick="abrirModalEditarAnaliseComplementarAqf('${est.id}', '${comp.id}', true)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold">${SVG_ICO.plus}<span>Revisar / Incorporar Ações</span></button>
+                            </div>` : ""}
+                    </div>`;
+                }).join("");
 
                 return `
                 <article class="glass-card p-5 sm:p-6 rounded-3xl space-y-5 border-2 ${st.liberado ? "border-emerald-300" : (st.status === "AJUSTE_SOLICITADO" ? "border-rose-300" : "border-amber-300/90")}">
@@ -13333,7 +14470,15 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     <!-- SEÇÕES 2 E 3: ISHIKAWA 6M + 5 PORQUÊS -->
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                            <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-800">2. Diagrama de Ishikawa (6M)</div>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="space-y-0.5">
+                                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-800">2. Diagrama de Ishikawa (6M)</div>
+                                    ${revIshTxt ? `<div class="text-[10px] font-bold text-indigo-700">${escapeHtml(revIshTxt)}</div>` : ""}
+                                </div>
+                                ${podeEditarAnalise
+                                    ? `<button type="button" onclick="abrirModalEditarAnalisePrincipalAqf('${est.id}', 'ishikawa')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold shadow-2xs" title="Editar Diagrama de Ishikawa (6M)">${SVG_ICO.edit}<span>Editar Ishikawa</span></button>`
+                                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600 text-[9px] font-extrabold uppercase" title="Bloqueado após aprovação de todos os signatários">${SVG_ICO.lock}<span>Aprovado</span></span>`}
+                            </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                                 ${Object.entries(ish).map(([k, txt]) => `
                                     <div class="p-2.5 rounded-xl bg-white border border-slate-200">
@@ -13344,7 +14489,15 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                         </div>
 
                         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                            <div class="text-[11px] font-extrabold uppercase tracking-wider text-rose-800">3. Análise dos 5 Porquês &amp; Causa Raiz</div>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="space-y-0.5">
+                                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-rose-800">3. Análise dos 5 Porquês &amp; Causa Raiz</div>
+                                    ${revPqsTxt ? `<div class="text-[10px] font-bold text-rose-700">${escapeHtml(revPqsTxt)}</div>` : ""}
+                                </div>
+                                ${podeEditarAnalise
+                                    ? `<button type="button" onclick="abrirModalEditarAnalisePrincipalAqf('${est.id}', 'porques')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white hover:bg-rose-50 text-rose-800 border border-rose-200 text-[10px] font-extrabold shadow-2xs" title="Editar Análise dos 5 Porquês e Causa Raiz">${SVG_ICO.edit}<span>Editar 5 Porquês</span></button>`
+                                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600 text-[9px] font-extrabold uppercase" title="Bloqueado após aprovação de todos os signatários">${SVG_ICO.lock}<span>Aprovado</span></span>`}
+                            </div>
                             ${pqs.falha_dominante ? `<div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-extrabold text-rose-900">Falha Dominante: ${escapeHtml(pqs.falha_dominante)}</div>` : ""}
                             <div class="space-y-1.5">${passosHtml}</div>
                             <div class="p-3 rounded-xl bg-slate-900 text-white text-xs space-y-0.5">
@@ -13352,6 +14505,25 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                                 <div class="font-bold leading-snug">${escapeHtml(pqs.causa_raiz || est.causa_raiz || "")}</div>
                             </div>
                         </div>
+                    </div>
+
+                    <!-- COMPLEMENTO DE CAMPO: NOVOS DIAGRAMAS DE ISHIKAWA + 5 PORQUÊS (SUPERVISÃO / IA) -->
+                    <div class="p-4 rounded-2xl ${analisesComp.length ? "bg-indigo-50/40 border border-indigo-200" : "bg-slate-50 border border-dashed border-slate-300"} space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="space-y-0.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900">Análises Complementares de Campo (Ishikawa + 5 Porquês)</span>
+                                    ${analisesComp.length ? `<span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold">${analisesComp.length} complemento(s)</span>` : ""}
+                                </div>
+                                <p class="text-[11px] font-semibold text-slate-600">${podeEditarAnalise
+                                    ? "Encontrou outra falha dominante em campo que não entrou na análise principal? Adicione abaixo manualmente ou peça para a IA estruturar e depois ajuste."
+                                    : "Estudo 100% aprovado por todos os signatários — edições e novos complementos bloqueados para garantir integridade das assinaturas."}</p>
+                            </div>
+                            ${podeEditarAnalise
+                                ? `<button type="button" onclick="abrirModalNovaAnaliseComplementarAqf('${est.id}')" class="btn-touch bg-indigo-600 hover:bg-indigo-700 text-white text-xs py-1.5 px-3.5 shadow-xs">${SVG_ICO.plus}<span>Adicionar Nova Análise (Ishikawa + 5 Porquês)</span></button>`
+                                : `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-200/80 text-slate-700 text-[10px] font-extrabold uppercase">${SVG_ICO.lock}<span>Bloqueado após Aprovação</span></span>`}
+                        </div>
+                        ${analisesComp.length ? `<div class="space-y-3">${analisesCompHtml}</div>` : ""}
                     </div>
 
                     <!-- SEÇÃO 4: ANÁLISE DE MTTR + TOP 5 PARADAS MAIS LONGAS + INTERPRETAÇÃO -->
@@ -13693,6 +14865,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 `SEVERIDADES: GRAVE: ${sev.GRAVE || 0}, MODERADA: ${sev.MODERADA || 0}, LEVE: ${sev.LEVE || 0}`,
                 ``,
                 `## 2. Diagrama de Ishikawa`,
+                ...(est.ishikawa_editado_por ? [`_Revisado por ${est.ishikawa_editado_por}${est.ishikawa_editado_em ? ` em ${new Date(est.ishikawa_editado_em).toLocaleString("pt-BR")}` : ""}_`] : []),
                 `MÁQUINA: ${ish.MAQUINA || "Sem evidências nas ordens."}`,
                 `MÃO DE OBRA: ${ish.MAO_DE_OBRA || "Sem evidências nas ordens."}`,
                 `MATERIAL: ${ish.MATERIAL || "Sem evidências nas ordens."}`,
@@ -13701,11 +14874,38 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 `MEIO AMBIENTE: ${ish.MEIO_AMBIENTE || "Sem evidências nas ordens."}`,
                 ``,
                 `## 3. Análise dos 5 Porquês`,
+                ...(est.cinco_porques_editado_por ? [`_Revisado por ${est.cinco_porques_editado_por}${est.cinco_porques_editado_em ? ` em ${new Date(est.cinco_porques_editado_em).toLocaleString("pt-BR")}` : ""}_`] : []),
                 `FALHA DOMINANTE: ${pqs.falha_dominante || ""}`,
                 ``,
                 ...(Array.isArray(pqs.passos) ? pqs.passos.flatMap(p => [`PORQUÊ ${p.nivel}: ${p.pergunta}`, `${p.resposta}`, ``]) : []),
                 `CAUSA RAIZ: ${pqs.causa_raiz || est.causa_raiz || ""}`,
                 ``,
+                ...((Array.isArray(est.analises_complementares) && est.analises_complementares.length)
+                    ? [
+                        `## 3B. Análises Complementares de Campo (${est.analises_complementares.length})`,
+                        ``,
+                        ...est.analises_complementares.flatMap((c, ci) => {
+                            const cIsh = c.ishikawa_6m || {};
+                            const cPqs = c.cinco_porques || {};
+                            return [
+                                `### Complemento #${ci + 1} — ${cPqs.falha_dominante || c.falha_dominante || ""}`,
+                                `- Origem: ${c.modo_origem || "MANUAL"} | Adicionada por: ${c.criado_por || "Supervisor"}${c.criado_em ? ` em ${new Date(c.criado_em).toLocaleString("pt-BR")}` : ""}${c.editado_por ? ` | Editado por: ${c.editado_por}` : ""}`,
+                                ...(c.observacoes_campo ? [`- Observações de Campo: ${c.observacoes_campo}`] : []),
+                                `**Ishikawa (6M):**`,
+                                `- MÁQUINA: ${cIsh.MAQUINA || "Sem evidências informadas."}`,
+                                `- MÃO DE OBRA: ${cIsh.MAO_DE_OBRA || "Sem evidências informadas."}`,
+                                `- MATERIAL: ${cIsh.MATERIAL || "Sem evidências informadas."}`,
+                                `- MÉTODO: ${cIsh.METODO || "Sem evidências informadas."}`,
+                                `- MEDIÇÃO: ${cIsh.MEDICAO || "Sem evidências informadas."}`,
+                                `- MEIO AMBIENTE: ${cIsh.MEIO_AMBIENTE || "Sem evidências informadas."}`,
+                                `**5 Porquês:**`,
+                                ...(Array.isArray(cPqs.passos) ? cPqs.passos.flatMap((p, pi) => [`PORQUÊ ${p.nivel || (pi + 1)}: ${p.pergunta}`, `${p.resposta}`, ``]) : []),
+                                `CAUSA RAIZ (Complemento #${ci + 1}): ${cPqs.causa_raiz || ""}`,
+                                ``
+                            ];
+                        })
+                    ]
+                    : []),
                 `## 4. Análise de MTTR`,
                 `MTTR: ${rae.mttr_min || 0} minutos (média de ${rae.falhas_qtd || 0} falhas)`,
                 `Tempo total parado: ${rae.tempo_total_parado_min || 0} minutos`,
@@ -13834,16 +15034,33 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 </div>
 
                 <div class="box">
-                    <div class="sec-title">2. Diagrama de Ishikawa (6M)</div>
+                    <div class="sec-title">2. Diagrama de Ishikawa (6M)${est.ishikawa_editado_por ? ` <span style="font-weight:600;color:#475569;text-transform:none">(Revisado por ${escapeHtml(est.ishikawa_editado_por)})</span>` : ""}</div>
                     <ul>${Object.entries(ish).map(([k, v]) => `<li><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</li>`).join("")}</ul>
                 </div>
 
                 <div class="box">
-                    <div class="sec-title">3. Análise dos 5 Porquês &amp; Causa Raiz</div>
+                    <div class="sec-title">3. Análise dos 5 Porquês &amp; Causa Raiz${est.cinco_porques_editado_por ? ` <span style="font-weight:600;color:#475569;text-transform:none">(Revisado por ${escapeHtml(est.cinco_porques_editado_por)})</span>` : ""}</div>
                     <div><strong>Falha Dominante:</strong> ${escapeHtml(pqs.falha_dominante || "")}</div>
                     <ol>${(Array.isArray(pqs.passos) ? pqs.passos : []).map(p => `<li><strong>${escapeHtml(p.pergunta)}</strong> — ${escapeHtml(p.resposta)}</li>`).join("")}</ol>
                     <div style="margin-top:5px;padding:6px;background:#e2e8f0;border-radius:4px"><strong>CAUSA RAIZ:</strong> ${escapeHtml(pqs.causa_raiz || est.causa_raiz || "")}</div>
                 </div>
+
+                ${(Array.isArray(est.analises_complementares) ? est.analises_complementares : []).map((c, ci) => {
+                    const cIsh = c.ishikawa_6m || {};
+                    const cPqs = c.cinco_porques || {};
+                    const origTxt = c.modo_origem === "IA_REVISADO" ? "IA + Revisão Campo" : (c.modo_origem === "IA" ? "Gerado com IA" : "Manual");
+                    return `
+                <div class="box" style="border-color:#818cf8;background:#eef2ff">
+                    <div class="sec-title" style="color:#312e81">3B.${ci + 1}. Análise Complementar de Campo — ${escapeHtml(origTxt)} <span style="font-weight:600;color:#475569;text-transform:none">(Por ${escapeHtml(c.criado_por || "Supervisor")}${c.criado_em ? ` em ${new Date(c.criado_em).toLocaleDateString("pt-BR")}` : ""})</span></div>
+                    <div><strong>Falha Dominante:</strong> ${escapeHtml(cPqs.falha_dominante || c.falha_dominante || "")}</div>
+                    ${c.observacoes_campo ? `<div style="margin-top:3px;color:#334155"><strong>Observações de Campo:</strong> ${escapeHtml(c.observacoes_campo)}</div>` : ""}
+                    <div style="margin-top:5px;font-weight:800;color:#3730a3;font-size:10px;text-transform:uppercase">Ishikawa (6M) Complementar:</div>
+                    <ul>${ISHIKAWA_CHAVES_ORDEM.map(k => `<li><strong>${escapeHtml(k)}:</strong> ${escapeHtml(cIsh[k] || "Sem evidências informadas.")}</li>`).join("")}</ul>
+                    <div style="margin-top:5px;font-weight:800;color:#9f1239;font-size:10px;text-transform:uppercase">5 Porquês &amp; Causa Raiz:</div>
+                    <ol>${(Array.isArray(cPqs.passos) ? cPqs.passos : []).map(p => `<li><strong>${escapeHtml(p.pergunta)}</strong> — ${escapeHtml(p.resposta)}</li>`).join("")}</ol>
+                    <div style="margin-top:5px;padding:6px;background:#e0e7ff;border-radius:4px"><strong>CAUSA RAIZ (Complemento #${ci + 1}):</strong> ${escapeHtml(cPqs.causa_raiz || "")}</div>
+                </div>`;
+                }).join("")}
 
                 <div class="box">
                     <div class="sec-title">4. Análise de MTTR &amp; Top 5 Paradas Mais Longas</div>
@@ -15028,6 +16245,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     "modalEditarAcaoAqf",
                     "modalParecerAprovacaoAqf",
                     "modalJustificarDescarteAcaoAqf",
+                    "modalAnaliseAqfEditor",
                     "modalZoomFotoAcaoAqf",
                     "deleteOverlay"
                 ].forEach(fecharModal);
