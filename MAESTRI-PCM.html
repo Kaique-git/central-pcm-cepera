@@ -1470,7 +1470,7 @@
                     <div class="glass-card p-5 rounded-3xl space-y-4">
                         <h4 class="inline-flex items-center gap-2 text-sm font-extrabold text-slate-900">
                             <svg class="w-4 h-4 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                            <span>Cofre Local de IA (Restrito ao Computador do Gestor — Nunca Salvo no GitHub)</span>
+                            <span>Cofre de IA Gemini (Admin Master — Nunca Salvo no GitHub)</span>
                         </h4>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                             <div>
@@ -1494,10 +1494,17 @@
                                 </select>
                             </div>
                         </div>
+                        <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-indigo-50/70 border border-indigo-200 cursor-pointer text-xs">
+                            <input type="checkbox" id="masterGeminiShareCloudChk" checked class="mt-0.5 w-4 h-4 rounded accent-indigo-600 shrink-0">
+                            <div class="space-y-0.5">
+                                <div class="font-extrabold text-indigo-950">Compartilhar chave Gemini via Nuvem (Firestore) com Supervisores e Equipe PCM</div>
+                                <div class="text-[11px] font-semibold text-indigo-800/90">Mantém o Google Gemini ativo automaticamente nos computadores e tablets dos supervisores (para Entrevista Técnica Grill-Me e Análises Complementares com leitura de manuais) sem expor a chave na tela.</div>
+                            </div>
+                        </label>
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
                             <span id="masterVaultStatusTxt" class="text-xs font-bold text-slate-600">Status do Cofre: Verificando...</span>
                             <div class="flex flex-wrap gap-2">
-                                <button type="button" onclick="limparCofreIaMaster()" class="btn-touch bg-rose-50 text-rose-700 border border-rose-200 text-xs">Remover Chave Local</button>
+                                <button type="button" onclick="limparCofreIaMaster()" class="btn-touch bg-rose-50 text-rose-700 border border-rose-200 text-xs">Remover Chave</button>
                                 <button type="button" id="btnTestarGeminiMaster" onclick="testarConexaoGeminiMaster()" class="btn-touch bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs">Testar Conexão Gemini</button>
                                 <button type="button" onclick="salvarCofreIaMaster()" class="btn-touch bg-emerald-600 hover:bg-emerald-700 text-white text-xs">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
@@ -2517,21 +2524,48 @@
             <input type="hidden" id="analiseAqfModo">
             <input type="hidden" id="analiseAqfCompId">
 
-            <!-- PASSO 1: DEFINIR FALHA DOMINANTE + ESCOLHER MANUAL OU IA -->
+            <!-- PASSO 1: LEVANTAMENTO DE CAMPO + FONTES + ESCOLHA (GRILL-ME IA / DIRETO IA / MANUAL) -->
             <div id="analiseAqfPasso1" class="space-y-4 text-xs">
-                <div class="p-3.5 rounded-2xl bg-indigo-50/80 border border-indigo-200 text-indigo-950 font-semibold leading-relaxed flex items-start gap-2.5">
-                    <svg class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <span>Informe a <strong>Falha Dominante</strong> observada em campo que ainda não foi coberta na análise principal. Você pode preencher tudo manualmente ou pedir para a <strong>IA gerar o Ishikawa (6M), os 5 Porquês e sugerir ações 5W2H</strong> — e depois ajustar qualquer campo antes de salvar.</span>
+                <!-- STATUS AO VIVO: GEMINI + MANUAIS + ANEXO DIRETO -->
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="analiseAqfGeminiStatusPill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Gemini API Verificando...</span>
+                            <span id="analiseAqfFontesResumoTxt" class="text-[11px] font-semibold text-slate-600">Verificando manuais e OMs do ativo...</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <input type="file" id="analiseAqfManualInput" accept=".pdf,.txt,.md" multiple onchange="anexarManualModalAnaliseAqf(event)" class="hidden">
+                            <button type="button" onclick="document.getElementById('analiseAqfManualInput').click()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold shadow-2xs" title="Anexar manual PDF ou documento técnico do equipamento para o Gemini ler">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                                <span>Anexar Manual PDF</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="analiseAqfAnexosLista" hidden class="hidden flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/80"></div>
+                </div>
+
+                <!-- AVISO CLARO SE CHAVE GEMINI NÃO ESTIVER SINCRONIZADA NA NUVEM -->
+                <div id="analiseAqfSemChaveAviso" hidden class="hidden p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 space-y-2">
+                    <div class="flex items-start gap-2">
+                        <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        <div class="space-y-1">
+                            <div class="text-xs font-extrabold text-amber-950">Chave Google Gemini não sincronizada neste computador</div>
+                            <p class="text-[11px] font-semibold text-amber-900 leading-relaxed">Para ativar o Gemini com leitura de manuais e Entrevista Técnica (Grill-Me) em todos os computadores e tablets, o gestor PCM precisa abrir <strong>Admin Master → Cofre de IA</strong>, marcar <strong>"Compartilhar chave Gemini via Nuvem"</strong> e clicar em <strong>Salvar Configuração do Cofre</strong>.</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button type="button" onclick="gerarAnaliseComplementarViaModalIA(false, true)" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-extrabold">Gerar Rascunho Estruturado Local (Sem Gemini)</button>
+                    </div>
                 </div>
 
                 <div>
                     <label for="analiseAqfP1Falha" class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Falha Dominante / Ponto Observado em Campo *</label>
-                    <input type="text" id="analiseAqfP1Falha" class="input-clean py-2.5 text-xs font-bold" placeholder="Ex.: Desgaste prematuro das guias laterais do êmbolo por falta de lubrificação no 3º turno">
+                    <input type="text" id="analiseAqfP1Falha" class="input-clean py-2.5 text-xs font-bold" placeholder="Ex.: Folga excessiva nos pinos-guia do êmbolo e aquecimento do mancal após troca no 3º turno">
                 </div>
 
                 <div>
-                    <label for="analiseAqfP1Obs" class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Observações / Evidências de Campo do Supervisor (Opcional)</label>
-                    <textarea id="analiseAqfP1Obs" rows="3" class="input-clean py-2 text-xs font-medium" placeholder="Ex.: Identificado em inspeção de bancada folga de 0,8 mm no mancal, aquecimento acima de 70 °C e acúmulo de resíduo de produto na vedação..."></textarea>
+                    <label for="analiseAqfP1Obs" class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Relato Técnico / Evidências Iniciais de Campo do Supervisor</label>
+                    <textarea id="analiseAqfP1Obs" rows="3" class="input-clean py-2 text-xs font-medium" placeholder="Quanto mais concreto melhor: medições (folga, temperatura, corrente), peça desgastada, turno, barulho/vibração, condição de lubrificação ou montagem..."></textarea>
                 </div>
 
                 <!-- LOADING INLINE DA IA (COMPATÍVEL COM MODO LEVE) -->
@@ -2543,32 +2577,44 @@
                         </svg>
                     </div>
                     <div class="min-w-0 flex-1">
-                        <div class="text-xs font-extrabold text-white">IA gerando análise complementar completa...</div>
-                        <div id="analiseAqfIaLoadingMsg" class="text-[11px] font-semibold text-sky-300 mt-0.5">Consultando histórico de OMs, manuais técnicos e estruturando Ishikawa 6M + 5 Porquês + ações 5W2H...</div>
+                        <div id="analiseAqfIaLoadingTitle" class="text-xs font-extrabold text-white">Google Gemini analisando manuais, OMs e relato de campo...</div>
+                        <div id="analiseAqfIaLoadingMsg" class="text-[11px] font-semibold text-sky-300 mt-0.5">Carregando manuais PDF de DOCS-ATIVOS, histórico do equipamento e preparando perguntas técnicas...</div>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    <button type="button" id="btnAnaliseAqfGerarIa" onclick="gerarAnaliseComplementarViaModalIA(false)" class="group text-left p-4 rounded-2xl bg-gradient-to-br from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white shadow-md transition-all border border-indigo-500 flex flex-col justify-between gap-2">
-                        <div class="flex items-center justify-between gap-2">
+                <!-- 3 MODOS: ENTREVISTA GRILL-ME (DESTAQUE), GERAR DIRETO GEMINI E MANUAL -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                    <button type="button" id="btnAnaliseAqfGrillMeIa" onclick="iniciarEntrevistaGrillMeIA()" class="group text-left p-4 rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white shadow-md transition-all border border-indigo-500 flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between gap-1.5">
                             <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide">
-                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
-                                <span>Gerar Estudo com IA</span>
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                                <span>Entrevista IA (Grill-Me)</span>
                             </span>
-                            <span class="px-2 py-0.5 rounded-full bg-white/20 text-[9px] font-extrabold uppercase">Recomendado</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/20 text-[9px] font-extrabold uppercase shrink-0">Profundo</span>
                         </div>
-                        <p class="text-[11px] font-medium text-sky-50 leading-relaxed">A IA monta o Ishikawa (6M), os 5 Porquês, a Causa Raiz e sugere ações 5W2H sobre a sua Falha Dominante — tudo 100% editável antes de salvar.</p>
+                        <p class="text-[11px] font-medium text-sky-50 leading-relaxed">O Gemini lê os <strong>manuais + OMs</strong> e faz perguntas técnicas cirúrgicas ao supervisor para extrair o detalhe real de campo antes de gerar o estudo completo.</p>
+                    </button>
+
+                    <button type="button" id="btnAnaliseAqfGerarIa" onclick="gerarAnaliseComplementarViaModalIA(false, false)" class="group text-left p-4 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-950 border-2 border-sky-200 hover:border-sky-300 transition-all flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-sky-900">
+                                <svg class="w-4 h-4 shrink-0 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                                <span>Gerar Direto c/ Gemini</span>
+                            </span>
+                            <span class="px-2 py-0.5 rounded-full bg-sky-200/80 text-sky-900 text-[9px] font-extrabold uppercase shrink-0">Rápido</span>
+                        </div>
+                        <p class="text-[11px] font-medium text-sky-900/80 leading-relaxed">Cruza direto seu relato com os manuais técnicos e o estudo AQF principal, gerando Ishikawa 6M, 5 Porquês, ações 5W2H e melhorias.</p>
                     </button>
 
                     <button type="button" id="btnAnaliseAqfIrManual" onclick="iniciarAnaliseComplementarManual()" class="group text-left p-4 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-900 border-2 border-slate-200 hover:border-slate-300 transition-all flex flex-col justify-between gap-2">
-                        <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center justify-between gap-1.5">
                             <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-slate-800">
                                 <svg class="w-4 h-4 shrink-0 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                <span>Preencher Manualmente</span>
+                                <span>Preencher Manual</span>
                             </span>
-                            <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[9px] font-extrabold uppercase">100% Campo</span>
+                            <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[9px] font-extrabold uppercase shrink-0">100% Campo</span>
                         </div>
-                        <p class="text-[11px] font-medium text-slate-600 leading-relaxed">Abre o formulário estruturado com os 6Ms, os 5 Porquês e a Causa Raiz Consolidada para preenchimento direto pelo supervisor.</p>
+                        <p class="text-[11px] font-medium text-slate-600 leading-relaxed">Abre o formulário estruturado com os 6Ms, 5 Porquês e Causa Raiz para preenchimento direto sem IA.</p>
                     </button>
                 </div>
 
@@ -2577,43 +2623,109 @@
                 </div>
             </div>
 
-            <!-- PASSO 2: EDITOR COMPLETO (ISHIKAWA 6M + 5 PORQUÊS + AÇÕES 5W2H SUGERIDAS) -->
+            <!-- PASSO 1B: ENTREVISTA TÉCNICA INTERATIVA COM GEMINI ("GRILL-ME DE CAMPO") -->
+            <div id="analiseAqfPassoEntrevista" hidden class="hidden space-y-4 text-xs">
+                <div class="p-4 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white space-y-2.5 border border-indigo-800">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="analiseAqfEntrevistaRodadaBadge" class="px-2.5 py-0.5 rounded-full bg-sky-500 text-white text-[10px] font-extrabold uppercase">Entrevista Grill-Me • Rodada 1</span>
+                            <span id="analiseAqfEntrevistaModeloBadge" class="px-2.5 py-0.5 rounded-full bg-white/15 text-sky-200 font-mono text-[10px] font-bold">Gemini</span>
+                        </div>
+                        <span id="analiseAqfEntrevistaManuaisBadge" class="text-[10px] font-bold text-emerald-300"></span>
+                    </div>
+                    <div class="space-y-1">
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-sky-400">Diagnóstico Preliminar &amp; Cruzamento com Manuais / OMs</div>
+                        <p id="analiseAqfEntrevistaDiag" class="text-xs font-medium text-slate-100 leading-relaxed"></p>
+                    </div>
+                </div>
+
+                <!-- HISTÓRICO DE RODADAS ANTERIORES (QUANDO O SUPERVISOR PEDIR + PERGUNTAS) -->
+                <div id="analiseAqfEntrevistaHistorico" hidden class="hidden space-y-2"></div>
+
+                <!-- PERGUNTAS CIRÚRGICAS DA RODADA ATUAL -->
+                <div class="space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900">Perguntas Técnicas de Campo (Clique nos chips rápidos ou digite o detalhe real)</div>
+                        <span class="text-[10px] font-semibold text-slate-500">Suas respostas viram evidência oficial no dossiê e na impressão A4</span>
+                    </div>
+                    <div id="analiseAqfEntrevistaPerguntas" class="space-y-3"></div>
+                </div>
+
+                <!-- LOADING INLINE DA ENTREVISTA -->
+                <div id="analiseAqfEntrevistaLoading" hidden class="hidden p-4 rounded-2xl bg-slate-900 text-white border border-slate-700 flex items-center gap-3">
+                    <svg class="w-5 h-5 text-sky-400 maestri-spin shrink-0" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                        <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3.2A4.8 4.8 0 007.2 12H4z"></path>
+                    </svg>
+                    <div class="min-w-0 flex-1">
+                        <div id="analiseAqfEntrevistaLoadingTitle" class="text-xs font-extrabold text-white">Gemini processando suas respostas de campo...</div>
+                        <div id="analiseAqfEntrevistaLoadingMsg" class="text-[11px] font-semibold text-sky-300 mt-0.5">Cruzando suas evidências com manuais OEM, OMs e montando o dossiê técnico completo...</div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" id="btnAnaliseAqfEntrevistaVoltar" onclick="voltarPasso1DaEntrevista()" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-4">Voltar</button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="btnAnaliseAqfAprofundar" onclick="aprofundarEntrevistaComplementarIA()" class="btn-touch bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs px-4">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                            <span>+ Aprofundar (Mais Perguntas)</span>
+                        </button>
+                        <button type="button" id="btnAnaliseAqfFinalizarEntrevista" onclick="finalizarEntrevistaEGerarEstudoIA()" class="btn-touch bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-700 hover:to-sky-700 text-white text-xs px-5 shadow-md">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                            <span>Gerar Dossiê Completo c/ Gemini</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PASSO 2: EDITOR COMPLETO (SÍNTESE + ISHIKAWA 6M + 5 PORQUÊS + AÇÕES 5W2H + MELHORIAS) -->
             <form id="analiseAqfPasso2" hidden onsubmit="salvarAnaliseAqfEditor(event)" class="hidden space-y-4 text-xs">
                 <div id="analiseAqfP2OrigemBar" class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
                         <span id="analiseAqfP2Badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-extrabold uppercase">Editor Técnico</span>
                         <span id="analiseAqfP2Info" class="text-[11px] font-semibold text-slate-600">Revise e ajuste qualquer campo antes de salvar no estudo.</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="btnAnaliseAqfVoltarEntrevista" hidden onclick="voltarParaEntrevistaGrillMe()" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[10px] font-extrabold">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                            <span>Voltar p/ Entrevista</span>
+                        </button>
                         <button type="button" id="btnAnaliseAqfVoltarP1" hidden onclick="voltarPasso1AnaliseComplementar()" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-extrabold">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
                             <span>Voltar</span>
                         </button>
-                        <button type="button" id="btnAnaliseAqfRegerarIa" hidden onclick="gerarAnaliseComplementarViaModalIA(true)" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold">
+                        <button type="button" id="btnAnaliseAqfRegerarIa" hidden onclick="gerarAnaliseComplementarViaModalIA(true, false)" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
-                            <span>Regerar c/ IA</span>
+                            <span>Regerar c/ Gemini</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- LOADING INLINE NO PASSO 2 (PARA REGERAR C/ IA) -->
+                <!-- MANUAIS CONSULTADOS PELA IA NESTA ANÁLISE -->
+                <div id="analiseAqfP2ManuaisBar" hidden class="hidden flex flex-wrap items-center gap-1.5 px-3 py-2 rounded-2xl bg-emerald-50/80 border border-emerald-200 text-[10px] font-extrabold text-emerald-900"></div>
+
+                <!-- LOADING INLINE NO PASSO 2 (PARA REGERAR C/ GEMINI) -->
                 <div id="analiseAqfIaLoadingP2" hidden class="hidden p-3.5 rounded-2xl bg-slate-900 text-white border border-slate-700 flex items-center gap-3">
                     <svg class="w-5 h-5 text-sky-400 maestri-spin shrink-0" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
                         <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3.2A4.8 4.8 0 007.2 12H4z"></path>
                     </svg>
-                    <span id="analiseAqfIaLoadingP2Msg" class="text-[11px] font-bold text-sky-200">Regerando Ishikawa 6M, 5 Porquês e sugestões 5W2H com IA...</span>
+                    <span id="analiseAqfIaLoadingP2Msg" class="text-[11px] font-bold text-sky-200">Gemini regerando dossiê complementar profundo com manuais e evidências de campo...</span>
                 </div>
 
-                <!-- FALHA DOMINANTE & OBSERVAÇÕES -->
+                <!-- FALHA DOMINANTE, OBSERVAÇÕES & SÍNTESE DE CAMPO/MANUAIS -->
                 <div class="p-4 rounded-2xl bg-rose-50/50 border border-rose-200 space-y-2.5">
                     <div>
                         <label for="analiseAqfFalhaDominante" class="block text-[10px] font-extrabold uppercase text-rose-800 mb-1">Falha Dominante *</label>
                         <input type="text" id="analiseAqfFalhaDominante" required class="input-clean py-2 text-xs font-bold bg-white" placeholder="Descreva a falha dominante analisada...">
                     </div>
                     <div id="analiseAqfObsCampoWrap" hidden class="hidden">
-                        <label for="analiseAqfObsCampo" class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Observações / Evidências de Campo do Supervisor (Opcional)</label>
+                        <label for="analiseAqfObsCampo" class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Relato / Evidências de Campo do Supervisor (Opcional)</label>
                         <textarea id="analiseAqfObsCampo" rows="2" class="input-clean py-2 text-xs font-medium bg-white" placeholder="Detalhes observados em campo, medições, turno, sintomas..."></textarea>
+                    </div>
+                    <div id="analiseAqfSinteseWrap" hidden class="hidden">
+                        <label for="analiseAqfSinteseCampo" class="block text-[10px] font-extrabold uppercase text-indigo-800 mb-1">Síntese Técnica (Cruzamento Campo × Manuais OEM × OMs)</label>
+                        <textarea id="analiseAqfSinteseCampo" rows="3" class="input-clean py-2 text-xs font-medium bg-white" placeholder="Resumo técnico conectando o levantamento de campo do supervisor com as especificações dos manuais e o histórico do equipamento..."></textarea>
                     </div>
                 </div>
 
@@ -2623,27 +2735,27 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                             <label for="analiseAqfIsh_MAQUINA" class="block text-[10px] font-extrabold uppercase text-sky-700 mb-1">MÁQUINA</label>
-                            <textarea id="analiseAqfIsh_MAQUINA" rows="2" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Desgaste, folgas, alinhamento, componentes..."></textarea>
+                            <textarea id="analiseAqfIsh_MAQUINA" rows="3" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Desgaste, folgas, alinhamento, componentes..."></textarea>
                         </div>
                         <div>
                             <label for="analiseAqfIsh_MAO_DE_OBRA" class="block text-[10px] font-extrabold uppercase text-sky-700 mb-1">MÃO DE OBRA</label>
-                            <textarea id="analiseAqfIsh_MAO_DE_OBRA" rows="2" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Montagem, treinamento, ajuste operacional..."></textarea>
+                            <textarea id="analiseAqfIsh_MAO_DE_OBRA" rows="3" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Montagem, treinamento, ajuste operacional..."></textarea>
                         </div>
                         <div>
                             <label for="analiseAqfIsh_MATERIAL" class="block text-[10px] font-extrabold uppercase text-sky-700 mb-1">MATERIAL</label>
-                            <textarea id="analiseAqfIsh_MATERIAL" rows="2" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Peças, insumos, vedação, qualidade do componente..."></textarea>
+                            <textarea id="analiseAqfIsh_MATERIAL" rows="3" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Peças, insumos, vedação, qualidade do componente..."></textarea>
                         </div>
                         <div>
                             <label for="analiseAqfIsh_METODO" class="block text-[10px] font-extrabold uppercase text-sky-700 mb-1">MÉTODO</label>
-                            <textarea id="analiseAqfIsh_METODO" rows="2" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="POP, sequência de aperto, gabarito, preventiva..."></textarea>
+                            <textarea id="analiseAqfIsh_METODO" rows="3" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="POP, sequência de aperto, gabarito, preventiva..."></textarea>
                         </div>
                         <div>
                             <label for="analiseAqfIsh_MEDICAO" class="block text-[10px] font-extrabold uppercase text-sky-700 mb-1">MEDIÇÃO</label>
-                            <textarea id="analiseAqfIsh_MEDICAO" rows="2" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Controle dimensional, sensores, calibração, inspeção..."></textarea>
+                            <textarea id="analiseAqfIsh_MEDICAO" rows="3" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Controle dimensional, sensores, calibração, inspeção..."></textarea>
                         </div>
                         <div>
                             <label for="analiseAqfIsh_MEIO_AMBIENTE" class="block text-[10px] font-extrabold uppercase text-sky-700 mb-1">MEIO AMBIENTE</label>
-                            <textarea id="analiseAqfIsh_MEIO_AMBIENTE" rows="2" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Umidade, temperatura, lavagem CIP, resíduos..."></textarea>
+                            <textarea id="analiseAqfIsh_MEIO_AMBIENTE" rows="3" class="input-clean py-1.5 text-xs font-medium bg-white" placeholder="Umidade, temperatura, lavagem CIP, resíduos..."></textarea>
                         </div>
                     </div>
                 </div>
@@ -2664,16 +2776,27 @@
                     </div>
                 </div>
 
-                <!-- BÔNUS: AÇÕES 5W2H SUGERIDAS PELA IA (CHECKBOXES OPCIONAIS) -->
+                <!-- BÔNUS 1: AÇÕES 5W2H SUGERIDAS PELA IA (CHECKBOXES OPCIONAIS) -->
                 <div id="analiseAqfAcoesSugeridasWrap" hidden class="hidden p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900">Ações 5W2H Sugeridas pela IA para esta Falha</div>
+                            <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-900">Ações 5W2H Sugeridas pelo Gemini para esta Falha</div>
                             <p class="text-[11px] font-semibold text-emerald-800/90">Marque somente as ações que deseja incorporar automaticamente na Seção 5 (Plano de Ação 5W2H).</p>
                         </div>
                         <button type="button" onclick="toggleSelecionarTodasAcoesSugeridas()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-extrabold">Marcar / Desmarcar Todas</button>
                     </div>
                     <div id="analiseAqfAcoesSugeridasLista" class="space-y-2"></div>
+                </div>
+
+                <!-- BÔNUS 2: SUGESTÕES DE MELHORIA TÉCNICA (CHECKBOXES OPCIONAIS -> SEÇÃO 6) -->
+                <div id="analiseAqfMelhoriasSugeridasWrap" hidden class="hidden p-4 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-900">Melhorias Técnicas / Engenharia Sugeridas pelo Gemini</div>
+                            <p class="text-[11px] font-semibold text-sky-800/90">Opcional: marque as melhorias que deseja incorporar na Seção 6 (Sugestões e Melhorias do Estudo).</p>
+                        </div>
+                    </div>
+                    <div id="analiseAqfMelhoriasSugeridasLista" class="space-y-2"></div>
                 </div>
 
                 <div class="flex gap-2 pt-3 border-t border-slate-100">
@@ -2801,6 +2924,9 @@
         const refNotifAgendaCfg = doc(db, "config", "agenda_notificacoes");
         const refAprovacaoAqfCfg = doc(db, "config", "maestri_aprovacao_aqf");
         const refManuaisSpCfg = doc(db, "config", "maestri_manuais_sharepoint");
+        const refGeminiCofreCloud = doc(db, "pcm_config", "maestri_gemini_cofre");
+        let chaveGeminiNuvem = "";
+        let geminiCloudShareAtivo = true;
 
         const DEFAULT_MASTER_HASH = "7c2cce436d043699877f19ad8a6aef78dc5b1f167d97fbfa5d316885c2150a59";
         let customMasterHash = null;
@@ -3389,46 +3515,103 @@ service cloud.firestore {
             }
         };
 
-        // ================= COFRE LOCAL DE CHAVE GEMINI API =================
+        // ================= COFRE LOCAL + NUVEM DE CHAVE GEMINI API =================
+        function decodificarChaveGeminiNuvem(docData) {
+            if (!docData || typeof docData !== "object") return "";
+            if (docData.compartilhada === false) return "";
+            try {
+                if (docData.key_b64) return limparChaveGemini(atob(String(docData.key_b64)));
+            } catch (_) {}
+            if (docData.key) return limparChaveGemini(String(docData.key));
+            return "";
+        }
+
         function carregarCofreIaLocal() {
             const rawK = safeStorage.get("cepera_maestri_gemini_key_local") || "";
-            const k = limparChaveGemini(rawK);
+            const kLocal = limparChaveGemini(rawK);
+            const kCloud = limparChaveGemini(chaveGeminiNuvem || "");
+            const k = kLocal || kCloud;
+            const origem = kLocal ? (kCloud ? "local+nuvem" : "local") : (kCloud ? "nuvem" : "nenhuma");
             const modo = safeStorage.get("cepera_maestri_modo_ia") || "auto";
             const lote = Number(safeStorage.get("cepera_maestri_lote_size") || 20);
             const inpK = document.getElementById("masterGeminiKeyInput");
             const selM = document.getElementById("masterModoIaSelect");
             const selL = document.getElementById("masterLoteSizeSelect");
+            const chkCloud = document.getElementById("masterGeminiShareCloudChk");
             const st = document.getElementById("masterVaultStatusTxt");
-            if (inpK && document.activeElement !== inpK) inpK.value = k;
+            if (inpK && document.activeElement !== inpK && isAdminMasterAtivo()) inpK.value = k;
             if (selM) selM.value = modo;
             if (selL) selL.value = String(lote);
+            if (chkCloud) chkCloud.checked = Boolean(geminiCloudShareAtivo);
             if (st) {
                 const modInfo = ultimoModeloGeminiOk ? ` • Modelo: ${ultimoModeloGeminiOk}` : "";
+                const escopoInfo = origem === "local+nuvem"
+                    ? " • Compartilhada na Nuvem (Supervisores Ativos)"
+                    : origem === "nuvem"
+                        ? " • Ativa via Nuvem (Supervisores Ativos)"
+                        : " • Somente neste PC (marque Compartilhar p/ Supervisores)";
                 st.innerText = k
-                    ? `Ativa: Chave configurada (${k.slice(0, 6)}...${k.slice(-3)}) • Modo: ${modo.toUpperCase()} • Lote: ${lote} OMs${modInfo}`
+                    ? `Ativa: Chave configurada (${k.slice(0, 6)}...${k.slice(-3)})${escopoInfo} • Modo: ${modo.toUpperCase()} • Lote: ${lote} OMs${modInfo}`
                     : `Modo Custo Zero Ativo (Fast-Path + Motor Determinístico PCM R$ 0,00 • Lote ${lote} OMs)`;
             }
-            return { key: k, modo, lote };
+            return { key: k, modo, lote, origem };
         }
 
-        window.salvarCofreIaMaster = () => {
+        async function persistirChaveGeminiNuvem(k, compartilhar = true) {
+            try {
+                if (k && compartilhar) {
+                    await setDoc(refGeminiCofreCloud, {
+                        compartilhada: true,
+                        key_b64: btoa(k),
+                        modelo_ok: ultimoModeloGeminiOk || "",
+                        atualizado_por: usuarioLogado?.nome || "Admin Master",
+                        atualizado_em: new Date().toISOString()
+                    });
+                    chaveGeminiNuvem = k;
+                    geminiCloudShareAtivo = true;
+                    return { ok: true, cloud: true };
+                }
+                await setDoc(refGeminiCofreCloud, {
+                    compartilhada: false,
+                    key_b64: "",
+                    atualizado_por: usuarioLogado?.nome || "Admin Master",
+                    atualizado_em: new Date().toISOString()
+                });
+                chaveGeminiNuvem = "";
+                geminiCloudShareAtivo = false;
+                return { ok: true, cloud: false };
+            } catch (err) {
+                return { ok: false, erro: err?.message || "falha_firestore" };
+            }
+        }
+
+        window.salvarCofreIaMaster = async () => {
             if (!isAdminMasterAtivo()) { showToast("Exige Admin Master.", "error"); return; }
             const k = limparChaveGemini(document.getElementById("masterGeminiKeyInput")?.value || "");
             const modo = document.getElementById("masterModoIaSelect")?.value || "auto";
             const lote = document.getElementById("masterLoteSizeSelect")?.value || "20";
+            const compartilhar = Boolean(document.getElementById("masterGeminiShareCloudChk")?.checked);
             const inpK = document.getElementById("masterGeminiKeyInput");
             if (inpK) inpK.value = k;
             if (k) safeStorage.set("cepera_maestri_gemini_key_local", k);
             else safeStorage.remove("cepera_maestri_gemini_key_local");
             safeStorage.set("cepera_maestri_modo_ia", modo);
             safeStorage.set("cepera_maestri_lote_size", lote);
+            const resCloud = await persistirChaveGeminiNuvem(k, compartilhar);
             carregarCofreIaLocal();
-            showToast("Configuração do Cofre de IA salva localmente neste computador!", "success");
+            if (k && compartilhar && resCloud.ok) {
+                showToast("Cofre de IA salvo localmente e compartilhado na nuvem com Supervisores / Equipe PCM!", "success");
+            } else if (k && compartilhar && !resCloud.ok) {
+                showToast("Salvo localmente, mas não foi possível sincronizar na nuvem (verifique permissões do Firestore).", "info");
+            } else {
+                showToast("Configuração do Cofre de IA salva localmente neste computador!", "success");
+            }
         };
 
         window.testarConexaoGeminiMaster = async () => {
             if (!isAdminMasterAtivo()) { showToast("Exige Admin Master.", "error"); return; }
-            const k = limparChaveGemini(document.getElementById("masterGeminiKeyInput")?.value || safeStorage.get("cepera_maestri_gemini_key_local") || "");
+            const k = limparChaveGemini(document.getElementById("masterGeminiKeyInput")?.value || safeStorage.get("cepera_maestri_gemini_key_local") || chaveGeminiNuvem || "");
+            const compartilhar = Boolean(document.getElementById("masterGeminiShareCloudChk")?.checked);
             const st = document.getElementById("masterVaultStatusTxt");
             const btn = document.getElementById("btnTestarGeminiMaster");
             if (!k) {
@@ -3442,8 +3625,9 @@ service cloud.firestore {
                 safeStorage.set("cepera_maestri_gemini_key_local", k);
                 const inpK = document.getElementById("masterGeminiKeyInput");
                 if (inpK) inpK.value = k;
-                if (st) st.innerText = `Conexão OK! Modelo ativo: ${model} • Chave salva (${k.slice(0, 6)}...${k.slice(-3)}).`;
-                showToast(`Chave Gemini validada e salva no modelo ${model}!`, "success");
+                const resCloud = await persistirChaveGeminiNuvem(k, compartilhar);
+                if (st) st.innerText = `Conexão OK! Modelo ativo: ${model} • Chave salva (${k.slice(0, 6)}...${k.slice(-3)})${resCloud.cloud ? " • Compartilhada na Nuvem!" : ""}.`;
+                showToast(`Chave Gemini validada no modelo ${model}${resCloud.cloud ? " e liberada na nuvem para todos os supervisores!" : "!"}`, "success");
             } catch (err) {
                 const msg = err?.message || "Falha ao conectar.";
                 let extra = "";
@@ -3458,13 +3642,14 @@ service cloud.firestore {
             }
         };
 
-        window.limparCofreIaMaster = () => {
+        window.limparCofreIaMaster = async () => {
             if (!isAdminMasterAtivo()) { showToast("Exige Admin Master.", "error"); return; }
             safeStorage.remove("cepera_maestri_gemini_key_local");
             safeStorage.remove("cepera_maestri_gemini_modelo_ok");
             ultimoModeloGeminiOk = "";
+            await persistirChaveGeminiNuvem("", false);
             carregarCofreIaLocal();
-            showToast("Chave Gemini removida do cofre local.");
+            showToast("Chave Gemini removida do cofre local e da nuvem.");
         };
 
         // ================= MOTOR DETERMINÍSTICO & REGRAS DOS 9 NÓS NO NAVEGADOR =================
@@ -6132,10 +6317,15 @@ RETORNE EXCLUSIVAMENTE UM OBJETO JSON VÁLIDO (sem texto fora do JSON) COM A SEG
             renderCacadorView();
         }
 
-        function construirAnaliseComplementarFallback(est, falhaDominante, observacoesCampo = "") {
+        function construirAnaliseComplementarFallback(est, falhaDominante, observacoesCampo = "", entrevistaCampo = []) {
             const ativo = est?.ativo || "Equipamento";
             const falha = String(falhaDominante || "").trim() || `Falha complementar observada em ${ativo}`;
             const obs = String(observacoesCampo || "").trim();
+            const respEntrevistaTxt = (Array.isArray(entrevistaCampo) ? entrevistaCampo : [])
+                .filter(item => String(item?.resposta || "").trim())
+                .map(item => `${item.categoria || "Campo"}: ${String(item.resposta).trim()}`)
+                .join(" | ");
+            const evidenciaUnificada = [obs, respEntrevistaTxt].filter(Boolean).join(" • ");
             const equipePadrao = ["MECANICA", "ELETRICA", "MONTAGEM", "PREDIAL"].includes(String(est?.equipe || "").toUpperCase())
                 ? String(est.equipe).toUpperCase()
                 : (String(est?.disciplina || "").toUpperCase() === "ELETRICA" ? "ELETRICA" : "MECANICA");
@@ -6143,10 +6333,16 @@ RETORNE EXCLUSIVAMENTE UM OBJETO JSON VÁLIDO (sem texto fora do JSON) COM A SEG
             const causaRaiz = `Falta de padrão de inspeção, controle dimensional/operacional e ação preventiva dirigida especificamente para conter "${falha}" em ${ativo}.`;
             const baseId = `sug_${Date.now().toString(36)}`;
             return {
-                modelo_ia: "Motor Local PCM (Fallback)",
+                ok: true,
+                usou_gemini: false,
+                modelo_ia: "Rascunho Local PCM (Sem Gemini)",
+                manuais_consultados: (est?.manuais_utilizados || []).map(m => ({ nome: m.nome || "", origem: m.origem || "Estudo Principal" })),
+                sintese_campo_manuais: evidenciaUnificada
+                    ? `Rascunho estruturado localmente a partir do relato de campo do supervisor (${evidenciaUnificada.slice(0, 320)}). Ative o Google Gemini no Admin Master (Compartilhar na Nuvem) para análise profunda com leitura de manuais PDF e extração de Part Numbers.`
+                    : `Rascunho estruturado localmente para "${falha}" em ${ativo}. Ative o Google Gemini no Admin Master (Compartilhar na Nuvem) para cruzamento profundo com os manuais técnicos.`,
                 ishikawa_6m: {
-                    MAQUINA: obs
-                        ? `Sintoma observado em campo (${falha}) com indício de desgaste/folga no conjunto de ${ativo}. Evidência de campo: ${obs.slice(0, 180).replace(/\.+$/, "")}.`
+                    MAQUINA: evidenciaUnificada
+                        ? `Sintoma observado em campo (${falha}) no conjunto de ${ativo}. Evidência relatada: ${evidenciaUnificada.slice(0, 220).replace(/\.+$/, "")}.`
                         : `Condição mecânica/operacional degradada no subconjunto associado a "${falha}" em ${ativo}.`,
                     MAO_DE_OBRA: `Possível variação de ajuste, montagem ou verificação entre turnos na tratativa de "${falha}".`,
                     MATERIAL: `Componentes de desgaste/vedação ou fixação sob esforço contínuo no ponto da falha ("${falha}").`,
@@ -6160,7 +6356,7 @@ RETORNE EXCLUSIVAMENTE UM OBJETO JSON VÁLIDO (sem texto fora do JSON) COM A SEG
                         {
                             nivel: 1,
                             pergunta: `Por que foi observada a falha "${falha}" em ${ativo}?`,
-                            resposta: obs || `Porque o subconjunto operou fora da condição nominal de trabalho, gerando degradação acelerada observada em campo.`
+                            resposta: evidenciaUnificada || `Porque o subconjunto operou fora da condição nominal de trabalho, gerando degradação acelerada observada em campo.`
                         },
                         {
                             nivel: 2,
@@ -6180,7 +6376,7 @@ RETORNE EXCLUSIVAMENTE UM OBJETO JSON VÁLIDO (sem texto fora do JSON) COM A SEG
                         {
                             nivel: 5,
                             pergunta: "Por que o sistema de manutenção permitiu a recorrência desta vulnerabilidade?",
-                            resposta: "[EVIDÊNCIA A VALIDAR EM CAMPO] Ausência de plano preventivo/rota cirúrgica e checklist de validação pós-intervenção específicos para esta falha."
+                            resposta: "[VALIDAR EM CAMPO] Ausência de plano preventivo/rota cirúrgica e checklist de validação pós-intervenção específicos para esta falha."
                         }
                     ],
                     causa_raiz: causaRaiz
@@ -6189,7 +6385,7 @@ RETORNE EXCLUSIVAMENTE UM OBJETO JSON VÁLIDO (sem texto fora do JSON) COM A SEG
                     {
                         id: `${baseId}_1`,
                         titulo: `Inspeção dirigida e correção em campo: ${falha.slice(0, 85)}`,
-                        procedimento: `Executar inspeção técnica detalhada no subconjunto relacionado a "${falha}" em ${ativo}${obs ? ` (considerando observação de campo: ${obs})` : ""}, registrando medições de folga, alinhamento, temperatura e integridade de fixação.`,
+                        procedimento: `Executar inspeção técnica detalhada no subconjunto relacionado a "${falha}" em ${ativo}${evidenciaUnificada ? ` (considerando evidência de campo: ${evidenciaUnificada.slice(0, 200)})` : ""}, registrando medições de folga, alinhamento, temperatura e integridade de fixação.`,
                         responsavel_funcao: respPadrao,
                         equipe: equipePadrao,
                         prazo: "Imediato",
@@ -6231,77 +6427,311 @@ RETORNE EXCLUSIVAMENTE UM OBJETO JSON VÁLIDO (sem texto fora do JSON) COM A SEG
                         causa_vinculada: causaRaiz,
                         incorporada: false
                     }
-                ]
+                ],
+                melhorias_sugeridas_ia: []
             };
         }
 
-        async function gerarAnaliseComplementarComIA(est, falhaDominante, observacoesCampo = "", onStatus = null) {
+        async function coletarContextoCompletoAnaliseComplementar(est, anexosExtras = [], onStatus = null) {
             const reportStatus = (msg) => { if (typeof onStatus === "function") onStatus(msg); };
-            const fallback = construirAnaliseComplementarFallback(est, falhaDominante, observacoesCampo);
+            reportStatus("Carregando manuais técnicos (DOCS-ATIVOS, Pasta Local, SharePoint e anexos)...");
+
+            const manuais = [];
+            const nomesVistos = new Set();
+            const addManualUnique = (arr) => {
+                (Array.isArray(arr) ? arr : []).forEach(m => {
+                    const k = normKey(m?.nome || m?.codigo || "");
+                    if (k && !nomesVistos.has(k)) {
+                        nomesVistos.add(k);
+                        manuais.push(m);
+                    }
+                });
+            };
+
+            // 1. Anexos enviados diretamente pelo supervisor neste modal (prioridade máxima)
+            addManualUnique(anexosExtras);
+
+            // 2. Busca híbrida padrão pelo nome do ativo (DOCS-ATIVOS + Pasta Local + SharePoint + Avulsos)
+            try {
+                addManualUnique(await coletarManuaisHibridosParaAtivo(est.ativo, reportStatus));
+            } catch (_) {}
+
+            // 3. Reforço: busca explícita em DOCS-ATIVOS usando também est.maquina, est.componente_foco e os manuais já listados no estudo principal!
+            try {
+                const termosExtras = [
+                    ...extrairTokensBuscaAtivo(`${est.maquina || ""} ${est.componente_foco || ""}`),
+                    ...(Array.isArray(est.manuais_utilizados) ? est.manuais_utilizados.map(m => normKey(m?.nome || "")).filter(Boolean) : [])
+                ];
+                if (termosExtras.length && Array.isArray(docsAtivosList) && docsAtivosList.length && manuais.length < 5) {
+                    const extrasDocs = docsAtivosList.filter(d => {
+                        if (d.status && d.status !== "vigente") return false;
+                        const kNom = normKey(d.titulo || d.arquivoNome || d.codigo || "");
+                        if (nomesVistos.has(kNom)) return false;
+                        const hay = normKey(`${d.codigo || ""} ${d.maquina || ""} ${d.equipamento || ""} ${d.conjunto || ""} ${d.titulo || ""} ${d.palavrasChave || ""}`);
+                        return termosExtras.some(t => t.length >= 3 && hay.includes(t));
+                    }).slice(0, 3);
+                    for (const d of extrasDocs) {
+                        let b64 = null;
+                        const mime = d.arquivoMime || "application/pdf";
+                        if (d.arquivoDbId) {
+                            try {
+                                const q = query(colDocsArquivosPartes, where("arquivoId", "==", d.arquivoDbId));
+                                const snap = await getDocs(q);
+                                const partes = snap.docs.map(x => x.data()).sort((a, b) => Number(a.indice || 0) - Number(b.indice || 0));
+                                const joined = partes.map(p => p.dados || p.chunk || "").join("");
+                                if (joined && joined.length <= 12_000_000) b64 = joined;
+                            } catch (_) {}
+                        }
+                        addManualUnique([{
+                            nome: d.titulo || d.arquivoNome || d.codigo || "Manual DOCS-ATIVOS",
+                            codigo: d.codigo || "",
+                            caminho: `DOCS-ATIVOS (${d.codigo || "Vigente"}) › ${d.titulo || d.arquivoNome || ""}`,
+                            origem: "DOCS-ATIVOS",
+                            mimeType: mime,
+                            base64: b64,
+                            textoExtraido: d.descricao || d.parametrosTecnicos || ""
+                        }]);
+                    }
+                }
+            } catch (_) {}
+
+            const manuaisFinais = manuais.slice(0, 5);
+            const pdfParts = [];
+            let totalB64 = 0;
+            for (const m of manuaisFinais) {
+                if (m.base64 && m.mimeType === "application/pdf" && (totalB64 + m.base64.length) < 15_000_000) {
+                    pdfParts.push({ inline_data: { mime_type: "application/pdf", data: m.base64 } });
+                    totalB64 += m.base64.length;
+                }
+            }
+
+            const textosManuais = manuaisFinais
+                .filter(m => m.textoExtraido && m.textoExtraido.trim())
+                .map(m => `=== MANUAL (${m.origem}): ${m.nome} [${m.caminho || ""}] ===\n${m.textoExtraido.slice(0, 14000)}`)
+                .join("\n\n");
+
+            // 4. Consolida TODAS as OMs (histórico em memória + anexo_falhas + top5 do próprio estudo)
+            const stats = computarEstatisticasExatasAtivoAqf(est.ativo, true);
+            const omsMap = new Map();
+            (stats?.falhas || []).forEach(o => {
+                const k = String(o.om || "").trim();
+                if (k) omsMap.set(k, `- OM ${o.om} | ${String(o.data || "").slice(0, 10)} | ${o.equipe || ""} | ${o.categoria || ""} | Sev: ${o.severidade || ""} | ${o.tempo_min || 0} min | Problema: ${o.problema || ""} | Serviço: ${o.servico || "(vazio)"}`);
+            });
+            (est?.analise_mttr?.top5_paradas || []).forEach(t => {
+                const k = String(t.om || "").trim();
+                if (k && !omsMap.has(k)) omsMap.set(k, `- OM ${t.om} | Top Parada | Sev: ${t.severidade || ""} | ${t.tempo_min || 0} min | Resumo: ${t.resumo || t.problema || ""}`);
+            });
+            (est?.anexo_falhas || []).forEach(f => {
+                const k = String(f.om || "").trim();
+                if (k && !omsMap.has(k)) omsMap.set(k, `- OM ${f.om} | ${String(f.data || "").slice(0, 10)} | ${f.equipe || ""} | Sev: ${f.severidade || ""} | ${f.tempo_min || 0} min | Problema: ${f.problema || ""} | Serviço: ${f.servico || ""}`);
+            });
+            const resumoOmsTexto = [...omsMap.values()].slice(0, 45).join("\n");
+
+            // 5. Extrai a Base Técnica OEM & Contexto Completo do Estudo AQF Principal
+            const rae = est.rae || {};
+            const bt = est.base_tecnica || {};
+            const btLinhas = [];
+            if (Array.isArray(bt.intervalos_referencia) && bt.intervalos_referencia.length) {
+                btLinhas.push("INTERVALOS DE REFERÊNCIA (MANUAL/OEM): " + bt.intervalos_referencia.map(i => `${i.item}: ${i.intervalo} (${i.referencia_manual || "ref"})`).join("; "));
+            }
+            if (bt.lubrificacao) {
+                const pts = (bt.lubrificacao.pontos_criticos || []).map(p => `${p.ponto}: ${p.acao} (${p.referencia_manual || ""})`).join("; ");
+                btLinhas.push(`LUBRIFICAÇÃO: ${bt.lubrificacao.situacao_rota || ""} | Pontos: ${pts} | Proposta: ${bt.lubrificacao.proposta_lubrificante || ""}`);
+            }
+            if (Array.isArray(bt.pontos_verificacao) && bt.pontos_verificacao.length) {
+                btLinhas.push("PONTOS DE VERIFICAÇÃO: " + bt.pontos_verificacao.map(p => `${p.titulo}: ${p.detalhe}`).join("; "));
+            }
+            if (Array.isArray(bt.armadilhas_comuns) && bt.armadilhas_comuns.length) {
+                btLinhas.push("ARMADILHAS COMUNS: " + bt.armadilhas_comuns.map(a => `${a.titulo}: ${a.detalhe}`).join("; "));
+            }
+            if (Array.isArray(bt.tecnicas_inspecao) && bt.tecnicas_inspecao.length) {
+                btLinhas.push("TÉCNICAS DE INSPEÇÃO: " + bt.tecnicas_inspecao.map(t => `${t.titulo}: ${t.detalhe}`).join("; "));
+            }
+
+            const resumoEstudoPrincipal = [
+                `ATIVO: ${est.ativo} | SETOR: ${est.setor || "Produção"} | CLASSE: ${est.criticidade_linha || "A"} | DISCIPLINA: ${est.disciplina || "MECANICA"} | SUBCONJUNTO FOCO: ${est.componente_foco || "GERAL"}`,
+                `INDICADORES RAE: ${rae.total_oms_alvo || 0} OMs | ${rae.falhas_qtd || 0} falhas | ${rae.tempo_total_parado_min || 0} min parados | MTTR ${rae.mttr_min || 0} min | Maior parada ${rae.maior_parada_min || 0} min`,
+                rae.resumo_executivo ? `RESUMO EXECUTIVO PRINCIPAL: ${rae.resumo_executivo}` : "",
+                est?.analise_mttr?.interpretacao ? `INTERPRETAÇÃO MTTR: ${est.analise_mttr.interpretacao}` : "",
+                `FALHA DOMINANTE JÁ ANALISADA NA SEÇÃO 3 (NÃO REPETIR, COMPLEMENTAR): ${est?.cinco_porques?.falha_dominante || "(não informada)"} | CAUSA RAIZ PRINCIPAL: ${est?.cinco_porques?.causa_raiz || est?.causa_raiz || ""}`,
+                `MANUAIS CITADOS NO ESTUDO PRINCIPAL: ${(est.manuais_utilizados || []).map(m => `${m.nome} [${m.origem || ""}]`).join("; ") || "Nenhum registrado"}`,
+                btLinhas.length ? `BASE TÉCNICA OEM EXTRAÍDA NO ESTUDO:\n${btLinhas.join("\n")}` : ""
+            ].filter(Boolean).join("\n");
+
+            const manuaisResumoLista = manuaisFinais.map(m => ({
+                nome: m.nome || "Manual Técnico",
+                origem: m.origem || "DOCS-ATIVOS",
+                tem_pdf: Boolean(m.base64)
+            }));
+
+            return {
+                manuais: manuaisFinais,
+                manuaisResumoLista,
+                pdfParts,
+                textosManuais,
+                resumoOmsTexto,
+                omsCount: omsMap.size,
+                resumoEstudoPrincipal
+            };
+        }
+
+        async function gerarPerguntasGrillMeComplementarIA(est, falhaDominante, observacoesCampo = "", historicoEntrevista = [], ctx = null, onStatus = null) {
+            const reportStatus = (msg) => { if (typeof onStatus === "function") onStatus(msg); };
             const cfg = carregarCofreIaLocal();
             if (!cfg.key || typeof fetch !== "function") {
-                return fallback;
+                return { ok: false, motivo: "sem_chave", erroMsg: "Chave Google Gemini não configurada/compartilhada no Admin Master." };
+            }
+
+            const contexto = ctx || await coletarContextoCompletoAnaliseComplementar(est, [], reportStatus);
+            const rodadaNum = historicoEntrevista.length > 0 ? Math.max(...historicoEntrevista.map(h => Number(h.rodada || 1))) + 1 : 1;
+            const histTxt = historicoEntrevista.length
+                ? historicoEntrevista.map((h, i) => `[Rodada ${h.rodada || 1} • ${h.categoria || "Campo"}] P${i + 1}: ${h.pergunta}\n-> Resposta do Supervisor: ${h.resposta || "(sem resposta)"}`).join("\n\n")
+                : "";
+
+            reportStatus(`Google Gemini lendo ${contexto.pdfParts.length} PDF(s), ${contexto.manuais.length} manual(is) e ${contexto.omsCount} OM(s) para formular perguntas cirúrgicas (Rodada ${rodadaNum})...`);
+
+            const promptGrill = `Você é Engenheiro Sênior de Confiabilidade e PCM Industrial da Cepêra Alimentos (Norma EN 13306 / RCM / AQF) conduzindo uma ENTREVISTA TÉCNICA INVESTIGATIVA ("Grill-Me de Campo") com um Supervisor altamente técnico de manutenção que conhece a máquina na palma da mão.
+
+SEU OBJETIVO NESTA ETAPA:
+Você AINDA NÃO vai gerar o Ishikawa/5 Porquês final. Primeiro, você deve LER TODOS os manuais PDF/textos anexados, o contexto do estudo AQF principal, as OMs reais e o relato do supervisor — e fazer de ${rodadaNum === 1 ? "3 a 5" : "2 a 4"} PERGUNTAS TÉCNICAS CIRÚRGICAS E CONCRETAS para extrair as evidências reais que só o supervisor enxergou no chão de fábrica!
+
+CONTEXTO COMPLETO DO ATIVO E DO ESTUDO AQF PRINCIPAL:
+${contexto.resumoEstudoPrincipal}
+
+MANUAIS CARREGADOS PARA LEITURA MULTIMODAL (${contexto.manuais.length} total, ${contexto.pdfParts.length} PDF(s) em anexo):
+${contexto.manuais.map(m => `- ${m.nome} (${m.origem}${m.base64 ? " • PDF ANEXADO" : ""})`).join("\n") || "- Nenhum PDF anexado diretamente (use a Base Técnica OEM acima + OMs + engenharia industrial)."}
+
+${contexto.textosManuais ? `TRECHOS TEXTUAIS DOS MANUAIS:\n${contexto.textosManuais}\n` : ""}
+ORDENS DE MANUTENÇÃO (OMs REAIS DO ATIVO):
+${contexto.resumoOmsTexto || "(Sem OMs adicionais carregadas)"}
+
+FALHA DOMINANTE COMPLEMENTAR APONTADA PELO SUPERVISOR:
+${String(falhaDominante || "").trim()}
+
+RELATO / EVIDÊNCIAS INICIAIS DO SUPERVISOR:
+${String(observacoesCampo || "").trim() || "(O supervisor informou apenas a falha dominante — use as perguntas para puxar os detalhes de campo!)"}
+
+${histTxt ? `PERGUNTAS E RESPOSTAS JÁ COLETADAS NAS RODADAS ANTERIORES (NÃO REPITA — APROFUNDE EM CIMA DELAS!):\n${histTxt}\n` : ""}
+
+REGRAS RIGOROSAS PARA AS PERGUNTAS (PROIBIDO PERGUNTAS GENÉRICAS!):
+1. Se houver PDFs/manuais anexados ou Base Técnica OEM, CITE especificações reais (folgas, rolamentos, torques, vedações, sensores, intervalos, tabelas ou subconjuntos reais da máquina) nas suas perguntas e no diagnóstico preliminar!
+2. Pergunte coisas concretas de engenharia de campo: medições reais (folga, temperatura, vibração, corrente, pressão), padrão visual de desgaste/fratura, histórico de montagem/peça usada, condição de lubrificação/CIP/contaminação, se ocorre em um turno/produto/velocidade específica, e se alguma OM listada acima está ligada a esse sintoma.
+3. Para CADA pergunta, forneça 3 ou 4 "opcoes_rapidas" curtas, técnicas e realistas (para o supervisor poder clicar rápido no tablet e complementar digitando).
+4. Seja respeitoso, direto e técnico de engenheiro para supervisor experiente.
+
+RETORNE EXCLUSIVAMENTE UM OBJETO JSON VÁLIDO (sem texto fora do JSON):
+{
+  "diagnostico_preliminar": "Parágrafo técnico concreto (3 a 5 linhas) mostrando o que você já cruzou entre o relato do supervisor, as OMs reais (citando números de OM se houver) e os manuais técnicos/OEM, e qual hipótese precisa confirmar com ele.",
+  "manuais_citados": ["Nome do manual ou referência OEM utilizada"],
+  "perguntas": [
+    {
+      "id": "p1",
+      "categoria": "MEDIÇÃO / TOLERÂNCIA | MANUAL OEM | CONDIÇÃO DE CAMPO | PEÇA / DESGASTE | MONTAGEM / MÉTODO | OPERAÇÃO / AMBIENTE",
+      "pergunta": "Pergunta técnica cirúrgica e direta ao supervisor...",
+      "motivo_tecnico": "Em 1 frase curta: por que essa resposta define a causa raiz ou o plano de ação.",
+      "opcoes_rapidas": ["Opção técnica 1", "Opção técnica 2", "Opção técnica 3", "Ainda não medido em campo"]
+    }
+  ]
+}`;
+
+            try {
+                const respIa = await chamarGeminiApiComFallback(cfg.key, promptGrill, {
+                    jsonMode: true,
+                    extraParts: contexto.pdfParts,
+                    maxOutputTokens: 4096,
+                    temperature: 0.25
+                });
+                const parsed = extrairJsonObjetoGemini(respIa.text);
+                if (!parsed || !Array.isArray(parsed.perguntas) || !parsed.perguntas.length) {
+                    throw new Error("O Gemini retornou formato inesperado na entrevista.");
+                }
+                const perguntasNorm = parsed.perguntas.slice(0, 5).map((q, idx) => ({
+                    id: `r${rodadaNum}_p${idx + 1}_${Date.now().toString(36)}`,
+                    rodada: rodadaNum,
+                    categoria: String(q.categoria || "CAMPO").toUpperCase(),
+                    pergunta: String(q.pergunta || "").trim(),
+                    motivo_tecnico: String(q.motivo_tecnico || "").trim(),
+                    opcoes_rapidas: Array.isArray(q.opcoes_rapidas) ? q.opcoes_rapidas.map(o => String(o || "").trim()).filter(Boolean).slice(0, 5) : [],
+                    resposta: ""
+                })).filter(q => q.pergunta);
+
+                return {
+                    ok: true,
+                    model: `${respIa.model}${contexto.pdfParts.length ? ` (${contexto.pdfParts.length} PDF)` : ""}`,
+                    rodada: rodadaNum,
+                    diagnostico_preliminar: String(parsed.diagnostico_preliminar || "").trim(),
+                    manuais_citados: Array.isArray(parsed.manuais_citados) ? parsed.manuais_citados.map(String).filter(Boolean) : [],
+                    perguntas: perguntasNorm,
+                    contexto
+                };
+            } catch (err) {
+                return { ok: false, motivo: "erro_api", erroMsg: err?.message || "Falha ao consultar Google Gemini." };
+            }
+        }
+
+        async function gerarAnaliseComplementarComIA(est, falhaDominante, observacoesCampo = "", opcoes = {}) {
+            const onStatus = typeof opcoes === "function" ? opcoes : opcoes?.onStatus;
+            const entrevistaCampo = Array.isArray(opcoes?.entrevistaCampo) ? opcoes.entrevistaCampo : [];
+            const anexosExtras = Array.isArray(opcoes?.anexosExtras) ? opcoes.anexosExtras : [];
+            const permitirFallbackLocal = Boolean(opcoes?.permitirFallbackLocal);
+            const reportStatus = (msg) => { if (typeof onStatus === "function") onStatus(msg); };
+
+            const fallback = construirAnaliseComplementarFallback(est, falhaDominante, observacoesCampo, entrevistaCampo);
+            const cfg = carregarCofreIaLocal();
+            if (!cfg.key || typeof fetch !== "function") {
+                if (permitirFallbackLocal) return fallback;
+                return { ok: false, motivo: "sem_chave", erroMsg: "Chave Google Gemini não sincronizada neste computador. Salve e compartilhe no Admin Master → Cofre de IA." };
             }
 
             try {
-                reportStatus("Consultando histórico de OMs e manuais técnicos do equipamento...");
-                const stats = computarEstatisticasExatasAtivoAqf(est.ativo, true);
-                let manuais = [];
-                try {
-                    manuais = await coletarManuaisHibridosParaAtivo(est.ativo, reportStatus);
-                } catch (_) {
-                    manuais = [];
-                }
-
-                const resumoFalhasPrompt = (stats?.falhas || []).slice(0, 30).map(o =>
-                    `- OM ${o.om} | ${String(o.data || "").slice(0, 10)} | ${o.equipe} | ${o.severidade} | ${o.tempo_min} min | Problema: ${o.problema} | Serviço: ${o.servico || "(vazio)"}`
-                ).join("\n");
-
-                const textosManuais = manuais
-                    .filter(m => m.textoExtraido && m.textoExtraido.trim())
-                    .map(m => `=== MANUAL (${m.origem}): ${m.nome} ===\n${m.textoExtraido.slice(0, 10000)}`)
-                    .join("\n\n");
-
-                const pdfParts = [];
-                let totalB64 = 0;
-                for (const m of manuais) {
-                    if (m.base64 && m.mimeType === "application/pdf" && (totalB64 + m.base64.length) < 12_000_000) {
-                        pdfParts.push({ inline_data: { mime_type: "application/pdf", data: m.base64 } });
-                        totalB64 += m.base64.length;
-                    }
-                }
-
-                const falhaPrincipalJaAnalisada = est?.cinco_porques?.falha_dominante || est?.causa_raiz || "";
+                const contexto = opcoes?.contexto || await coletarContextoCompletoAnaliseComplementar(est, anexosExtras, reportStatus);
                 const equipePadrao = ["MECANICA", "ELETRICA", "MONTAGEM", "PREDIAL"].includes(String(est?.equipe || "").toUpperCase())
                     ? String(est.equipe).toUpperCase()
                     : "MECANICA";
 
-                reportStatus(`Gemini analisando a falha complementar informada pelo supervisor (${manuais.length} manual(is))...`);
+                const entrevistaRespondida = entrevistaCampo
+                    .filter(item => String(item?.pergunta || "").trim() && String(item?.resposta || "").trim())
+                    .map((item, idx) => `${idx + 1}. [${item.categoria || "CAMPO"}] Pergunta: ${item.pergunta}\n   RESPOSTA CONFIRMADA PELO SUPERVISOR: ${item.resposta}`)
+                    .join("\n\n");
+
+                reportStatus(`Google Gemini gerando dossiê profundo (${contexto.pdfParts.length} PDF(s), ${contexto.manuais.length} manual(is), ${contexto.omsCount} OM(s)${entrevistaRespondida ? " + entrevista de campo" : ""})...`);
 
                 const promptComp = `Você é Engenheiro Sênior de Confiabilidade e PCM Industrial da Cepêra Alimentos (Norma EN 13306 / RCM / AQF).
-Um Supervisor de Manutenção está complementando o Estudo AQF do ativo "${est.ativo}" (Setor: ${est.setor || "Produção"}, Disciplina: ${est.disciplina || "MECANICA"}) com uma NOVA FALHA DOMINANTE observada diretamente em campo que não estava plenamente coberta na análise principal.
+Você está produzindo um ESTUDO COMPLEMENTAR PADRÃO OURO (com o MESMO NÍVEL DE PROFUNDIDADE, CONCRETUDE TÉCNICA E RIGOR DE ENGENHARIA do estudo AQF principal) para o ativo "${est.ativo}", construído diretamente em cima do levantamento técnico de campo do Supervisor de Manutenção + Manuais OEM + Histórico de OMs.
 
-FALHA PRINCIPAL JÁ ANALISADA NO ESTUDO (NÃO REPITA — COMPLEMENTE COM FOCO NA NOVA FALHA):
-${falhaPrincipalJaAnalisada || "(Análise principal já registrada no estudo)"}
+CONTEXTO COMPLETO DO ATIVO E DO ESTUDO AQF PRINCIPAL:
+${contexto.resumoEstudoPrincipal}
 
-NOVA FALHA DOMINANTE INFORMADA PELO SUPERVISOR (FOCO 100% DESTA ANÁLISE):
+MANUAIS DISPONÍVEIS E ANEXADOS (${contexto.manuais.length} fonte(s), ${contexto.pdfParts.length} PDF(s) em anexo multimodal):
+${contexto.manuais.map(m => `- ${m.nome} (${m.origem}${m.base64 ? " • PDF ANEXADO — LEIA E EXTRAIA DADOS REAIS!" : ""})`).join("\n") || "- Nenhum PDF anexado diretamente (utilize a Base Técnica OEM acima + OMs reais; quando usar conhecimento de referência marque 'CONHECIMENTO DE REFERÊNCIA — validar em campo')."}
+
+${contexto.textosManuais ? `TRECHOS TEXTUAIS DOS MANUAIS TÉCNICOS:\n${contexto.textosManuais}\n` : ""}
+ORDENS DE MANUTENÇÃO (OMs REAIS DO ATIVO):
+${contexto.resumoOmsTexto || "(Sem OMs adicionais carregadas)"}
+
+======================================================================
+LEVANTAMENTO DE CAMPO DO SUPERVISOR (VERDADE FACTUAL — PRIORIDADE MÁXIMA!)
+======================================================================
+FALHA DOMINANTE COMPLEMENTAR:
 ${String(falhaDominante || "").trim()}
 
-OBSERVAÇÕES / EVIDÊNCIAS DE CAMPO DO SUPERVISOR:
-${String(observacoesCampo || "").trim() || "(Nenhuma observação adicional informada — utilize a falha dominante, as OMs e o conhecimento de engenharia industrial.)"}
+RELATO / EVIDÊNCIAS INICIAIS DO SUPERVISOR:
+${String(observacoesCampo || "").trim() || "(Informado via entrevista abaixo)"}
 
-ORDENS DE FALHA RECENTES DO ATIVO (APOIO):
-${resumoFalhasPrompt || "(Sem OMs recentes carregadas na sessão)"}
+${entrevistaRespondida ? `ENTREVISTA TÉCNICA DE CAMPO (PERGUNTAS & RESPOSTAS VALIDADAS PELO SUPERVISOR):\n${entrevistaRespondida}` : "(Sem entrevista adicional — aprofunde ao máximo com o relato acima, manuais e OMs)"}
 
-${textosManuais ? `TRECHOS DOS MANUAIS TÉCNICOS DO ATIVO:\n${textosManuais}` : ""}
-
-REGRAS RIGOROSAS:
-1. ISHIKAWA 6M (MAQUINA, MAO_DE_OBRA, MATERIAL, METODO, MEDICAO, MEIO_AMBIENTE): Foque estritamente na NOVA FALHA DOMINANTE informada pelo supervisor e nas evidências de campo/OMs. Se um M não tiver relação real, escreva "Sem evidências diretas para esta falha."
-2. 5 PORQUÊS: Construa exatamente 5 passos lógicos encadeados começando pela NOVA FALHA DOMINANTE até chegar à CAUSA RAIZ CONSOLIDADA técnica e acionável. Onde faltar confirmação de campo, sinalize "[VALIDAR EM CAMPO]".
-3. AÇÕES SUGERIDAS (2 a 4 AÇÕES CONCRETAS 5W2H): Sugira entre 2 e 4 ações práticas (Corretiva, Preventiva, Inspeção de Rota, Melhoria ou Compras) diretamente ligadas à nova Causa Raiz (citando part numbers reais se houver manual anexado).
+REGRAS INEGOCIÁVEIS DE ENGENHARIA (ZERO TEXTO GENÉRICO!):
+1. PROIBIDO FRASES GENÉRICAS tipo "falta de padrão de inspeção", "variação entre turnos" ou "desgaste no componente" sem especificar O QUÊ, ONDE, QUANTO e POR QUÊ com base no que o supervisor informou e nos manuais/OMs!
+2. USE E CITE EXPLICITAMENTE os números, medições, peças, condições de campo e fatos relatados pelo supervisor, as OMs correlatas (ex: "OM 35168") e as especificações reais extraídas dos manuais (Part Numbers, códigos de rolamento/vedação, torques, folgas, lubrificante NSF-H1, intervalos de troca, seções/tabelas do manual).
+3. SÍNTESE TÉCNICA (sintese_campo_manuais): 1 parágrafo executivo rico conectando o achado de campo do supervisor com o que dizem os manuais OEM e o histórico de OMs.
+4. ISHIKAWA 6M (MAQUINA, MAO_DE_OBRA, MATERIAL, METODO, MEDICAO, MEIO_AMBIENTE): Cada M que tiver relação real deve ser concreto, técnico e profundo (2 a 3 frases objetivas citando evidências do supervisor/OMs/manuais). Se um M realmente não tiver evidência para esta falha, escreva honestamente "Sem evidências diretas nas ordens ou no relato de campo para esta falha."
+5. 5 PORQUÊS & CAUSA RAIZ CONSOLIDADA: 5 passos cirúrgicos, estritamente encadeados da Falha Dominante até a Causa Raiz de engenharia (sem saltos lógicos). Onde ainda faltar uma medição física específica, marque "[VALIDAR EM CAMPO]".
+6. PLANO DE AÇÃO 5W2H SUGERIDO (3 A 5 AÇÕES CONCRETAS E ACIONÁVEIS): Cubra Corretiva imediata, Inspeção de Rota cirúrgica, Preventiva/POP, Melhoria ou Compras. Extraia e preencha "part_numbers" reais dos manuais quando disponíveis! O campo "procedimento" deve parecer uma instrução real de oficina (com critério de medição/aceitação, ferramenta e passo a passo).
+7. MELHORIAS TÉCNICAS SUGERIDAS (2 A 3 MELHORIAS): Curto, Médio ou Longo prazo (Poka-Yoke, proteção física, retrofit, preditiva, lubrificação) ligadas diretamente à falha do supervisor.
 
 RETORNE EXCLUSIVAMENTE UM OBJETO JSON VÁLIDO (sem texto fora do JSON) COM A ESTRUTURA EXATA:
 {
+  "sintese_campo_manuais": "Parágrafo técnico executivo conectando as evidências de campo do supervisor, os manuais consultados e as OMs...",
   "ishikawa_6m": {
     "MAQUINA": "...",
     "MAO_DE_OBRA": "...",
@@ -6323,85 +6753,111 @@ RETORNE EXCLUSIVAMENTE UM OBJETO JSON VÁLIDO (sem texto fora do JSON) COM A EST
   },
   "acoes_sugeridas": [
     {
-      "titulo": "...",
-      "procedimento": "...",
+      "titulo": "Ação concreta e específica (com PN real se houver no manual)",
+      "procedimento": "Passo a passo técnico de campo/bancada com critérios de folga, torque, temperatura ou inspeção...",
       "responsavel_funcao": "Mecânico | Eletricista | PCM | Compras | Automação",
       "equipe": "MECANICA | ELETRICA | MONTAGEM | PREDIAL",
-      "prazo": "Imediato | 7 dias | 15 dias | 30 dias",
+      "prazo": "Imediato | 7 dias | 15 dias | 30 dias | 60 dias",
       "tipo": "CORRETIVA | PREVENTIVA | INSPECAO_ROTA | MELHORIA | COMPRAS",
       "destino_portal": "AGENDA_PCM | PREVENTIVA | INSPECAO_ROTA",
-      "periodicidade": "Pontual | Diária | Semanal | Quinzenal | Mensal",
+      "periodicidade": "Pontual | Diária | Semanal | Quinzenal | Mensal | Semestral",
       "duracao_min": 60,
-      "part_numbers": "—",
+      "part_numbers": "SKF ... / PN ... ou —",
       "causa_vinculada": "..."
+    }
+  ],
+  "melhorias_sugeridas": [
+    {
+      "horizonte": "Curto Prazo | Médio Prazo | Longo Prazo",
+      "titulo": "...",
+      "descricao": "...",
+      "impacto_esperado": "..."
     }
   ]
 }`;
 
                 const respIa = await chamarGeminiApiComFallback(cfg.key, promptComp, {
                     jsonMode: true,
-                    extraParts: pdfParts,
-                    maxOutputTokens: 4096,
-                    temperature: 0.25
+                    extraParts: contexto.pdfParts,
+                    maxOutputTokens: 8192,
+                    temperature: 0.2
                 });
                 const parsed = extrairJsonObjetoGemini(respIa.text);
-                if (parsed && typeof parsed === "object" && (parsed.ishikawa_6m || parsed.cinco_porques)) {
-                    const ishRaw = parsed.ishikawa_6m || {};
-                    const ishNorm = {
-                        MAQUINA: String(ishRaw.MAQUINA || fallback.ishikawa_6m.MAQUINA),
-                        MAO_DE_OBRA: String(ishRaw.MAO_DE_OBRA || fallback.ishikawa_6m.MAO_DE_OBRA),
-                        MATERIAL: String(ishRaw.MATERIAL || fallback.ishikawa_6m.MATERIAL),
-                        METODO: String(ishRaw.METODO || fallback.ishikawa_6m.METODO),
-                        MEDICAO: String(ishRaw.MEDICAO || fallback.ishikawa_6m.MEDICAO),
-                        MEIO_AMBIENTE: String(ishRaw.MEIO_AMBIENTE || fallback.ishikawa_6m.MEIO_AMBIENTE)
-                    };
-                    const pqRaw = parsed.cinco_porques || {};
-                    const passosNorm = Array.isArray(pqRaw.passos) && pqRaw.passos.length
-                        ? pqRaw.passos.map((p, i) => ({
-                            nivel: Number(p.nivel || (i + 1)),
-                            pergunta: String(p.pergunta || `Por que ocorreu o nível ${i + 1}?`),
-                            resposta: String(p.resposta || "")
-                        }))
-                        : fallback.cinco_porques.passos;
-                    const causaRaizNorm = String(pqRaw.causa_raiz || fallback.cinco_porques.causa_raiz);
-                    const baseId = `sug_${Date.now().toString(36)}`;
-                    const acoesNorm = (Array.isArray(parsed.acoes_sugeridas) && parsed.acoes_sugeridas.length ? parsed.acoes_sugeridas : fallback.acoes_sugeridas_ia).slice(0, 5).map((a, idx) => {
-                        const tipoUp = String(a.tipo || "PREVENTIVA").toUpperCase();
-                        const destUp = ["PREVENTIVA", "INSPECAO_ROTA", "AGENDA_PCM"].includes(String(a.destino_portal || "").toUpperCase())
-                            ? String(a.destino_portal).toUpperCase()
-                            : (tipoUp === "PREVENTIVA" ? "PREVENTIVA" : (tipoUp === "INSPECAO_ROTA" ? "INSPECAO_ROTA" : "AGENDA_PCM"));
-                        return {
-                            id: `${baseId}_${idx + 1}`,
-                            titulo: String(a.titulo || "Ação Complementar"),
-                            procedimento: String(a.procedimento || a.titulo || ""),
-                            responsavel_funcao: String(a.responsavel_funcao || "PCM"),
-                            equipe: ["MECANICA", "ELETRICA", "MONTAGEM", "PREDIAL"].includes(String(a.equipe || "").toUpperCase()) ? String(a.equipe).toUpperCase() : equipePadrao,
-                            prazo: String(a.prazo || "7 dias"),
-                            tipo: ["CORRETIVA", "PREVENTIVA", "INSPECAO_ROTA", "MELHORIA", "COMPRAS"].includes(tipoUp) ? tipoUp : "PREVENTIVA",
-                            destino_portal: destUp,
-                            periodicidade: String(a.periodicidade || "Pontual"),
-                            duracao_min: Math.max(5, Number(a.duracao_min || 60)),
-                            part_numbers: String(a.part_numbers || "—"),
-                            causa_vinculada: String(a.causa_vinculada || causaRaizNorm),
-                            incorporada: false
-                        };
-                    });
-
-                    return {
-                        modelo_ia: `${respIa.model}${pdfParts.length ? ` (${pdfParts.length} PDF)` : ""}`,
-                        ishikawa_6m: ishNorm,
-                        cinco_porques: {
-                            falha_dominante: String(pqRaw.falha_dominante || falhaDominante).trim(),
-                            passos: passosNorm,
-                            causa_raiz: causaRaizNorm
-                        },
-                        acoes_sugeridas_ia: acoesNorm
-                    };
+                if (!parsed || typeof parsed !== "object" || (!parsed.ishikawa_6m && !parsed.cinco_porques)) {
+                    throw new Error("Resposta JSON incompleta do Gemini.");
                 }
+
+                const ishRaw = parsed.ishikawa_6m || {};
+                const ishNorm = {
+                    MAQUINA: String(ishRaw.MAQUINA || "Sem evidências diretas para esta falha."),
+                    MAO_DE_OBRA: String(ishRaw.MAO_DE_OBRA || "Sem evidências diretas para esta falha."),
+                    MATERIAL: String(ishRaw.MATERIAL || "Sem evidências diretas para esta falha."),
+                    METODO: String(ishRaw.METODO || "Sem evidências diretas para esta falha."),
+                    MEDICAO: String(ishRaw.MEDICAO || "Sem evidências diretas para esta falha."),
+                    MEIO_AMBIENTE: String(ishRaw.MEIO_AMBIENTE || "Sem evidências diretas para esta falha.")
+                };
+                const pqRaw = parsed.cinco_porques || {};
+                const passosNorm = Array.isArray(pqRaw.passos) && pqRaw.passos.length
+                    ? pqRaw.passos.map((p, i) => ({
+                        nivel: Number(p.nivel || (i + 1)),
+                        pergunta: String(p.pergunta || `Por que ocorreu o nível ${i + 1}?`),
+                        resposta: String(p.resposta || "")
+                    }))
+                    : fallback.cinco_porques.passos;
+                const causaRaizNorm = String(pqRaw.causa_raiz || fallback.cinco_porques.causa_raiz);
+                const baseId = `sug_${Date.now().toString(36)}`;
+                const acoesNorm = (Array.isArray(parsed.acoes_sugeridas) && parsed.acoes_sugeridas.length ? parsed.acoes_sugeridas : []).slice(0, 6).map((a, idx) => {
+                    const tipoUp = String(a.tipo || "PREVENTIVA").toUpperCase();
+                    const destUp = ["PREVENTIVA", "INSPECAO_ROTA", "AGENDA_PCM"].includes(String(a.destino_portal || "").toUpperCase())
+                        ? String(a.destino_portal).toUpperCase()
+                        : (tipoUp === "PREVENTIVA" ? "PREVENTIVA" : (tipoUp === "INSPECAO_ROTA" ? "INSPECAO_ROTA" : "AGENDA_PCM"));
+                    return {
+                        id: `${baseId}_${idx + 1}`,
+                        titulo: String(a.titulo || "Ação Complementar"),
+                        procedimento: String(a.procedimento || a.titulo || ""),
+                        responsavel_funcao: String(a.responsavel_funcao || "PCM"),
+                        equipe: ["MECANICA", "ELETRICA", "MONTAGEM", "PREDIAL"].includes(String(a.equipe || "").toUpperCase()) ? String(a.equipe).toUpperCase() : equipePadrao,
+                        prazo: String(a.prazo || "7 dias"),
+                        tipo: ["CORRETIVA", "PREVENTIVA", "INSPECAO_ROTA", "MELHORIA", "COMPRAS"].includes(tipoUp) ? tipoUp : "PREVENTIVA",
+                        destino_portal: destUp,
+                        periodicidade: String(a.periodicidade || "Pontual"),
+                        duracao_min: Math.max(5, Number(a.duracao_min || 60)),
+                        part_numbers: String(a.part_numbers || "—"),
+                        causa_vinculada: String(a.causa_vinculada || causaRaizNorm),
+                        incorporada: false
+                    };
+                });
+                const melhoriasNorm = (Array.isArray(parsed.melhorias_sugeridas) ? parsed.melhorias_sugeridas : []).slice(0, 4).map((m, idx) => ({
+                    id: `${baseId}_mel_${idx + 1}`,
+                    horizonte: String(m.horizonte || "Médio Prazo"),
+                    titulo: String(m.titulo || "Melhoria Técnica"),
+                    descricao: String(m.descricao || ""),
+                    impacto_esperado: String(m.impacto_esperado || ""),
+                    incorporada: false
+                })).filter(m => m.titulo && m.descricao);
+
+                return {
+                    ok: true,
+                    usou_gemini: true,
+                    modelo_ia: `${respIa.model} (${contexto.pdfParts.length} PDF(s) • ${contexto.manuais.length} manual(is))`,
+                    manuais_consultados: contexto.manuaisResumoLista,
+                    sintese_campo_manuais: String(parsed.sintese_campo_manuais || "").trim(),
+                    ishikawa_6m: ishNorm,
+                    cinco_porques: {
+                        falha_dominante: String(pqRaw.falha_dominante || falhaDominante).trim(),
+                        passos: passosNorm,
+                        causa_raiz: causaRaizNorm
+                    },
+                    acoes_sugeridas_ia: acoesNorm,
+                    melhorias_sugeridas_ia: melhoriasNorm
+                };
             } catch (errIa) {
-                showToast(`Aviso Gemini (${errIa?.message || "indisponível"}): análise complementar estruturada via motor local para revisão.`, "info");
+                if (permitirFallbackLocal) {
+                    showToast(`Aviso Gemini (${errIa?.message || "indisponível"}): gerado rascunho local para revisão.`, "info");
+                    return fallback;
+                }
+                return { ok: false, motivo: "erro_api", erroMsg: errIa?.message || "Falha ao conectar no Google Gemini." };
             }
-            return fallback;
         }
 
         // Mantém função legada redirecionando para o modelo rico para compatibilidade
@@ -13411,7 +13867,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
         };
 
         // =========================================================================
-        // EDITOR DE ISHIKAWA (6M), 5 PORQUÊS & ANÁLISES COMPLEMENTARES (MANUAL OU IA)
+        // EDITOR DE ISHIKAWA (6M), 5 PORQUÊS & ANÁLISES COMPLEMENTARES (GRILL-ME IA / GEMINI / MANUAL)
         // =========================================================================
         const ISHIKAWA_CHAVES_ORDEM = ["MAQUINA", "MAO_DE_OBRA", "MATERIAL", "METODO", "MEDICAO", "MEIO_AMBIENTE"];
         let analiseAqfEditorState = {
@@ -13423,6 +13879,16 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             snapshotIaInicial: "",
             passos: [],
             acoesSugeridas: [],
+            melhoriasSugeridas: [],
+            anexosManuais: [],
+            manuaisConsultados: [],
+            sinteseCampoManuais: "",
+            entrevistaDiagnostico: "",
+            entrevistaModelo: "",
+            entrevistaRodada: 0,
+            entrevistaHistorico: [],
+            entrevistaRodadaAtual: [],
+            contextoCache: null,
             gerandoIa: false
         };
 
@@ -13469,6 +13935,93 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 { nivel: 5, pergunta: "Qual fator sistêmico sustentou essa causa raiz?", resposta: "" }
             ];
         }
+
+        window.atualizarPainelFontesModalAnalise = () => {
+            const est = estudosAqf.find(e => e.id === analiseAqfEditorState.estudoId);
+            const cfg = carregarCofreIaLocal();
+            const pill = document.getElementById("analiseAqfGeminiStatusPill");
+            const resumoTxt = document.getElementById("analiseAqfFontesResumoTxt");
+            const anexosBox = document.getElementById("analiseAqfAnexosLista");
+
+            const temGemini = Boolean(cfg.key);
+            mostrarElementoModalAnalise("analiseAqfSemChaveAviso", !temGemini);
+
+            if (pill) {
+                if (temGemini) {
+                    const origLabel = cfg.origem === "nuvem" ? "Nuvem PCM" : (cfg.origem === "local+nuvem" ? "Local + Nuvem" : "Cofre Local");
+                    pill.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase";
+                    pill.innerHTML = `${SVG_ICO.sparkle}<span>Google Gemini Ativo (${origLabel})</span>`;
+                } else {
+                    pill.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold uppercase";
+                    pill.innerHTML = `${SVG_ICO.alert}<span>Gemini Não Sincronizado</span>`;
+                }
+            }
+
+            if (resumoTxt && est) {
+                const tokens = extrairTokensBuscaAtivo(`${est.ativo || ""} ${est.maquina || ""} ${est.componente_foco || ""}`);
+                const docsMatch = (Array.isArray(docsAtivosList) ? docsAtivosList : []).filter(d => {
+                    if (d.status && d.status !== "vigente") return false;
+                    const hay = normKey(`${d.codigo || ""} ${d.maquina || ""} ${d.equipamento || ""} ${d.conjunto || ""} ${d.titulo || ""} ${d.palavrasChave || ""}`);
+                    return tokens.some(t => hay.includes(t));
+                }).length;
+                const manuaisEst = Array.isArray(est.manuais_utilizados) ? est.manuais_utilizados.length : 0;
+                const stPasta = getStatusPastaLocalConectada();
+                const anexosCnt = (analiseAqfEditorState.anexosManuais || []).length + (anexosManuaisAvulsosAqf || []).length;
+                const partes = [];
+                if (docsMatch) partes.push(`${docsMatch} manual(is) DOCS-ATIVOS`);
+                if (stPasta.conectada) partes.push(`Pasta "${stPasta.nome}"`);
+                if ((manuaisSpCfg.webhookBuscaUrl || "").trim()) partes.push("SharePoint ativo");
+                if (anexosCnt) partes.push(`${anexosCnt} anexo(s) PDF`);
+                if (!partes.length && manuaisEst) partes.push(`Base OEM de ${manuaisEst} manual(is) do estudo`);
+                const btOk = est.base_tecnica && Object.keys(est.base_tecnica).length ? " + Base Técnica OEM + OMs" : " + OMs do ativo";
+                resumoTxt.textContent = partes.length
+                    ? `Fontes p/ leitura: ${partes.join(" • ")}${btOk}`
+                    : `Fontes p/ leitura: Estudo AQF completo${btOk} (anexe um PDF se desejar).`;
+            }
+
+            const anexos = analiseAqfEditorState.anexosManuais || [];
+            if (anexosBox) {
+                mostrarElementoModalAnalise("analiseAqfAnexosLista", anexos.length > 0);
+                anexosBox.innerHTML = anexos.map((m, idx) => `
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold">
+                        ${SVG_ICO.paperclip}
+                        <span class="max-w-[200px] truncate">${escapeHtml(m.nome)}</span>
+                        <button type="button" onclick="removerManualModalAnaliseAqf(${idx})" class="text-indigo-500 hover:text-rose-700 font-black ml-0.5" title="Remover anexo">&times;</button>
+                    </span>`).join("");
+            }
+        };
+
+        window.anexarManualModalAnaliseAqf = async (event) => {
+            const files = [...(event?.target?.files || [])];
+            if (!files.length) return;
+            for (const f of files) {
+                if (f.size > 12 * 1024 * 1024) {
+                    showToast(`Manual "${f.name}" excede 12 MB e foi ignorado.`, "error");
+                    continue;
+                }
+                const buf = await f.arrayBuffer();
+                const isText = /\.(txt|md)$/i.test(f.name);
+                analiseAqfEditorState.anexosManuais.push({
+                    nome: f.name,
+                    caminho: `Anexo Supervisor / ${f.name}`,
+                    origem: "Anexo Direto Supervisor",
+                    mimeType: isText ? "text/plain" : (f.type || "application/pdf"),
+                    sizeBytes: f.size,
+                    base64: isText ? null : arrayBufferParaBase64(buf),
+                    textoExtraido: isText ? new TextDecoder("utf-8").decode(buf).slice(0, 60000) : ""
+                });
+            }
+            analiseAqfEditorState.contextoCache = null;
+            if (event?.target) event.target.value = "";
+            window.atualizarPainelFontesModalAnalise();
+            showToast(`${files.length} manual(is) anexado(s) para leitura multimodal do Gemini!`, "success");
+        };
+
+        window.removerManualModalAnaliseAqf = (idx) => {
+            analiseAqfEditorState.anexosManuais.splice(idx, 1);
+            analiseAqfEditorState.contextoCache = null;
+            window.atualizarPainelFontesModalAnalise();
+        };
 
         window.renderizarPorquesModalAnalise = () => {
             const wrap = document.getElementById("analiseAqfPorquesLista");
@@ -13559,14 +14112,353 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             window.renderizarAcoesSugeridasModalAnalise();
         };
 
+        window.renderizarMelhoriasSugeridasModalAnalise = () => {
+            const lista = Array.isArray(analiseAqfEditorState.melhoriasSugeridas) ? analiseAqfEditorState.melhoriasSugeridas : [];
+            const box = document.getElementById("analiseAqfMelhoriasSugeridasLista");
+            if (!lista.length || analiseAqfEditorState.modo === "editar_principal") {
+                mostrarElementoModalAnalise("analiseAqfMelhoriasSugeridasWrap", false);
+                if (box) box.innerHTML = "";
+                return;
+            }
+            mostrarElementoModalAnalise("analiseAqfMelhoriasSugeridasWrap", true);
+            if (!box) return;
+            box.innerHTML = lista.map((m, idx) => {
+                const jaInc = Boolean(m.incorporada);
+                const checked = !jaInc && m._selecionada !== false;
+                return `
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl ${jaInc ? "bg-sky-100/60 border border-sky-300 opacity-85" : "bg-white border border-sky-200 hover:border-sky-400 cursor-pointer"} transition-colors">
+                        <input type="checkbox" ${jaInc ? "checked disabled" : (checked ? "checked" : "")} onchange="toggleMelhoriaSugeridaModal(${idx}, this.checked)" class="mt-0.5 w-4 h-4 rounded accent-sky-600 shrink-0">
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[9px] font-extrabold uppercase">${escapeHtml(m.horizonte || "Melhoria")}</span>
+                                ${jaInc ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-600 text-white text-[9px] font-extrabold uppercase">${SVG_ICO.check}<span>Já incorporada na Seção 6</span></span>` : ""}
+                            </div>
+                            <div class="text-xs font-extrabold text-slate-900">${escapeHtml(m.titulo || "")}</div>
+                            <div class="text-[11px] font-medium text-slate-600 leading-snug">${escapeHtml(m.descricao || "")}</div>
+                            ${m.impacto_esperado ? `<div class="text-[10px] font-bold text-emerald-800">Impacto esperado: ${escapeHtml(m.impacto_esperado)}</div>` : ""}
+                        </div>
+                    </label>`;
+            }).join("");
+        };
+
+        window.toggleMelhoriaSugeridaModal = (idx, checked) => {
+            if (!analiseAqfEditorState.melhoriasSugeridas[idx] || analiseAqfEditorState.melhoriasSugeridas[idx].incorporada) return;
+            analiseAqfEditorState.melhoriasSugeridas[idx]._selecionada = Boolean(checked);
+        };
+
+        // ================= CONTROLADORES DA ENTREVISTA GRILL-ME =================
+        function obterEntrevistaConsolidada() {
+            return [
+                ...(Array.isArray(analiseAqfEditorState.entrevistaHistorico) ? analiseAqfEditorState.entrevistaHistorico : []),
+                ...(Array.isArray(analiseAqfEditorState.entrevistaRodadaAtual) ? analiseAqfEditorState.entrevistaRodadaAtual : [])
+            ];
+        }
+
+        window.renderizarEntrevistaGrillMeModal = () => {
+            const rodada = Math.max(1, Number(analiseAqfEditorState.entrevistaRodada || 1));
+            const rBadge = document.getElementById("analiseAqfEntrevistaRodadaBadge");
+            const mBadge = document.getElementById("analiseAqfEntrevistaModeloBadge");
+            const manBadge = document.getElementById("analiseAqfEntrevistaManuaisBadge");
+            const diagEl = document.getElementById("analiseAqfEntrevistaDiag");
+            const histBox = document.getElementById("analiseAqfEntrevistaHistorico");
+            const qBox = document.getElementById("analiseAqfEntrevistaPerguntas");
+
+            if (rBadge) rBadge.textContent = `Entrevista Grill-Me • Rodada ${rodada}`;
+            if (mBadge) mBadge.textContent = analiseAqfEditorState.entrevistaModelo || "Google Gemini";
+            if (manBadge) {
+                const manuais = analiseAqfEditorState.manuaisConsultados || [];
+                manBadge.textContent = manuais.length
+                    ? `${manuais.length} manual(is) lido(s): ${manuais.map(m => m.nome).slice(0, 2).join(", ")}${manuais.length > 2 ? "..." : ""}`
+                    : "Base Técnica OEM + OMs analisadas";
+            }
+            if (diagEl) diagEl.textContent = analiseAqfEditorState.entrevistaDiagnostico || "";
+
+            const hist = analiseAqfEditorState.entrevistaHistorico || [];
+            if (histBox) {
+                mostrarElementoModalAnalise("analiseAqfEntrevistaHistorico", hist.length > 0);
+                histBox.innerHTML = hist.length ? `
+                    <details class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                        <summary class="cursor-pointer text-[11px] font-extrabold text-slate-700 select-none">Respostas já registradas nas rodadas anteriores (${hist.length} pergunta(s))</summary>
+                        <div class="mt-2.5 space-y-1.5">
+                            ${hist.map((h, i) => `
+                                <div class="p-2.5 rounded-xl bg-white border border-slate-200 text-[11px] space-y-0.5">
+                                    <div class="font-extrabold text-indigo-800">[R${h.rodada || 1} • ${escapeHtml(h.categoria || "CAMPO")}] ${escapeHtml(h.pergunta)}</div>
+                                    <div class="font-semibold text-slate-700">Resposta: ${escapeHtml(h.resposta || "(sem resposta)")}</div>
+                                </div>`).join("")}
+                        </div>
+                    </details>` : "";
+            }
+
+            const atuais = analiseAqfEditorState.entrevistaRodadaAtual || [];
+            if (qBox) {
+                qBox.innerHTML = atuais.map((q, idx) => {
+                    const respAtual = String(q.resposta || "");
+                    const chipsHtml = (q.opcoes_rapidas || []).map((op, opIdx) => {
+                        const ativo = respAtual.toLowerCase().includes(op.toLowerCase());
+                        return `<button type="button" onclick="toggleOpcaoRapidaGrillMe(${idx}, ${opIdx})" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold border transition-colors ${ativo ? "bg-indigo-600 text-white border-indigo-600 shadow-2xs" : "bg-slate-50 hover:bg-indigo-50 text-slate-700 hover:text-indigo-800 border-slate-200"}">${escapeHtml(op)}</button>`;
+                    }).join("");
+                    return `
+                    <div class="p-4 rounded-2xl bg-white border-2 border-slate-200 focus-within:border-indigo-400 space-y-2.5 shadow-2xs" data-grillme-idx="${idx}">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[9px] font-extrabold uppercase">Pergunta ${idx + 1}</span>
+                            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[9px] font-extrabold uppercase">${escapeHtml(q.categoria || "CAMPO")}</span>
+                        </div>
+                        <div class="text-xs font-extrabold text-slate-900 leading-snug">${escapeHtml(q.pergunta)}</div>
+                        ${q.motivo_tecnico ? `<div class="text-[10px] font-semibold text-slate-500">Por que isso importa: ${escapeHtml(q.motivo_tecnico)}</div>` : ""}
+                        ${chipsHtml ? `<div class="flex flex-wrap gap-1.5 pt-0.5">${chipsHtml}</div>` : ""}
+                        <textarea rows="2" oninput="atualizarRespostaGrillMe(${idx}, this.value)" class="input-clean py-2 text-xs font-semibold bg-slate-50/70 focus:bg-white" placeholder="Digite sua resposta técnica de campo ou clique nas opções rápidas acima e complemente...">${escapeHtml(respAtual)}</textarea>
+                    </div>`;
+                }).join("");
+            }
+        };
+
+        window.atualizarRespostaGrillMe = (idx, valor) => {
+            if (!analiseAqfEditorState.entrevistaRodadaAtual[idx]) return;
+            analiseAqfEditorState.entrevistaRodadaAtual[idx].resposta = valor;
+        };
+
+        window.toggleOpcaoRapidaGrillMe = (idx, opIdx) => {
+            const q = analiseAqfEditorState.entrevistaRodadaAtual[idx];
+            if (!q || !q.opcoes_rapidas?.[opIdx]) return;
+            const op = q.opcoes_rapidas[opIdx];
+            const atual = String(q.resposta || "").trim();
+            if (!atual) {
+                q.resposta = op;
+            } else if (atual.toLowerCase().includes(op.toLowerCase())) {
+                q.resposta = atual
+                    .split(/\s*[;|]\s*/)
+                    .filter(part => part.trim().toLowerCase() !== op.toLowerCase())
+                    .join("; ");
+            } else {
+                q.resposta = `${atual}; ${op}`;
+            }
+            window.renderizarEntrevistaGrillMeModal();
+        };
+
+        function setBotoesModalAnaliseDisabled(disabled) {
+            [
+                "btnAnaliseAqfGrillMeIa", "btnAnaliseAqfGerarIa", "btnAnaliseAqfIrManual",
+                "btnAnaliseAqfAprofundar", "btnAnaliseAqfFinalizarEntrevista", "btnAnaliseAqfEntrevistaVoltar",
+                "btnAnaliseAqfRegerarIa", "btnSalvarAnaliseAqfEditor"
+            ].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.disabled = Boolean(disabled);
+            });
+        }
+
+        window.iniciarEntrevistaGrillMeIA = async () => {
+            if (analiseAqfEditorState.gerandoIa) return;
+            const est = estudosAqf.find(e => e.id === analiseAqfEditorState.estudoId);
+            if (!est) return;
+            const falha = (document.getElementById("analiseAqfP1Falha")?.value || "").trim();
+            const obs = (document.getElementById("analiseAqfP1Obs")?.value || "").trim();
+            if (falha.length < 5) {
+                showToast("Informe a Falha Dominante (mínimo de 5 caracteres) para iniciar a entrevista com o Gemini.", "error");
+                document.getElementById("analiseAqfP1Falha")?.focus();
+                return;
+            }
+            const cfg = carregarCofreIaLocal();
+            if (!cfg.key) {
+                mostrarElementoModalAnalise("analiseAqfSemChaveAviso", true);
+                showToast("Configure e compartilhe a chave Google Gemini no Admin Master → Cofre de IA para ativar a Entrevista Grill-Me.", "error");
+                return;
+            }
+
+            analiseAqfEditorState.gerandoIa = true;
+            setBotoesModalAnaliseDisabled(true);
+            mostrarElementoModalAnalise("analiseAqfIaLoading", true);
+            const tEl = document.getElementById("analiseAqfIaLoadingTitle");
+            const mEl = document.getElementById("analiseAqfIaLoadingMsg");
+            if (tEl) tEl.textContent = "Google Gemini preparando Entrevista Técnica (Grill-Me)...";
+            const setStatus = (msg) => { if (mEl) mEl.textContent = msg; };
+
+            try {
+                const ctx = await coletarContextoCompletoAnaliseComplementar(est, analiseAqfEditorState.anexosManuais, setStatus);
+                analiseAqfEditorState.contextoCache = ctx;
+                analiseAqfEditorState.manuaisConsultados = ctx.manuaisResumoLista || [];
+
+                const res = await gerarPerguntasGrillMeComplementarIA(est, falha, obs, [], ctx, setStatus);
+                if (!res.ok) {
+                    showToast(`Erro no Google Gemini: ${res.erroMsg}`, "error");
+                    return;
+                }
+                document.getElementById("analiseAqfFalhaDominante").value = falha;
+                document.getElementById("analiseAqfObsCampo").value = obs;
+                analiseAqfEditorState.entrevistaRodada = res.rodada;
+                analiseAqfEditorState.entrevistaDiagnostico = res.diagnostico_preliminar;
+                analiseAqfEditorState.entrevistaModelo = res.model;
+                analiseAqfEditorState.entrevistaHistorico = [];
+                analiseAqfEditorState.entrevistaRodadaAtual = res.perguntas;
+
+                window.renderizarEntrevistaGrillMeModal();
+                mostrarElementoModalAnalise("analiseAqfPasso1", false);
+                mostrarElementoModalAnalise("analiseAqfPasso2", false);
+                mostrarElementoModalAnalise("analiseAqfPassoEntrevista", true);
+                showToast(`Gemini analisou ${ctx.manuais.length} manual(is) e ${ctx.omsCount} OM(s) — responda às perguntas de campo!`, "success");
+            } finally {
+                analiseAqfEditorState.gerandoIa = false;
+                setBotoesModalAnaliseDisabled(false);
+                mostrarElementoModalAnalise("analiseAqfIaLoading", false);
+            }
+        };
+
+        window.aprofundarEntrevistaComplementarIA = async () => {
+            if (analiseAqfEditorState.gerandoIa) return;
+            const est = estudosAqf.find(e => e.id === analiseAqfEditorState.estudoId);
+            if (!est) return;
+            const respondidasAgora = (analiseAqfEditorState.entrevistaRodadaAtual || []).filter(q => String(q.resposta || "").trim());
+            if (!respondidasAgora.length) {
+                showToast("Responda pelo menos 1 pergunta acima antes de pedir novas perguntas de aprofundamento.", "error");
+                return;
+            }
+            const falha = (document.getElementById("analiseAqfFalhaDominante")?.value || document.getElementById("analiseAqfP1Falha")?.value || "").trim();
+            const obs = (document.getElementById("analiseAqfObsCampo")?.value || document.getElementById("analiseAqfP1Obs")?.value || "").trim();
+            const historicoNovo = obterEntrevistaConsolidada().filter(q => String(q.resposta || "").trim());
+
+            analiseAqfEditorState.gerandoIa = true;
+            setBotoesModalAnaliseDisabled(true);
+            mostrarElementoModalAnalise("analiseAqfEntrevistaLoading", true);
+            const tEl = document.getElementById("analiseAqfEntrevistaLoadingTitle");
+            const mEl = document.getElementById("analiseAqfEntrevistaLoadingMsg");
+            if (tEl) tEl.textContent = "Google Gemini formulando perguntas de aprofundamento (Rodada seguinte)...";
+            const setStatus = (msg) => { if (mEl) mEl.textContent = msg; };
+
+            try {
+                const res = await gerarPerguntasGrillMeComplementarIA(est, falha, obs, historicoNovo, analiseAqfEditorState.contextoCache, setStatus);
+                if (!res.ok) {
+                    showToast(`Erro no Google Gemini: ${res.erroMsg}`, "error");
+                    return;
+                }
+                analiseAqfEditorState.entrevistaHistorico = historicoNovo;
+                analiseAqfEditorState.entrevistaRodada = res.rodada;
+                analiseAqfEditorState.entrevistaDiagnostico = res.diagnostico_preliminar;
+                analiseAqfEditorState.entrevistaModelo = res.model;
+                analiseAqfEditorState.entrevistaRodadaAtual = res.perguntas;
+                window.renderizarEntrevistaGrillMeModal();
+                showToast(`Rodada ${res.rodada} pronta! Continue respondendo ou gere o dossiê completo.`, "success");
+            } finally {
+                analiseAqfEditorState.gerandoIa = false;
+                setBotoesModalAnaliseDisabled(false);
+                mostrarElementoModalAnalise("analiseAqfEntrevistaLoading", false);
+            }
+        };
+
+        window.finalizarEntrevistaEGerarEstudoIA = async () => {
+            if (analiseAqfEditorState.gerandoIa) return;
+            const est = estudosAqf.find(e => e.id === analiseAqfEditorState.estudoId);
+            if (!est) return;
+            const falha = (document.getElementById("analiseAqfFalhaDominante")?.value || document.getElementById("analiseAqfP1Falha")?.value || "").trim();
+            const obs = (document.getElementById("analiseAqfObsCampo")?.value || document.getElementById("analiseAqfP1Obs")?.value || "").trim();
+            const entrevistaCompleta = obterEntrevistaConsolidada();
+            const respondidas = entrevistaCompleta.filter(q => String(q.resposta || "").trim());
+            if (!respondidas.length) {
+                showToast("Responda pelo menos 1 pergunta técnica acima para enriquecer o dossiê com suas evidências de campo.", "info");
+            }
+
+            analiseAqfEditorState.gerandoIa = true;
+            setBotoesModalAnaliseDisabled(true);
+            mostrarElementoModalAnalise("analiseAqfEntrevistaLoading", true);
+            const tEl = document.getElementById("analiseAqfEntrevistaLoadingTitle");
+            const mEl = document.getElementById("analiseAqfEntrevistaLoadingMsg");
+            if (tEl) tEl.textContent = "Google Gemini gerando dossiê completo com suas respostas + manuais...";
+            const setStatus = (msg) => { if (mEl) mEl.textContent = msg; };
+
+            try {
+                const res = await gerarAnaliseComplementarComIA(est, falha, obs, {
+                    entrevistaCampo: entrevistaCompleta,
+                    anexosExtras: analiseAqfEditorState.anexosManuais,
+                    contexto: analiseAqfEditorState.contextoCache,
+                    permitirFallbackLocal: false,
+                    onStatus: setStatus
+                });
+                if (!res.ok) {
+                    showToast(`Erro no Google Gemini: ${res.erroMsg}`, "error");
+                    return;
+                }
+                aplicarResultadoIaNoPasso2(res, falha, obs, "GRILLME_IA");
+                mostrarElementoModalAnalise("analiseAqfPassoEntrevista", false);
+                mostrarElementoModalAnalise("analiseAqfPasso2", true);
+                showToast(`Dossiê gerado pelo ${res.modelo_ia} com ${respondidas.length} evidência(s) da entrevista! Revise e salve.`, "success");
+            } finally {
+                analiseAqfEditorState.gerandoIa = false;
+                setBotoesModalAnaliseDisabled(false);
+                mostrarElementoModalAnalise("analiseAqfEntrevistaLoading", false);
+            }
+        };
+
+        window.voltarPasso1DaEntrevista = () => {
+            if (analiseAqfEditorState.gerandoIa) return;
+            mostrarElementoModalAnalise("analiseAqfPassoEntrevista", false);
+            mostrarElementoModalAnalise("analiseAqfPasso1", true);
+        };
+
+        window.voltarParaEntrevistaGrillMe = () => {
+            if (analiseAqfEditorState.gerandoIa) return;
+            mostrarElementoModalAnalise("analiseAqfPasso2", false);
+            mostrarElementoModalAnalise("analiseAqfPassoEntrevista", true);
+            window.renderizarEntrevistaGrillMeModal();
+        };
+
+        function aplicarResultadoIaNoPasso2(res, falha, obs, modoOrigemBase = "IA") {
+            const jaIncAcoes = (analiseAqfEditorState.acoesSugeridas || []).filter(a => a.incorporada);
+            const novasAcoes = (res.acoes_sugeridas_ia || []).map(a => ({ ...a, incorporada: false, _selecionada: true }));
+            const jaIncMel = (analiseAqfEditorState.melhoriasSugeridas || []).filter(m => m.incorporada);
+            const novasMel = (res.melhorias_sugeridas_ia || []).map(m => ({ ...m, incorporada: false, _selecionada: true }));
+
+            analiseAqfEditorState.modoOrigem = res.usou_gemini ? modoOrigemBase : "MANUAL";
+            analiseAqfEditorState.modeloIa = res.modelo_ia || "Google Gemini";
+            analiseAqfEditorState.manuaisConsultados = Array.isArray(res.manuais_consultados) ? res.manuais_consultados : [];
+            analiseAqfEditorState.sinteseCampoManuais = String(res.sintese_campo_manuais || "").trim();
+            analiseAqfEditorState.passos = (res.cinco_porques?.passos || []).map((p, i) => ({
+                nivel: i + 1,
+                pergunta: String(p.pergunta || ""),
+                resposta: String(p.resposta || "")
+            }));
+            analiseAqfEditorState.acoesSugeridas = [...jaIncAcoes, ...novasAcoes];
+            analiseAqfEditorState.melhoriasSugeridas = [...jaIncMel, ...novasMel];
+
+            document.getElementById("analiseAqfFalhaDominante").value = res.cinco_porques?.falha_dominante || falha;
+            document.getElementById("analiseAqfObsCampo").value = obs;
+            const sintEl = document.getElementById("analiseAqfSinteseCampo");
+            if (sintEl) sintEl.value = analiseAqfEditorState.sinteseCampoManuais;
+            preencherCamposIshikawaModal(res.ishikawa_6m || {});
+            document.getElementById("analiseAqfCausaRaiz").value = res.cinco_porques?.causa_raiz || "";
+
+            analiseAqfEditorState.snapshotIaInicial = JSON.stringify({
+                falha: document.getElementById("analiseAqfFalhaDominante").value,
+                sintese: sintEl?.value || "",
+                ish: lerCamposIshikawaModal(),
+                passos: analiseAqfEditorState.passos,
+                causa: document.getElementById("analiseAqfCausaRaiz").value
+            });
+
+            window.renderizarPorquesModalAnalise();
+            window.renderizarAcoesSugeridasModalAnalise();
+            window.renderizarMelhoriasSugeridasModalAnalise();
+            atualizarBarraOrigemPasso2();
+        }
+
         function atualizarBarraOrigemPasso2() {
             const badge = document.getElementById("analiseAqfP2Badge");
             const info = document.getElementById("analiseAqfP2Info");
+            const manBar = document.getElementById("analiseAqfP2ManuaisBar");
             const isPrincipal = analiseAqfEditorState.modo === "editar_principal";
             const isNova = analiseAqfEditorState.modo === "nova_complementar";
-            mostrarElementoModalAnalise("btnAnaliseAqfVoltarP1", isNova);
+            const temEntrevista = obterEntrevistaConsolidada().length > 0;
+
+            mostrarElementoModalAnalise("btnAnaliseAqfVoltarP1", isNova && !temEntrevista);
+            mostrarElementoModalAnalise("btnAnaliseAqfVoltarEntrevista", !isPrincipal && temEntrevista);
             mostrarElementoModalAnalise("btnAnaliseAqfRegerarIa", !isPrincipal);
             mostrarElementoModalAnalise("analiseAqfObsCampoWrap", !isPrincipal);
+            mostrarElementoModalAnalise("analiseAqfSinteseWrap", !isPrincipal);
+
+            const manuais = analiseAqfEditorState.manuaisConsultados || [];
+            if (manBar) {
+                mostrarElementoModalAnalise("analiseAqfP2ManuaisBar", !isPrincipal && manuais.length > 0);
+                manBar.innerHTML = manuais.length
+                    ? `<span class="inline-flex items-center gap-1 uppercase mr-1">${SVG_ICO.book}<span>Manuais lidos pelo Gemini:</span></span>${manuais.map(m => `<span class="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-900 font-bold">${escapeHtml(m.nome)}${m.tem_pdf ? " (PDF)" : ""}</span>`).join("")}`
+                    : "";
+            }
 
             if (isPrincipal) {
                 if (badge) {
@@ -13574,18 +14466,18 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     badge.textContent = "Análise Principal (Seções 2 e 3)";
                 }
                 if (info) info.textContent = "As alterações ficam registradas com seu nome e horário e ficam visíveis para todos os aprovadores.";
-            } else if (analiseAqfEditorState.modoOrigem === "IA" || analiseAqfEditorState.modoOrigem === "IA_REVISADO") {
+            } else if (["GRILLME_IA", "GRILLME_IA_REVISADO", "IA", "IA_REVISADO"].includes(analiseAqfEditorState.modoOrigem)) {
                 if (badge) {
                     badge.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-extrabold uppercase";
-                    badge.textContent = `Gerado com IA (${analiseAqfEditorState.modeloIa || "Gemini / Motor PCM"})`;
+                    badge.textContent = `${analiseAqfEditorState.modoOrigem.startsWith("GRILLME") ? "Entrevista Grill-Me + Gemini" : "Gemini"} • ${analiseAqfEditorState.modeloIa || "IA PCM"}`;
                 }
-                if (info) info.textContent = "Revise, ajuste qualquer texto e marque as ações 5W2H sugeridas que deseja incorporar.";
+                if (info) info.textContent = "Revise, ajuste qualquer texto e marque as ações 5W2H / melhorias que deseja incorporar.";
             } else {
                 if (badge) {
                     badge.className = "inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-200 text-slate-800 text-[10px] font-extrabold uppercase";
-                    badge.textContent = "Análise Complementar • Manual";
+                    badge.textContent = analiseAqfEditorState.modeloIa ? `Rascunho Local (${analiseAqfEditorState.modeloIa})` : "Análise Complementar • Manual";
                 }
-                if (info) info.textContent = "Preencha os 6Ms, os 5 Porquês e a Causa Raiz Consolidada — ou clique em Regerar c/ IA se preferir apoio.";
+                if (info) info.textContent = "Preencha os 6Ms, os 5 Porquês e a Causa Raiz Consolidada — ou clique em Regerar c/ Gemini.";
             }
         }
 
@@ -13610,6 +14502,16 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 snapshotIaInicial: "",
                 passos: passosBase,
                 acoesSugeridas: [],
+                melhoriasSugeridas: [],
+                anexosManuais: [],
+                manuaisConsultados: [],
+                sinteseCampoManuais: "",
+                entrevistaDiagnostico: "",
+                entrevistaModelo: "",
+                entrevistaRodada: 0,
+                entrevistaHistorico: [],
+                entrevistaRodadaAtual: [],
+                contextoCache: null,
                 gerandoIa: false
             };
 
@@ -13622,15 +14524,20 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
 
             document.getElementById("analiseAqfFalhaDominante").value = pqs.falha_dominante || "";
             document.getElementById("analiseAqfObsCampo").value = "";
+            const sintEl = document.getElementById("analiseAqfSinteseCampo");
+            if (sintEl) sintEl.value = "";
             preencherCamposIshikawaModal(est.ishikawa_6m || {});
             document.getElementById("analiseAqfCausaRaiz").value = pqs.causa_raiz || est.causa_raiz || "";
             window.renderizarPorquesModalAnalise();
             window.renderizarAcoesSugeridasModalAnalise();
+            window.renderizarMelhoriasSugeridasModalAnalise();
             atualizarBarraOrigemPasso2();
 
             mostrarElementoModalAnalise("analiseAqfPasso1", false);
+            mostrarElementoModalAnalise("analiseAqfPassoEntrevista", false);
             mostrarElementoModalAnalise("analiseAqfPasso2", true);
             mostrarElementoModalAnalise("analiseAqfIaLoading", false);
+            mostrarElementoModalAnalise("analiseAqfEntrevistaLoading", false);
             mostrarElementoModalAnalise("analiseAqfIaLoadingP2", false);
             abrirModal("modalAnaliseAqfEditor");
 
@@ -13656,21 +14563,34 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 snapshotIaInicial: "",
                 passos: [],
                 acoesSugeridas: [],
+                melhoriasSugeridas: [],
+                anexosManuais: [],
+                manuaisConsultados: [],
+                sinteseCampoManuais: "",
+                entrevistaDiagnostico: "",
+                entrevistaModelo: "",
+                entrevistaRodada: 0,
+                entrevistaHistorico: [],
+                entrevistaRodadaAtual: [],
+                contextoCache: null,
                 gerandoIa: false
             };
 
             document.getElementById("analiseAqfEstudoId").value = estudoId;
             document.getElementById("analiseAqfModo").value = "nova_complementar";
             document.getElementById("analiseAqfCompId").value = "";
-            document.getElementById("modalAnaliseAqfKicker").textContent = "Incremento de Campo • Nova Análise Complementar";
+            document.getElementById("modalAnaliseAqfKicker").textContent = "Incremento de Campo • Entrevista IA Grill-Me & Manuais";
             document.getElementById("modalAnaliseAqfTitulo").textContent = `Nova Análise (Ishikawa + 5 Porquês) — ${est.ativo}`;
-            document.getElementById("modalAnaliseAqfSubtitulo").textContent = "Informe a nova Falha Dominante observada em campo e escolha gerar com IA ou preencher manualmente.";
+            document.getElementById("modalAnaliseAqfSubtitulo").textContent = "Informe a nova Falha Dominante de campo e faça a Entrevista Técnica com o Gemini ou preencha manualmente.";
 
             document.getElementById("analiseAqfP1Falha").value = "";
             document.getElementById("analiseAqfP1Obs").value = "";
+            window.atualizarPainelFontesModalAnalise();
             mostrarElementoModalAnalise("analiseAqfPasso1", true);
+            mostrarElementoModalAnalise("analiseAqfPassoEntrevista", false);
             mostrarElementoModalAnalise("analiseAqfPasso2", false);
             mostrarElementoModalAnalise("analiseAqfIaLoading", false);
+            mostrarElementoModalAnalise("analiseAqfEntrevistaLoading", false);
             mostrarElementoModalAnalise("analiseAqfIaLoadingP2", false);
             abrirModal("modalAnaliseAqfEditor");
             setTimeout(() => document.getElementById("analiseAqfP1Falha")?.focus(), 70);
@@ -13693,6 +14613,11 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 ...a,
                 _selecionada: !a.incorporada
             }));
+            const melSug = (Array.isArray(comp.melhorias_sugeridas_ia) ? comp.melhorias_sugeridas_ia : []).map(m => ({
+                ...m,
+                _selecionada: !m.incorporada
+            }));
+            const entrevistaSalva = Array.isArray(comp.entrevista_campo) ? comp.entrevista_campo : [];
 
             analiseAqfEditorState = {
                 estudoId,
@@ -13703,6 +14628,16 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 snapshotIaInicial: "",
                 passos: passosBase,
                 acoesSugeridas: acoesSug,
+                melhoriasSugeridas: melSug,
+                anexosManuais: [],
+                manuaisConsultados: Array.isArray(comp.manuais_consultados) ? comp.manuais_consultados : [],
+                sinteseCampoManuais: String(comp.sintese_campo_manuais || ""),
+                entrevistaDiagnostico: String(comp.entrevista_diagnostico || ""),
+                entrevistaModelo: comp.modelo_ia || "",
+                entrevistaRodada: entrevistaSalva.length ? Math.max(...entrevistaSalva.map(x => Number(x.rodada || 1))) : 0,
+                entrevistaHistorico: [],
+                entrevistaRodadaAtual: entrevistaSalva.map(x => ({ ...x })),
+                contextoCache: null,
                 gerandoIa: false
             };
 
@@ -13711,19 +14646,24 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             document.getElementById("analiseAqfCompId").value = comp.id;
             document.getElementById("modalAnaliseAqfKicker").textContent = "Edição de Análise Complementar • Em Aprovação";
             document.getElementById("modalAnaliseAqfTitulo").textContent = `Editar Análise Complementar — ${est.ativo}`;
-            document.getElementById("modalAnaliseAqfSubtitulo").textContent = "Ajuste os diagramas, os 5 Porquês ou incorpore ações sugeridas ao Plano 5W2H.";
+            document.getElementById("modalAnaliseAqfSubtitulo").textContent = "Ajuste os diagramas, os 5 Porquês, regere com Gemini ou incorpore ações e melhorias.";
 
             document.getElementById("analiseAqfFalhaDominante").value = pqs.falha_dominante || comp.falha_dominante || "";
             document.getElementById("analiseAqfObsCampo").value = comp.observacoes_campo || "";
+            const sintEl = document.getElementById("analiseAqfSinteseCampo");
+            if (sintEl) sintEl.value = comp.sintese_campo_manuais || "";
             preencherCamposIshikawaModal(comp.ishikawa_6m || {});
             document.getElementById("analiseAqfCausaRaiz").value = pqs.causa_raiz || "";
             window.renderizarPorquesModalAnalise();
             window.renderizarAcoesSugeridasModalAnalise();
+            window.renderizarMelhoriasSugeridasModalAnalise();
             atualizarBarraOrigemPasso2();
 
             mostrarElementoModalAnalise("analiseAqfPasso1", false);
+            mostrarElementoModalAnalise("analiseAqfPassoEntrevista", false);
             mostrarElementoModalAnalise("analiseAqfPasso2", true);
             mostrarElementoModalAnalise("analiseAqfIaLoading", false);
+            mostrarElementoModalAnalise("analiseAqfEntrevistaLoading", false);
             mostrarElementoModalAnalise("analiseAqfIaLoadingP2", false);
             abrirModal("modalAnaliseAqfEditor");
 
@@ -13739,7 +14679,9 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             if (analiseAqfEditorState.gerandoIa) return;
             document.getElementById("analiseAqfP1Falha").value = document.getElementById("analiseAqfFalhaDominante").value || "";
             document.getElementById("analiseAqfP1Obs").value = document.getElementById("analiseAqfObsCampo").value || "";
+            window.atualizarPainelFontesModalAnalise();
             mostrarElementoModalAnalise("analiseAqfPasso2", false);
+            mostrarElementoModalAnalise("analiseAqfPassoEntrevista", false);
             mostrarElementoModalAnalise("analiseAqfPasso1", true);
         };
 
@@ -13757,20 +14699,27 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             analiseAqfEditorState.snapshotIaInicial = "";
             analiseAqfEditorState.passos = construirPassosIniciaisManual(falha);
             analiseAqfEditorState.acoesSugeridas = [];
+            analiseAqfEditorState.melhoriasSugeridas = [];
+            analiseAqfEditorState.manuaisConsultados = [];
+            analiseAqfEditorState.sinteseCampoManuais = "";
 
             document.getElementById("analiseAqfFalhaDominante").value = falha;
             document.getElementById("analiseAqfObsCampo").value = obs;
+            const sintEl = document.getElementById("analiseAqfSinteseCampo");
+            if (sintEl) sintEl.value = "";
             preencherCamposIshikawaModal({});
             document.getElementById("analiseAqfCausaRaiz").value = "";
             window.renderizarPorquesModalAnalise();
             window.renderizarAcoesSugeridasModalAnalise();
+            window.renderizarMelhoriasSugeridasModalAnalise();
             atualizarBarraOrigemPasso2();
 
             mostrarElementoModalAnalise("analiseAqfPasso1", false);
+            mostrarElementoModalAnalise("analiseAqfPassoEntrevista", false);
             mostrarElementoModalAnalise("analiseAqfPasso2", true);
         };
 
-        window.gerarAnaliseComplementarViaModalIA = async (isRegerar = false) => {
+        window.gerarAnaliseComplementarViaModalIA = async (isRegerar = false, permitirFallbackLocal = false) => {
             if (analiseAqfEditorState.gerandoIa) return;
             const est = estudosAqf.find(e => e.id === analiseAqfEditorState.estudoId);
             if (!est) return;
@@ -13789,15 +14738,15 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 return;
             }
 
+            const cfg = carregarCofreIaLocal();
+            if (!cfg.key && !permitirFallbackLocal) {
+                mostrarElementoModalAnalise("analiseAqfSemChaveAviso", true);
+                showToast("Chave Google Gemini não sincronizada neste PC. Salve no Admin Master (Compartilhar na Nuvem) ou clique em Gerar Rascunho Local.", "error");
+                return;
+            }
+
             analiseAqfEditorState.gerandoIa = true;
-            const btnIa = document.getElementById("btnAnaliseAqfGerarIa");
-            const btnMan = document.getElementById("btnAnaliseAqfIrManual");
-            const btnReg = document.getElementById("btnAnaliseAqfRegerarIa");
-            const btnSav = document.getElementById("btnSalvarAnaliseAqfEditor");
-            if (btnIa) btnIa.disabled = true;
-            if (btnMan) btnMan.disabled = true;
-            if (btnReg) btnReg.disabled = true;
-            if (btnSav) btnSav.disabled = true;
+            setBotoesModalAnaliseDisabled(true);
 
             const setStatusIa = (msg) => {
                 const el1 = document.getElementById("analiseAqfIaLoadingMsg");
@@ -13805,47 +14754,38 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 if (el1) el1.textContent = msg;
                 if (el2) el2.textContent = msg;
             };
+            const t1 = document.getElementById("analiseAqfIaLoadingTitle");
+            if (t1) t1.textContent = permitirFallbackLocal ? "Estruturando rascunho local..." : "Google Gemini gerando dossiê completo com manuais e OMs...";
             mostrarElementoModalAnalise(isRegerar ? "analiseAqfIaLoadingP2" : "analiseAqfIaLoading", true);
-            setStatusIa("Consultando histórico de OMs, manuais e gerando Ishikawa 6M + 5 Porquês + ações 5W2H...");
+            setStatusIa("Consultando manuais PDF/DOCS-ATIVOS, Base Técnica OEM e histórico de OMs...");
 
             try {
-                const res = await gerarAnaliseComplementarComIA(est, falha, obs, setStatusIa);
-                const jaIncorporadas = (analiseAqfEditorState.acoesSugeridas || []).filter(a => a.incorporada);
-                const novasSug = (res.acoes_sugeridas_ia || []).map(a => ({ ...a, incorporada: false, _selecionada: true }));
-
-                analiseAqfEditorState.modoOrigem = "IA";
-                analiseAqfEditorState.modeloIa = res.modelo_ia || "IA PCM";
-                analiseAqfEditorState.passos = (res.cinco_porques?.passos || []).map((p, i) => ({
-                    nivel: i + 1,
-                    pergunta: String(p.pergunta || ""),
-                    resposta: String(p.resposta || "")
-                }));
-                analiseAqfEditorState.acoesSugeridas = [...jaIncorporadas, ...novasSug];
-
-                document.getElementById("analiseAqfFalhaDominante").value = res.cinco_porques?.falha_dominante || falha;
-                document.getElementById("analiseAqfObsCampo").value = obs;
-                preencherCamposIshikawaModal(res.ishikawa_6m || {});
-                document.getElementById("analiseAqfCausaRaiz").value = res.cinco_porques?.causa_raiz || "";
-
-                analiseAqfEditorState.snapshotIaInicial = JSON.stringify({
-                    falha: document.getElementById("analiseAqfFalhaDominante").value,
-                    ish: lerCamposIshikawaModal(),
-                    passos: analiseAqfEditorState.passos,
-                    causa: document.getElementById("analiseAqfCausaRaiz").value
+                const entrevistaAtual = obterEntrevistaConsolidada();
+                const res = await gerarAnaliseComplementarComIA(est, falha, obs, {
+                    entrevistaCampo: entrevistaAtual,
+                    anexosExtras: analiseAqfEditorState.anexosManuais,
+                    contexto: analiseAqfEditorState.contextoCache,
+                    permitirFallbackLocal,
+                    onStatus: setStatusIa
                 });
-
-                window.renderizarPorquesModalAnalise();
-                window.renderizarAcoesSugeridasModalAnalise();
-                atualizarBarraOrigemPasso2();
+                if (!res.ok) {
+                    showToast(`Erro no Google Gemini: ${res.erroMsg}`, "error");
+                    return;
+                }
+                const origemModo = entrevistaAtual.some(q => String(q.resposta || "").trim()) ? "GRILLME_IA" : "IA";
+                aplicarResultadoIaNoPasso2(res, falha, obs, origemModo);
                 mostrarElementoModalAnalise("analiseAqfPasso1", false);
+                mostrarElementoModalAnalise("analiseAqfPassoEntrevista", false);
                 mostrarElementoModalAnalise("analiseAqfPasso2", true);
-                showToast("Estudo complementar gerado pela IA! Revise, ajuste o que quiser e salve.", "success");
+                showToast(
+                    res.usou_gemini
+                        ? `Dossiê gerado pelo ${res.modelo_ia}! Revise, ajuste o que quiser e salve.`
+                        : "Rascunho local estruturado. Revise os campos antes de salvar.",
+                    "success"
+                );
             } finally {
                 analiseAqfEditorState.gerandoIa = false;
-                if (btnIa) btnIa.disabled = false;
-                if (btnMan) btnMan.disabled = false;
-                if (btnReg) btnReg.disabled = false;
-                if (btnSav) btnSav.disabled = false;
+                setBotoesModalAnaliseDisabled(false);
                 mostrarElementoModalAnalise("analiseAqfIaLoading", false);
                 mostrarElementoModalAnalise("analiseAqfIaLoadingP2", false);
             }
@@ -13864,6 +14804,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
 
             const falha = (document.getElementById("analiseAqfFalhaDominante")?.value || "").trim();
             const obs = (document.getElementById("analiseAqfObsCampo")?.value || "").trim();
+            const sintese = (document.getElementById("analiseAqfSinteseCampo")?.value || "").trim();
             const causaRaiz = (document.getElementById("analiseAqfCausaRaiz")?.value || "").trim();
             const ishNovo = lerCamposIshikawaModal();
             const passosLimpos = (analiseAqfEditorState.passos || [])
@@ -13890,6 +14831,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             const copia = JSON.parse(JSON.stringify(est));
             if (!Array.isArray(copia.analises_complementares)) copia.analises_complementares = [];
             if (!Array.isArray(copia.plano_acao)) copia.plano_acao = [];
+            if (!Array.isArray(copia.sugestoes_melhorias)) copia.sugestoes_melhorias = [];
             const autorNome = usuarioLogado?.nome || usuarioLogado?.user || "Supervisor / PCM";
             const autorCargo = usuarioLogado?.role || "";
             const agoraIso = new Date().toISOString();
@@ -13919,20 +14861,22 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
 
             const compId = analiseAqfEditorState.compId || `acomp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
             let modoFinal = analiseAqfEditorState.modoOrigem || "MANUAL";
-            if (modoFinal === "IA" && analiseAqfEditorState.snapshotIaInicial) {
-                const snapAtual = JSON.stringify({ falha, ish: ishNovo, passos: passosLimpos, causa: causaRaiz });
-                if (snapAtual !== analiseAqfEditorState.snapshotIaInicial) modoFinal = "IA_REVISADO";
-            } else if (analiseAqfEditorState.modo === "editar_complementar" && modoFinal === "IA") {
+            const snapAtual = JSON.stringify({ falha, sintese, ish: ishNovo, passos: passosLimpos, causa: causaRaiz });
+            if (modoFinal === "GRILLME_IA" && analiseAqfEditorState.snapshotIaInicial && snapAtual !== analiseAqfEditorState.snapshotIaInicial) {
+                modoFinal = "GRILLME_IA_REVISADO";
+            } else if (modoFinal === "IA" && analiseAqfEditorState.snapshotIaInicial && snapAtual !== analiseAqfEditorState.snapshotIaInicial) {
                 modoFinal = "IA_REVISADO";
+            } else if (analiseAqfEditorState.modo === "editar_complementar" && (modoFinal === "IA" || modoFinal === "GRILLME_IA")) {
+                modoFinal = modoFinal === "GRILLME_IA" ? "GRILLME_IA_REVISADO" : "IA_REVISADO";
             }
 
-            let incorporadasAgora = 0;
+            let incorporadasAcoes = 0;
             const acoesSugPersist = (analiseAqfEditorState.acoesSugeridas || []).map((ac, idx) => {
                 const clean = { ...ac };
                 const querIncorporar = !clean.incorporada && clean._selecionada !== false;
                 delete clean._selecionada;
                 if (querIncorporar) {
-                    incorporadasAgora += 1;
+                    incorporadasAcoes += 1;
                     clean.incorporada = true;
                     copia.plano_acao.push({
                         id: `${copia.id}_ac_${Date.now().toString(36)}_${idx + 1}`,
@@ -13957,14 +14901,50 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 return clean;
             });
 
+            let incorporadasMel = 0;
+            const melSugPersist = (analiseAqfEditorState.melhoriasSugeridas || []).map(m => {
+                const clean = { ...m };
+                const querIncorporar = !clean.incorporada && clean._selecionada !== false;
+                delete clean._selecionada;
+                if (querIncorporar) {
+                    incorporadasMel += 1;
+                    clean.incorporada = true;
+                    copia.sugestoes_melhorias.push({
+                        numero: copia.sugestoes_melhorias.length + 1,
+                        horizonte: clean.horizonte || "Médio Prazo",
+                        titulo: clean.titulo || "Melhoria Complementar",
+                        descricao: clean.descricao || "",
+                        impacto_esperado: clean.impacto_esperado || "",
+                        origem_analise_id: compId,
+                        adicionada_por: autorNome
+                    });
+                }
+                return clean;
+            });
+
+            const entrevistaPersist = obterEntrevistaConsolidada()
+                .filter(q => String(q.pergunta || "").trim() && String(q.resposta || "").trim())
+                .map(q => ({
+                    rodada: Number(q.rodada || 1),
+                    categoria: String(q.categoria || "CAMPO"),
+                    pergunta: String(q.pergunta || ""),
+                    resposta: String(q.resposta || "").trim()
+                }));
+
             const existenteIdx = copia.analises_complementares.findIndex(c => c.id === compId);
             const registroBase = existenteIdx >= 0 ? copia.analises_complementares[existenteIdx] : null;
             const registroNovo = {
                 id: compId,
                 falha_dominante: falha,
                 observacoes_campo: obs,
+                sintese_campo_manuais: sintese,
                 modo_origem: modoFinal,
                 modelo_ia: analiseAqfEditorState.modeloIa || registroBase?.modelo_ia || "",
+                manuais_consultados: analiseAqfEditorState.manuaisConsultados?.length
+                    ? analiseAqfEditorState.manuaisConsultados
+                    : (registroBase?.manuais_consultados || []),
+                entrevista_diagnostico: analiseAqfEditorState.entrevistaDiagnostico || registroBase?.entrevista_diagnostico || "",
+                entrevista_campo: entrevistaPersist.length ? entrevistaPersist : (registroBase?.entrevista_campo || []),
                 criado_por: registroBase?.criado_por || autorNome,
                 criado_cargo: registroBase?.criado_cargo || autorCargo,
                 criado_em: registroBase?.criado_em || agoraIso,
@@ -13976,7 +14956,8 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     passos: passosLimpos,
                     causa_raiz: causaRaiz
                 },
-                acoes_sugeridas_ia: acoesSugPersist
+                acoes_sugeridas_ia: acoesSugPersist,
+                melhorias_sugeridas_ia: melSugPersist
             };
 
             if (existenteIdx >= 0) copia.analises_complementares[existenteIdx] = registroNovo;
@@ -13984,7 +14965,11 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
 
             fecharModal("modalAnaliseAqfEditor");
             await salvarEstudoAqfPersistente(copia);
-            const msgExtra = incorporadasAgora > 0 ? ` + ${incorporadasAgora} ação(ões) incorporada(s) ao Plano 5W2H!` : "!";
+            const extrasMsg = [
+                incorporadasAcoes > 0 ? `${incorporadasAcoes} ação(ões) 5W2H` : "",
+                incorporadasMel > 0 ? `${incorporadasMel} melhoria(s)` : ""
+            ].filter(Boolean).join(" e ");
+            const msgExtra = extrasMsg ? ` + ${extrasMsg} incorporada(s)!` : "!";
             showToast(existenteIdx >= 0 ? `Análise complementar atualizada${msgExtra}` : `Nova análise complementar adicionada ao Estudo AQF${msgExtra}`, "success");
         };
 
@@ -14289,12 +15274,19 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                                 <div class="text-xs font-semibold text-slate-800">${escapeHtml(p.resposta)}</div>
                             </div>`).join("")
                         : "";
-                    const origemBadge = comp.modo_origem === "IA_REVISADO"
-                        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[9px] font-extrabold uppercase">${SVG_ICO.sparkle}<span>IA + Revisão Campo</span></span>`
-                        : comp.modo_origem === "IA"
-                            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[9px] font-extrabold uppercase">${SVG_ICO.sparkle}<span>Gerado com IA</span></span>`
-                            : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 text-[9px] font-extrabold uppercase">${SVG_ICO.edit}<span>Manual</span></span>`;
-                    const pendentesSug = (Array.isArray(comp.acoes_sugeridas_ia) ? comp.acoes_sugeridas_ia : []).filter(a => !a.incorporada).length;
+                    const origemBadge = comp.modo_origem === "GRILLME_IA_REVISADO"
+                        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[9px] font-extrabold uppercase">${SVG_ICO.sparkle}<span>Entrevista Grill-Me + Revisão</span></span>`
+                        : comp.modo_origem === "GRILLME_IA"
+                            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[9px] font-extrabold uppercase">${SVG_ICO.sparkle}<span>Entrevista Grill-Me + Gemini</span></span>`
+                            : comp.modo_origem === "IA_REVISADO"
+                                ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[9px] font-extrabold uppercase">${SVG_ICO.sparkle}<span>Gemini + Revisão Campo</span></span>`
+                                : comp.modo_origem === "IA"
+                                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[9px] font-extrabold uppercase">${SVG_ICO.sparkle}<span>Gemini + Manuais</span></span>`
+                                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 text-[9px] font-extrabold uppercase">${SVG_ICO.edit}<span>Manual</span></span>`;
+                    const pendentesSugAcoes = (Array.isArray(comp.acoes_sugeridas_ia) ? comp.acoes_sugeridas_ia : []).filter(a => !a.incorporada).length;
+                    const pendentesSugMel = (Array.isArray(comp.melhorias_sugeridas_ia) ? comp.melhorias_sugeridas_ia : []).filter(m => !m.incorporada).length;
+                    const manuaisComp = Array.isArray(comp.manuais_consultados) ? comp.manuais_consultados : [];
+                    const entrevistaComp = Array.isArray(comp.entrevista_campo) ? comp.entrevista_campo : [];
                     const metaCriado = `Adicionada por ${comp.criado_por || "Supervisor"}${comp.criado_em ? ` em ${formatarDataCurtaAqf(comp.criado_em)}` : ""}`;
                     const metaEditado = comp.editado_por ? ` • Editado por ${comp.editado_por}${comp.editado_em ? ` em ${formatarDataCurtaAqf(comp.editado_em)}` : ""}` : "";
                     return `
@@ -14303,6 +15295,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                             <div class="flex flex-wrap items-center gap-2 min-w-0">
                                 <span class="px-2.5 py-0.5 rounded-full bg-indigo-700 text-white text-[10px] font-extrabold uppercase">COMPLEMENTO #${cIdx + 1}</span>
                                 ${origemBadge}
+                                ${comp.modelo_ia ? `<span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 font-mono text-[9px] font-bold">${escapeHtml(comp.modelo_ia)}</span>` : ""}
                                 <span class="text-[11px] font-semibold text-slate-600">${escapeHtml(metaCriado)}${escapeHtml(metaEditado)}</span>
                             </div>
                             ${podeEditarAnalise ? `
@@ -14311,10 +15304,31 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                                     <button type="button" onclick="excluirAnaliseComplementarAqf('${est.id}', '${comp.id}')" class="inline-flex items-center justify-center px-2 py-1 rounded-lg bg-white hover:bg-rose-100 text-slate-500 hover:text-rose-700 border border-slate-200 text-[10px] font-extrabold" title="Excluir análise complementar" aria-label="Excluir análise complementar">${SVG_ICO.trash}</button>
                                 </div>` : ""}
                         </div>
+                        ${manuaisComp.length ? `
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase text-emerald-800">${SVG_ICO.book}<span>Manuais lidos:</span></span>
+                                ${manuaisComp.map(m => `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">${escapeHtml(m.nome || "Manual")}${m.tem_pdf ? " (PDF)" : ""}</span>`).join("")}
+                            </div>` : ""}
                         ${comp.observacoes_campo ? `
                             <div class="p-2.5 rounded-xl bg-white border-l-4 border-indigo-500 text-[11px] font-semibold text-slate-700 leading-relaxed">
-                                <span class="text-[10px] font-extrabold uppercase text-indigo-800 mr-1.5">Observação de Campo:</span>${escapeHtml(comp.observacoes_campo)}
+                                <span class="text-[10px] font-extrabold uppercase text-indigo-800 mr-1.5">Relato de Campo do Supervisor:</span>${escapeHtml(comp.observacoes_campo)}
                             </div>` : ""}
+                        ${comp.sintese_campo_manuais ? `
+                            <div class="p-3 rounded-xl bg-slate-900/95 text-slate-100 border border-slate-700 text-[11px] font-medium leading-relaxed">
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-sky-400 mb-0.5">Síntese Técnica (Campo × Manuais OEM × OMs)</div>
+                                <div>${escapeHtml(comp.sintese_campo_manuais)}</div>
+                            </div>` : ""}
+                        ${entrevistaComp.length ? `
+                            <details class="p-3 rounded-xl bg-white border border-indigo-200/80 text-xs">
+                                <summary class="cursor-pointer font-extrabold text-indigo-900 text-[11px] select-none">Entrevista Técnica de Campo — Grill-Me (${entrevistaComp.length} evidência(s) validada(s) pelo Supervisor)</summary>
+                                <div class="mt-2.5 space-y-2">
+                                    ${entrevistaComp.map((q, qi) => `
+                                        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5">
+                                            <div class="text-[10px] font-extrabold uppercase text-indigo-700">P${qi + 1} • ${escapeHtml(q.categoria || "CAMPO")}: ${escapeHtml(q.pergunta)}</div>
+                                            <div class="text-[11px] font-semibold text-slate-800">${escapeHtml(q.resposta)}</div>
+                                        </div>`).join("")}
+                                </div>
+                            </details>` : ""}
                         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                             <div class="p-3.5 rounded-2xl bg-white/90 border border-slate-200 space-y-2">
                                 <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-800">Ishikawa Complementar #${cIdx + 1} (6M)</div>
@@ -14336,10 +15350,13 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                                 </div>
                             </div>
                         </div>
-                        ${podeEditarAnalise && pendentesSug > 0 ? `
+                        ${podeEditarAnalise && (pendentesSugAcoes > 0 || pendentesSugMel > 0) ? `
                             <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px]">
-                                <span class="font-bold text-emerald-900">${pendentesSug} ação(ões) 5W2H sugerida(s) pela IA ainda disponível(is) para incorporar ao Plano de Ação.</span>
-                                <button type="button" onclick="abrirModalEditarAnaliseComplementarAqf('${est.id}', '${comp.id}', true)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold">${SVG_ICO.plus}<span>Revisar / Incorporar Ações</span></button>
+                                <span class="font-bold text-emerald-900">${[
+                                    pendentesSugAcoes > 0 ? `${pendentesSugAcoes} ação(ões) 5W2H` : "",
+                                    pendentesSugMel > 0 ? `${pendentesSugMel} melhoria(s)` : ""
+                                ].filter(Boolean).join(" e ")} sugerida(s) pelo Gemini ainda disponível(is) para incorporar ao estudo.</span>
+                                <button type="button" onclick="abrirModalEditarAnaliseComplementarAqf('${est.id}', '${comp.id}', true)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold">${SVG_ICO.plus}<span>Revisar / Incorporar</span></button>
                             </div>` : ""}
                     </div>`;
                 }).join("");
@@ -14887,10 +15904,15 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                         ...est.analises_complementares.flatMap((c, ci) => {
                             const cIsh = c.ishikawa_6m || {};
                             const cPqs = c.cinco_porques || {};
+                            const cEnt = Array.isArray(c.entrevista_campo) ? c.entrevista_campo : [];
+                            const cMan = Array.isArray(c.manuais_consultados) ? c.manuais_consultados : [];
                             return [
                                 `### Complemento #${ci + 1} — ${cPqs.falha_dominante || c.falha_dominante || ""}`,
-                                `- Origem: ${c.modo_origem || "MANUAL"} | Adicionada por: ${c.criado_por || "Supervisor"}${c.criado_em ? ` em ${new Date(c.criado_em).toLocaleString("pt-BR")}` : ""}${c.editado_por ? ` | Editado por: ${c.editado_por}` : ""}`,
-                                ...(c.observacoes_campo ? [`- Observações de Campo: ${c.observacoes_campo}`] : []),
+                                `- Origem: ${c.modo_origem || "MANUAL"}${c.modelo_ia ? ` (${c.modelo_ia})` : ""} | Adicionada por: ${c.criado_por || "Supervisor"}${c.criado_em ? ` em ${new Date(c.criado_em).toLocaleString("pt-BR")}` : ""}${c.editado_por ? ` | Editado por: ${c.editado_por}` : ""}`,
+                                ...(cMan.length ? [`- Manuais Consultados: ${cMan.map(m => `${m.nome}${m.tem_pdf ? " (PDF)" : ""}`).join("; ")}`] : []),
+                                ...(c.observacoes_campo ? [`- Relato de Campo: ${c.observacoes_campo}`] : []),
+                                ...(c.sintese_campo_manuais ? [`- Síntese Técnica (Campo × Manuais × OMs): ${c.sintese_campo_manuais}`] : []),
+                                ...(cEnt.length ? [`**Entrevista Técnica de Campo (Grill-Me):**`, ...cEnt.map((q, qi) => `- P${qi + 1} [${q.categoria || "CAMPO"}] ${q.pergunta} -> **${q.resposta}**`)] : []),
                                 `**Ishikawa (6M):**`,
                                 `- MÁQUINA: ${cIsh.MAQUINA || "Sem evidências informadas."}`,
                                 `- MÃO DE OBRA: ${cIsh.MAO_DE_OBRA || "Sem evidências informadas."}`,
@@ -15048,12 +16070,25 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 ${(Array.isArray(est.analises_complementares) ? est.analises_complementares : []).map((c, ci) => {
                     const cIsh = c.ishikawa_6m || {};
                     const cPqs = c.cinco_porques || {};
-                    const origTxt = c.modo_origem === "IA_REVISADO" ? "IA + Revisão Campo" : (c.modo_origem === "IA" ? "Gerado com IA" : "Manual");
+                    const cEnt = Array.isArray(c.entrevista_campo) ? c.entrevista_campo : [];
+                    const cMan = Array.isArray(c.manuais_consultados) ? c.manuais_consultados : [];
+                    const origTxt = c.modo_origem === "GRILLME_IA_REVISADO"
+                        ? "Entrevista Grill-Me + Revisão"
+                        : c.modo_origem === "GRILLME_IA"
+                            ? "Entrevista Grill-Me + Gemini"
+                            : c.modo_origem === "IA_REVISADO"
+                                ? "Gemini + Revisão Campo"
+                                : c.modo_origem === "IA"
+                                    ? "Gemini + Manuais"
+                                    : "Manual";
                     return `
                 <div class="box" style="border-color:#818cf8;background:#eef2ff">
-                    <div class="sec-title" style="color:#312e81">3B.${ci + 1}. Análise Complementar de Campo — ${escapeHtml(origTxt)} <span style="font-weight:600;color:#475569;text-transform:none">(Por ${escapeHtml(c.criado_por || "Supervisor")}${c.criado_em ? ` em ${new Date(c.criado_em).toLocaleDateString("pt-BR")}` : ""})</span></div>
+                    <div class="sec-title" style="color:#312e81">3B.${ci + 1}. Análise Complementar de Campo — ${escapeHtml(origTxt)} <span style="font-weight:600;color:#475569;text-transform:none">(Por ${escapeHtml(c.criado_por || "Supervisor")}${c.criado_em ? ` em ${new Date(c.criado_em).toLocaleDateString("pt-BR")}` : ""}${c.modelo_ia ? ` • ${escapeHtml(c.modelo_ia)}` : ""})</span></div>
                     <div><strong>Falha Dominante:</strong> ${escapeHtml(cPqs.falha_dominante || c.falha_dominante || "")}</div>
-                    ${c.observacoes_campo ? `<div style="margin-top:3px;color:#334155"><strong>Observações de Campo:</strong> ${escapeHtml(c.observacoes_campo)}</div>` : ""}
+                    ${cMan.length ? `<div style="margin-top:3px;color:#065f46"><strong>Manuais Lidos pela IA:</strong> ${escapeHtml(cMan.map(m => `${m.nome}${m.tem_pdf ? " (PDF)" : ""}`).join("; "))}</div>` : ""}
+                    ${c.observacoes_campo ? `<div style="margin-top:3px;color:#334155"><strong>Relato de Campo:</strong> ${escapeHtml(c.observacoes_campo)}</div>` : ""}
+                    ${c.sintese_campo_manuais ? `<div style="margin-top:4px;padding:6px;background:#e0e7ff;border-left:3px solid #4338ca;border-radius:4px"><strong>Síntese Técnica (Campo × Manuais × OMs):</strong> ${escapeHtml(c.sintese_campo_manuais)}</div>` : ""}
+                    ${cEnt.length ? `<div style="margin-top:5px;font-weight:800;color:#312e81;font-size:10px;text-transform:uppercase">Entrevista Técnica de Campo (Grill-Me — ${cEnt.length} evidências):</div><ul>${cEnt.map(q => `<li><strong>[${escapeHtml(q.categoria || "CAMPO")}] ${escapeHtml(q.pergunta)}</strong> — ${escapeHtml(q.resposta)}</li>`).join("")}</ul>` : ""}
                     <div style="margin-top:5px;font-weight:800;color:#3730a3;font-size:10px;text-transform:uppercase">Ishikawa (6M) Complementar:</div>
                     <ul>${ISHIKAWA_CHAVES_ORDEM.map(k => `<li><strong>${escapeHtml(k)}:</strong> ${escapeHtml(cIsh[k] || "Sem evidências informadas.")}</li>`).join("")}</ul>
                     <div style="margin-top:5px;font-weight:800;color:#9f1239;font-size:10px;text-transform:uppercase">5 Porquês &amp; Causa Raiz:</div>
@@ -16612,6 +17647,22 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                         };
                         safeStorage.set("cepera_maestri_manuais_sp", JSON.stringify(manuaisSpCfg));
                         atualizarBadgesFontesManuaisAqf();
+                    }
+                }, () => {});
+            } catch (_) {}
+
+            // Sincroniza Cofre Gemini Compartilhado na Nuvem (ativa IA nos PCs/tablets dos supervisores sem expor a chave na tela)
+            try {
+                onSnapshot(refGeminiCofreCloud, snapDoc => {
+                    const data = (snapDoc && typeof snapDoc.exists === "function" && snapDoc.exists()) ? snapDoc.data() : null;
+                    if (data && typeof data === "object") {
+                        geminiCloudShareAtivo = data.compartilhada !== false;
+                        chaveGeminiNuvem = decodificarChaveGeminiNuvem(data);
+                        if (data.modelo_ok && !ultimoModeloGeminiOk) ultimoModeloGeminiOk = String(data.modelo_ok);
+                        carregarCofreIaLocal();
+                        if (typeof window.atualizarPainelFontesModalAnalise === "function" && !document.getElementById("modalAnaliseAqfEditor")?.hidden) {
+                            window.atualizarPainelFontesModalAnalise();
+                        }
                     }
                 }, () => {});
             } catch (_) {}
