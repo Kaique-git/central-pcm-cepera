@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Almoxarifado WMS — Central PCM Cepêra</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
@@ -65,10 +67,10 @@
         .nav-tab {
             display: inline-flex;
             align-items: center;
-            gap: 0.35rem;
-            padding: 0.5rem 0.72rem;
+            gap: 0.3rem;
+            padding: 0.46rem 0.62rem;
             border-radius: 0.875rem;
-            font-size: 0.75rem;
+            font-size: 0.7rem;
             font-weight: 800;
             color: #475569;
             background: transparent;
@@ -85,6 +87,20 @@
         }
         .alm-spin { animation: almSpin 0.9s linear infinite; }
         @keyframes almSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        /* Impressão Limpa de Etiquetas QR Code (Térmica ou A4) */
+        #printAreaQrLabels { display: none; }
+        @media print {
+            body > *:not(#printAreaQrLabels) { display: none !important; }
+            #printAreaQrLabels {
+                display: block !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                padding: 0;
+                margin: 0;
+            }
+            .qr-label-card { break-inside: avoid; page-break-inside: avoid; }
+        }
 
         /* Modo Totem Balcão */
         body.totem-mode .totem-hide { display: none !important; }
@@ -152,6 +168,10 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btnAbrirLeitorQrHeader" onclick="abrirLeitorQrAlm('AUTO')" class="btn-touch bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-xs py-1.5 px-3" title="Ler QR Code de peça ou prateleira via câmera ou scanner USB">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+                    <span>Ler QR</span>
+                </button>
                 <button type="button" id="btnToggleTotem" onclick="toggleModoTotemBalcao()" class="btn-touch bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs py-1.5 px-3" title="Alternar modo rápido para tablet fixo no balcão">
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                     <span id="lblToggleTotem">Modo Totem Balcão</span>
@@ -171,44 +191,53 @@
         </div>
 
         <!-- BARRA DE ABAS -->
-        <div class="totem-hide max-w-[1600px] mx-auto px-3 sm:px-5 pb-2.5 flex items-center gap-1.5 overflow-x-auto">
+        <div class="totem-hide max-w-[1600px] mx-auto px-3 sm:px-5 pb-2.5 flex items-center gap-1 overflow-x-auto">
             <button type="button" data-tab="pedido" onclick="switchAlmTab('pedido')" class="nav-tab active">
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                 <span>Pedir Peças</span>
                 <span id="badgeTabCarrinho" hidden class="hidden px-1.5 py-0.2 rounded-full bg-white/25 text-[10px] font-black">0</span>
             </button>
             <button type="button" data-tab="fila" onclick="switchAlmTab('fila')" class="nav-tab">
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                <span>Fila de Separação</span>
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                <span>Fila Separação</span>
                 <span id="badgeTabFila" class="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-black">0</span>
             </button>
             <button type="button" data-tab="estoque" onclick="switchAlmTab('estoque')" class="nav-tab">
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                <span>Estoque &amp; Endereços</span>
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                <span>Estoque</span>
                 <span id="badgeTabEstoque" class="px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700 text-[10px] font-black">0</span>
             </button>
+            <button type="button" data-tab="mapa3d" onclick="switchAlmTab('mapa3d')" class="nav-tab">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"/></svg>
+                <span>Mapa 3D</span>
+            </button>
+            <button type="button" id="tabBtnInventario" data-tab="inventario" onclick="switchAlmTab('inventario')" class="nav-tab">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+                <span>Inventário</span>
+                <span id="badgeTabInventario" class="px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700 text-[10px] font-black">0</span>
+            </button>
             <button type="button" data-tab="compras" onclick="switchAlmTab('compras')" class="nav-tab">
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                 <span>Compras &amp; Mín/Máx</span>
                 <span id="badgeTabScs" class="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-900 text-[10px] font-black">0</span>
             </button>
             <button type="button" id="tabBtnAprovacoes" data-tab="aprovacoes" onclick="switchAlmTab('aprovacoes')" class="nav-tab">
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <span>Aprovações</span>
                 <span id="badgeTabAprovacoes" class="px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700 text-[10px] font-black">0</span>
             </button>
             <button type="button" data-tab="sankhya" onclick="switchAlmTab('sankhya')" class="nav-tab">
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
-                <span>Catálogo Sankhya</span>
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+                <span>Sankhya</span>
                 <span id="badgeTabSankhya" class="px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700 text-[10px] font-black">0</span>
             </button>
             <button type="button" data-tab="movs" onclick="switchAlmTab('movs')" class="nav-tab">
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
                 <span>Movimentações</span>
             </button>
             <button type="button" id="tabBtnAdmin" data-tab="admin" onclick="switchAlmTab('admin')" class="nav-tab">
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                <span>Importação &amp; Admin Master</span>
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                <span>Admin Master</span>
             </button>
         </div>
     </header>
@@ -469,6 +498,10 @@
                         <p class="text-xs font-semibold text-slate-500">Consulta completa de saldos, reservas, limites Mín/Máx, fotos e localização normalizada.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="abrirModalEtiquetasLote()" class="btn-touch bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-xs py-2 px-3.5">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+                            <span>Etiquetas QR (Lote)</span>
+                        </button>
                         <button type="button" id="btnNovaPecaEstoque" onclick="abrirModalEditarPeca('')" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-xs py-2 px-3.5 shadow-2xs">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                             <span>Cadastrar Nova Peça</span>
@@ -670,6 +703,189 @@
                         <span id="movPaginaLabel" class="font-mono font-extrabold text-slate-700 px-2">1 / 1</span>
                         <button type="button" onclick="mudarPaginaMovs(1)" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 py-1.5 px-3 text-xs">Próxima</button>
                     </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== ABA: MAPA 3D INTERATIVO & EDITOR DE PLANTA ==================== -->
+        <section id="view-mapa3d" hidden class="hidden space-y-4">
+            <!-- Barra de Controle 3D & Busca Pulsante -->
+            <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="text-base sm:text-lg font-black text-slate-900">Mapa 3D do Almoxarifado &amp; Editor Visual de Ruas</h2>
+                            <span id="badgeMapa3dStats" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">0 estantes</span>
+                        </div>
+                        <p class="text-xs font-semibold text-slate-500">Arraste para rotacionar em 3D, use o scroll para zoom e clique em qualquer estante/prateleira para inspecionar peças ou gerar QR Code.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="setCameraPreset3d('PERSP')" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] py-1.5 px-3">Perspectiva 3D</button>
+                        <button type="button" onclick="setCameraPreset3d('TOP')" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] py-1.5 px-3">Planta 2D</button>
+                        <button type="button" onclick="zoomMapa3d(1.18)" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] py-1.5 px-2.5" title="Aproximar">Zoom +</button>
+                        <button type="button" onclick="zoomMapa3d(0.84)" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] py-1.5 px-2.5" title="Afastar">Zoom -</button>
+                        <button type="button" id="btnToggleEditor3d" onclick="toggleModoEditor3d()" class="btn-touch bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[11px] py-1.5 px-3">Modo Editor Planta</button>
+                    </div>
+                </div>
+
+                <!-- Busca de Peça + Seletor de Mapa de Calor -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="relative flex-1 min-w-[240px]">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <input id="mapa3dBuscaPeca" list="datalistEstoqueAlm" onkeydown="if(event.key==='Enter'){event.preventDefault(); localizarPecaInput3d();}" placeholder="Digite código Cepêra ou descrição para pulsar a gaveta exata em 3D..." class="input-clean pl-9 py-2 text-xs font-bold">
+                    </div>
+                    <button type="button" onclick="localizarPecaInput3d()" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-xs py-2 px-4 shadow-2xs">Localizar em 3D</button>
+                    <button type="button" onclick="limparAlvoMapa3d()" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs py-2 px-3">Limpar Alvo</button>
+                    <select id="mapa3dModoCalor" onchange="setModoCalor3d(this.value)" class="input-clean py-2 text-xs font-extrabold w-auto min-w-[235px]">
+                        <option value="PADRAO">Cores: 6 Áreas Oficiais Cepêra</option>
+                        <option value="CALOR_FALTAS">Mapa de Calor: Faltas / Zerados / Negativos</option>
+                        <option value="CALOR_EXCESSOS">Mapa de Calor: Excessos (&gt; Máximo)</option>
+                        <option value="CALOR_GIRO">Mapa de Calor: Giro &amp; Consumo</option>
+                    </select>
+                </div>
+
+                <!-- Barra do Editor Visual de Layout (visível quando Modo Editor ativo) -->
+                <div id="barraEditorLayout3d" hidden class="hidden p-3 rounded-2xl bg-indigo-50/80 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="font-extrabold text-indigo-950">Modo Editor de Planta Ativo — Adicione, edite, reposicione ruas/estantes ou auto-mapeie a partir do estoque real.</div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="abrirModalEstante3d('')" class="btn-touch bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] py-1.5 px-3">+ Nova Estante / Rua</button>
+                        <button type="button" onclick="autoMapearLayoutDoEstoque()" class="btn-touch bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[11px] py-1.5 px-3">Auto-Mapear do Estoque</button>
+                        <button type="button" id="btnSalvarLayout3d" onclick="salvarLayout3dNuvem()" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] py-1.5 px-3.5 shadow-2xs">Salvar Planta 3D na Nuvem</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Palco 3D + Painel Lateral de Inspeção -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+                <div class="xl:col-span-8 glass-card rounded-3xl p-3 space-y-2 relative overflow-hidden">
+                    <!-- Banner de Peça Localizada Pulsando -->
+                    <div id="bannerAlvo3d" hidden class="hidden p-3 rounded-2xl bg-emerald-900 text-white flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <span class="px-2 py-0.5 rounded-full bg-emerald-500/30 text-emerald-200 text-[10px] font-black uppercase">Localizador 3D Ativo</span>
+                            <div id="bannerAlvo3dTexto" class="font-black text-sm mt-0.5 truncate"></div>
+                        </div>
+                        <button type="button" onclick="limparAlvoMapa3d()" class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-extrabold text-[11px]">Fechar Alvo</button>
+                    </div>
+
+                    <div class="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-950" style="height: 540px;">
+                        <canvas id="canvasMapa3d" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+                        <!-- Legenda Flutuante -->
+                        <div id="legendaMapa3d" class="pointer-events-none absolute bottom-3 left-3 bg-slate-900/85 backdrop-blur-xs text-white rounded-xl px-3 py-2 text-[10px] font-bold border border-white/10 max-w-[92%] flex flex-wrap items-center gap-x-3 gap-y-1"></div>
+                        <div class="pointer-events-none absolute top-3 left-3 bg-slate-900/75 text-slate-200 rounded-xl px-2.5 py-1 text-[10px] font-bold border border-white/10">Arrastar = Orbitar 3D • Scroll = Zoom • Clique = Inspecionar</div>
+                    </div>
+                </div>
+
+                <!-- Drawer Lateral: Estante Selecionada & Peças -->
+                <div class="xl:col-span-4 glass-card rounded-3xl p-4 sm:p-5 space-y-3">
+                    <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                        <div class="min-w-0">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">Inspeção da Estante / Rua</span>
+                            <h3 id="drawer3dTitulo" class="text-sm sm:text-base font-black text-slate-900 truncate">Selecione uma estante no Mapa 3D</h3>
+                            <div id="drawer3dSub" class="text-[11px] font-semibold text-slate-500">Clique em qualquer bloco 3D ou localize uma peça acima.</div>
+                        </div>
+                        <div id="drawer3dAcoes" class="flex flex-wrap items-center gap-1 shrink-0"></div>
+                    </div>
+
+                    <div id="drawer3dKpis" class="grid grid-cols-3 gap-2 text-center text-xs"></div>
+
+                    <div id="drawer3dPecasLista" class="space-y-2 max-h-[400px] overflow-y-auto pr-1 text-xs">
+                        <div class="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-slate-500 font-bold">
+                            Clique em uma estante no Mapa 3D para listar as peças armazenadas, gerar etiqueta QR da prateleira ou pedir itens direto para a fila.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== ABA: MODO INVENTÁRIO / CONTAGEM CÍCLICA ==================== -->
+        <section id="view-inventario" hidden class="hidden space-y-4">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="glass-card rounded-2xl p-3.5 border border-sky-200 bg-sky-50/40">
+                    <div class="text-[10px] font-extrabold uppercase text-sky-700">Sessões em Andamento</div>
+                    <div id="kpiInvAbertos" class="text-2xl font-black font-mono text-sky-800 mt-0.5">0</div>
+                </div>
+                <div class="glass-card rounded-2xl p-3.5 border border-emerald-200 bg-emerald-50/40">
+                    <div class="text-[10px] font-extrabold uppercase text-emerald-700">Inventários Concluídos</div>
+                    <div id="kpiInvConcluidos" class="text-2xl font-black font-mono text-emerald-700 mt-0.5">0</div>
+                </div>
+                <div class="glass-card rounded-2xl p-3.5 border border-slate-200">
+                    <div class="text-[10px] font-extrabold uppercase text-slate-500">Peças já Inventariadas</div>
+                    <div id="kpiInvPecasAud" class="text-2xl font-black font-mono text-slate-900 mt-0.5">0</div>
+                </div>
+                <div class="glass-card rounded-2xl p-3.5 border border-rose-200 bg-rose-50/40">
+                    <div class="text-[10px] font-extrabold uppercase text-rose-700">Saldos Negativos p/ Regularizar</div>
+                    <div id="kpiInvNegativos" class="text-2xl font-black font-mono text-rose-700 mt-0.5">0</div>
+                </div>
+            </div>
+
+            <!-- Lista de Sessões de Inventário -->
+            <div id="invListaWrap" class="glass-card rounded-3xl p-4 sm:p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-black text-slate-900">Modo Inventário &amp; Contagem Cíclica</h2>
+                        <p class="text-xs font-semibold text-slate-500">Realize contagens abertas ou cegas por Área, Rua ou Saldos Negativos, concilie divergências no estoque com trilha imutável e notifique o PCM automaticamente.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="btnInvRapidoNegativos" onclick="abrirModalNovoInventario('NEGATIVOS')" class="btn-touch bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs py-2 px-3.5">Regularizar Saldos Negativos</button>
+                        <button type="button" id="btnNovoInventario" onclick="abrirModalNovoInventario('')" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-xs py-2 px-4 shadow-2xs">+ Nova Contagem Cíclica</button>
+                    </div>
+                </div>
+                <div id="listaSessoesInventario" class="space-y-3"></div>
+            </div>
+
+            <!-- Workspace Ativo de Contagem Cíclica -->
+            <div id="invWorkspaceAtivo" hidden class="hidden glass-card rounded-3xl p-4 sm:p-5 space-y-4">
+                <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span id="invWsModoBadge" class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-[10px] font-extrabold uppercase">Contagem Aberta</span>
+                            <span id="invWsStatusBadge" class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 text-[10px] font-extrabold uppercase">EM ANDAMENTO</span>
+                        </div>
+                        <h3 id="invWsTitulo" class="text-base font-black text-slate-900">Sessão de Inventário</h3>
+                        <div id="invWsResumo" class="text-xs font-semibold text-slate-500"></div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="abrirLeitorQrAlm('INVENTARIO')" class="btn-touch bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-xs py-1.5 px-3">Bipar QR</button>
+                        <button type="button" id="btnSalvarProgressoInv" onclick="salvarProgressoInventario(false)" class="btn-touch bg-sky-600 hover:bg-sky-700 text-white text-xs py-1.5 px-3">Salvar Progresso</button>
+                        <button type="button" onclick="exportarInventarioCsv()" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs py-1.5 px-3">Exportar CSV</button>
+                        <button type="button" id="btnFinalizarInv" onclick="finalizarConciliarInventario()" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-xs py-1.5 px-3.5 shadow-2xs">Finalizar &amp; Conciliar</button>
+                        <button type="button" onclick="fecharWorkspaceInventario()" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs py-1.5 px-3">Voltar</button>
+                    </div>
+                </div>
+
+                <!-- Barra de Progresso + Filtros -->
+                <div class="space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+                        <span id="invWsProgTxt" class="text-slate-700">0 / 0 contados</span>
+                        <span id="invWsDivTxt" class="text-amber-800">0 divergências</span>
+                    </div>
+                    <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                        <div id="invWsProgBar" class="h-full bg-emerald-600 rounded-full transition-all" style="width:0%"></div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <input id="invWsBusca" type="search" oninput="renderWorkspaceInventario()" placeholder="Filtrar peça da sessão por código, descrição ou rua..." class="input-clean py-2 text-xs flex-1 min-w-[200px]">
+                        <select id="invWsFiltro" onchange="renderWorkspaceInventario()" class="input-clean py-2 text-xs font-extrabold w-auto">
+                            <option value="TODOS">Todos os Itens</option>
+                            <option value="NAO_CONTADOS">Falta Contar</option>
+                            <option value="DIVERGENTES">Somente Divergentes</option>
+                            <option value="CONFORMES">Conformes</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                    <table class="w-full text-left border-collapse text-xs min-w-[820px]">
+                        <thead>
+                            <tr class="bg-slate-100 text-[10px] font-extrabold uppercase text-slate-600">
+                                <th class="py-2.5 px-3">Peça &amp; Endereço</th>
+                                <th class="py-2.5 px-3 text-right">Saldo Sistema</th>
+                                <th class="py-2.5 px-3 text-center">Qtd Física Contada</th>
+                                <th class="py-2.5 px-3 text-right">Divergência</th>
+                                <th class="py-2.5 px-3">Observação</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyInvItens" class="divide-y divide-slate-100 bg-white"></tbody>
+                    </table>
                 </div>
             </div>
         </section>
@@ -1502,6 +1718,193 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL: LEITOR QR CODE (CÂMERA + SCANNER USB) ==================== -->
+    <div id="modalLeitorQrAlm" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-[94] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-indigo-700">Leitor QR Code &amp; Código de Barras</span>
+                    <h3 class="text-base font-black text-slate-900">Escanear Peça ou Prateleira</h3>
+                </div>
+                <button type="button" onclick="fecharLeitorQrAlm()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <label class="font-extrabold text-slate-600">Ação ao ler código:</label>
+                <select id="qrAcaoDestino" class="input-clean py-1.5 text-xs font-extrabold w-auto min-w-[200px]">
+                    <option value="AUTO">Automático (conforme aba atual)</option>
+                    <option value="PEDIDO">Adicionar ao Carrinho de Pedido</option>
+                    <option value="FICHA">Abrir Ficha / Editar Peça</option>
+                    <option value="MAPA3D">Localizar Pulsando no Mapa 3D</option>
+                    <option value="INVENTARIO">Focar na Contagem de Inventário</option>
+                </select>
+            </div>
+
+            <div class="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-300 aspect-video flex items-center justify-center">
+                <video id="qrVideoEl" playsinline muted class="w-full h-full object-cover"></video>
+                <canvas id="qrScanCanvas" class="hidden"></canvas>
+                <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <div class="w-44 h-44 rounded-2xl border-2 border-emerald-400 shadow-[0_0_0_9999px_rgba(15,23,42,0.45)]"></div>
+                </div>
+                <div id="qrCameraStatus" class="absolute bottom-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-slate-900/85 text-white text-[11px] font-bold">Iniciando câmera...</div>
+            </div>
+
+            <form onsubmit="processarQrManualSubmit(event)" class="space-y-2 text-xs">
+                <label class="text-[10px] font-extrabold uppercase text-slate-500 block">Ou bipe com Leitor USB / digite o código Cepêra ou payload QR:</label>
+                <div class="flex gap-2">
+                    <input id="qrManualInput" type="text" placeholder="Ex: ALM:PECA:1500236 ou 1500236" class="input-clean py-2 text-xs font-mono font-bold flex-1">
+                    <button type="submit" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-xs px-4">Ler Código</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: ETIQUETAS QR CODE (TÉRMICA / A4) ==================== -->
+    <div id="modalEtiquetasQr" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-xs z-[92] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-4xl rounded-3xl p-5 shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col gap-3">
+            <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700">Impressão de Etiquetas QR Code • ISO 18004</span>
+                    <h3 id="qrModalTitulo" class="text-base font-black text-slate-900">Etiquetas QR Code</h3>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="qrFormatoImpressao" onchange="renderPreviewEtiquetasQr()" class="input-clean py-1.5 text-xs font-extrabold w-auto">
+                        <option value="A4">Folha A4 (Grade 3 colunas)</option>
+                        <option value="TERMICA">Etiqueta Térmica (60 × 40 mm)</option>
+                    </select>
+                    <button type="button" onclick="imprimirEtiquetasQr()" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-xs py-1.5 px-4 shadow-2xs">Imprimir Etiquetas</button>
+                    <button type="button" onclick="fecharModalAlm('modalEtiquetasQr')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div id="qrLabelsPreviewGrid" class="flex-1 overflow-y-auto p-3 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: NOVA SESSÃO DE INVENTÁRIO CÍCLICO ==================== -->
+    <div id="modalNovoInventario" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[85] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto space-y-4">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700">Auditoria Física • Contagem Cíclica</span>
+                    <h2 class="text-base font-black text-slate-900">Iniciar Nova Sessão de Inventário</h2>
+                </div>
+                <button type="button" onclick="fecharModalAlm('modalNovoInventario')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form onsubmit="criarSessaoInventarioSubmit(event)" class="space-y-3 text-xs">
+                <div>
+                    <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Nome da Contagem *</label>
+                    <input id="invNovoNome" type="text" required placeholder="Ex: Contagem Cíclica — Área 4 Rolamentos" class="input-clean py-2 text-xs font-bold">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Escopo da Contagem *</label>
+                        <select id="invNovoEscopo" onchange="atualizarPreviewNovoInventario()" class="input-clean py-2 text-xs font-extrabold">
+                            <option value="AREA">Por Área Oficial</option>
+                            <option value="NEGATIVOS">Saldos Negativos (Regularização)</option>
+                            <option value="CRITICOS">Itens Críticos / Abaixo Mínimo</option>
+                            <option value="SEM_ENDERECO">Itens Sem Endereço</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Modo de Contagem *</label>
+                        <select id="invNovoModo" class="input-clean py-2 text-xs font-extrabold">
+                            <option value="CEGA">Contagem Cega (oculta saldo do sistema)</option>
+                            <option value="ABERTA">Contagem Aberta (mostra saldo do sistema)</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="invNovoAreaWrap" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Área Oficial</label>
+                        <select id="invNovoArea" onchange="atualizarPreviewNovoInventario()" class="input-clean py-2 text-xs font-bold"></select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Filtrar Rua Específica (Opcional)</label>
+                        <input id="invNovoRua" type="text" oninput="atualizarPreviewNovoInventario()" placeholder="Ex: RUA 01 (vazio = toda área)" class="input-clean py-2 text-xs font-mono font-bold">
+                    </div>
+                </div>
+                <div id="invNovoPreview" class="p-3 rounded-2xl bg-slate-50 border border-slate-200 font-bold text-slate-700"></div>
+                <div class="flex gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="fecharModalAlm('modalNovoInventario')" class="btn-touch bg-slate-100 text-slate-700 flex-1 text-xs">Cancelar</button>
+                    <button type="submit" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white flex-1 text-xs shadow-sm">Iniciar Contagem</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: ADICIONAR / EDITAR ESTANTE NO MAPA 3D ==================== -->
+    <div id="modalEditarEstante3d" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[86] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto space-y-4">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-indigo-700">Editor Visual de Layout 3D</span>
+                    <h2 id="est3dModalTitulo" class="text-base font-black text-slate-900">Configurar Estante / Rua</h2>
+                </div>
+                <button type="button" onclick="fecharModalAlm('modalEditarEstante3d')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form onsubmit="salvarEstante3dSubmit(event)" class="space-y-3 text-xs">
+                <input type="hidden" id="est3dId">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Área Oficial *</label>
+                        <select id="est3dArea" required class="input-clean py-2 text-xs font-bold"></select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Rua / Corredor *</label>
+                        <input id="est3dRua" type="text" required placeholder="Ex: RUA 01" class="input-clean py-2 text-xs font-mono font-black">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div>
+                        <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Prédios (Colunas)</label>
+                        <input id="est3dPredios" type="number" min="1" max="14" value="5" class="input-clean py-2 text-xs font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Níveis (Altura)</label>
+                        <input id="est3dNiveis" type="number" min="1" max="8" value="4" class="input-clean py-2 text-xs font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Posição X</label>
+                        <input id="est3dX" type="number" step="0.5" value="0" class="input-clean py-2 text-xs font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Posição Z</label>
+                        <input id="est3dZ" type="number" step="0.5" value="0" class="input-clean py-2 text-xs font-mono font-bold">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Orientação</label>
+                        <select id="est3dOrient" class="input-clean py-2 text-xs font-bold">
+                            <option value="H">Horizontal (Eixo X)</option>
+                            <option value="V">Vertical (Eixo Z)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Rótulo Visual (Opcional)</label>
+                        <input id="est3dLabel" type="text" placeholder="Ex: Eletroeletrônicos R1" class="input-clean py-2 text-xs">
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" id="btnExcluirEst3d" hidden onclick="excluirEstante3dAtual()" class="hidden btn-touch bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs">Excluir Estante</button>
+                    <div class="flex gap-2 flex-1 justify-end">
+                        <button type="button" onclick="fecharModalAlm('modalEditarEstante3d')" class="btn-touch bg-slate-100 text-slate-700 text-xs px-4">Cancelar</button>
+                        <button type="submit" class="btn-touch bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-5">Aplicar na Planta 3D</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="printAreaQrLabels"></div>
     <div id="toastContainer"></div>
 
     <script type="module">
@@ -1530,10 +1933,12 @@
         const colMovs = collection(db, "alm_movimentacoes");
         const colScs = collection(db, "alm_solicitacoes_compra");
         const colAprovacoes = collection(db, "alm_aprovacoes");
+        const colInventarios = collection(db, "alm_inventarios");
         const colSankhyaChunks = collection(db, "alm_catalogo_sankhya_chunks");
         const refCatalogoMeta = doc(db, "alm_config", "catalogo_meta");
         const refGovernanca = doc(db, "alm_config", "governanca");
         const refNotifAlm = doc(db, "alm_config", "notificacoes");
+        const refLayout3d = doc(db, "alm_config", "layout_3d");
 
         const colLinhas = collection(db, "ob_linhas");
         const colFunc = collection(db, "ir_funcionarios");
@@ -1658,6 +2063,21 @@
         let movsList = [];
         let scsList = [];
         let aprovacoesList = [];
+        let inventariosList = [];
+        let invAtivoId = "";
+        let layout3dEstantes = [];
+        let layout3dCarregadoCloud = false;
+        let mapa3dEditorAtivo = false;
+        let mapa3dModoCalor = "PADRAO";
+        let mapa3dSelecionadaId = "";
+        let mapa3dAlvoPeca = null; // { codigo, titulo, estanteId, predioIdx, nivelIdx, localizacao_fmt }
+        let mapa3dCam = { yaw: -0.62, pitch: 0.56, zoom: 0.82, panX: 0, panY: 42 };
+        let mapa3dHitBoxes = [];
+        let mapa3dRafId = null;
+        let mapa3dCanvasBound = false;
+        let qrModalItens = [];
+        let qrCameraStream = null;
+        let qrScanRafId = null;
         let sankhyaCatalogo = [];
         let sankhyaMeta = { versao: "", total: 0, atualizado_em: "" };
         let linhasArvore = [];
@@ -1973,6 +2393,12 @@
                 tabAprov.classList.toggle("hidden", !podeVerAprov);
                 tabAprov.toggleAttribute("hidden", !podeVerAprov);
             }
+            const podeVerInv = isAdm || isAlm || temPermissaoAlm("executar_inventario");
+            const tabInv = document.getElementById("tabBtnInventario");
+            if (tabInv) {
+                tabInv.classList.toggle("hidden", !podeVerInv);
+                tabInv.toggleAttribute("hidden", !podeVerInv);
+            }
 
             const btnSd = document.getElementById("btnSaidaDiretaBalcao");
             if (btnSd) btnSd.classList.toggle("hidden", !temPermissaoAlm("saida_direta_balcao"));
@@ -1982,6 +2408,8 @@
             if (btnNovaSc) btnNovaSc.classList.toggle("hidden", !temPermissaoAlm("entrada_sc"));
             const btnSync = document.getElementById("btnSyncSankhyaCsv");
             if (btnSync) btnSync.classList.toggle("hidden", !temPermissaoAlm("sincronizar_sankhya"));
+            const btnEdit3d = document.getElementById("btnToggleEditor3d");
+            if (btnEdit3d) btnEdit3d.classList.toggle("hidden", !temPermissaoAlm("editar_layout_3d"));
 
             const badgeMaster = document.getElementById("badgeAdminMasterStatus");
             const btnMaster = document.getElementById("btnToggleMasterAlm");
@@ -2040,8 +2468,12 @@
                 showToast("Acesso restrito ao PCM e Almoxarifado.", "error");
                 return;
             }
+            if (tab === "inventario" && !temPermissaoAlm("executar_inventario") && !isAdminRole(usuarioLogado?.role) && !isAlmoxRole(usuarioLogado?.role)) {
+                showToast("Acesso restrito ao PCM e Almoxarifado.", "error");
+                return;
+            }
             currentTab = tab;
-            ["pedido", "fila", "estoque", "compras", "aprovacoes", "sankhya", "movs", "admin"].forEach(t => {
+            ["pedido", "fila", "estoque", "mapa3d", "inventario", "compras", "aprovacoes", "sankhya", "movs", "admin"].forEach(t => {
                 const sec = document.getElementById(`view-${t}`);
                 if (sec) {
                     sec.classList.toggle("hidden", t !== tab);
@@ -2051,6 +2483,10 @@
             document.querySelectorAll(".nav-tab").forEach(btn => {
                 btn.classList.toggle("active", btn.dataset.tab === tab);
             });
+            if (tab !== "mapa3d" && mapa3dRafId) {
+                cancelAnimationFrame(mapa3dRafId);
+                mapa3dRafId = null;
+            }
             renderAbaAtual();
         };
 
@@ -2058,6 +2494,8 @@
             if (currentTab === "pedido") { renderListaPecasPedido(); renderCarrinhoPedido(); renderMeusPedidos(); }
             else if (currentTab === "fila") renderFilaSeparacao();
             else if (currentTab === "estoque") renderTabelaEstoque();
+            else if (currentTab === "mapa3d") iniciarOuAtualizarMapa3d();
+            else if (currentTab === "inventario") renderTelaInventario();
             else if (currentTab === "compras") { renderListaScs(); renderDashboardMinMax(); }
             else if (currentTab === "aprovacoes") renderFilaAprovacoes();
             else if (currentTab === "sankhya") renderTabelaSankhya();
@@ -2274,6 +2712,7 @@
                                 <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono font-extrabold">Cód: ${escapeHtml(it.codigo)}</span>
                                 <span>${escapeHtml(it.area || "")}</span>
                                 <span class="font-mono text-indigo-700">${escapeHtml(it.localizacao_fmt || "SEM ENDEREÇO")}</span>
+                                ${!isItemSemEndereco(it) ? `<button type="button" onclick="localizarPecaNoMapa3D('${escapeHtml(it.codigo)}')" class="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-extrabold text-[9px]">Ver 3D</button>` : ""}
                             </div>
                         </div>
                     </div>
@@ -3010,6 +3449,8 @@
                     <td class="py-2.5 px-3"><span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-extrabold ${st.cls}">${escapeHtml(st.label)}</span></td>
                     <td class="py-2.5 px-3 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-1">
+                            ${!isItemSemEndereco(it) ? `<button type="button" onclick="localizarPecaNoMapa3D('${escapeHtml(it.codigo)}')" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold" title="Localizar pulsando no Mapa 3D">3D</button>` : ""}
+                            <button type="button" onclick="abrirModalEtiquetaPeca('${escapeHtml(it.codigo)}')" class="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-[10px] font-extrabold" title="Gerar Etiqueta QR Code">QR</button>
                             ${isAdm && it.status_cadastro === "PENDENTE_VALIDACAO_PCM" ? `<button type="button" onclick="aprovarCadastroPecaPcm('${escapeHtml(it.codigo)}')" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold">Validar PCM</button>` : ""}
                             ${podeEdit ? `<button type="button" onclick="abrirModalEditarPeca('${escapeHtml(it.codigo)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-900 text-[10px] font-extrabold">Editar</button>` : ""}
                         </div>
@@ -5126,6 +5567,1219 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
             await window.enviarRelatorioMovsAgora(true);
         }
 
+        // ================= FASE 3: MAPA 3D INTERATIVO, MAPA DE CALOR & EDITOR DE PLANTA =================
+        const CORES_AREA_3D = {
+            "ÁREA 1 - GERAL": { base: "#059669", top: "#34d399", side: "#047857", floor: "rgba(16,185,129,0.16)" },
+            "ÁREA 2 - LUBRIFICANTES": { base: "#d97706", top: "#fbbf24", side: "#b45309", floor: "rgba(245,158,11,0.16)" },
+            "ÁREA 3 - ELETROELETRÔNICOS": { base: "#2563eb", top: "#60a5fa", side: "#1d4ed8", floor: "rgba(59,130,246,0.16)" },
+            "ÁREA 4 - ROLAMENTOS": { base: "#7c3aed", top: "#a78bfa", side: "#6d28d9", floor: "rgba(139,92,246,0.16)" },
+            "ÁREA 5 - MEZANINO": { base: "#0891b2", top: "#22d3ee", side: "#0e7490", floor: "rgba(6,182,212,0.16)" },
+            "ÁREA 6 - PINTURA": { base: "#db2777", top: "#f472b6", side: "#be185d", floor: "rgba(236,72,153,0.16)" }
+        };
+
+        function extrairNumeroParte(str) {
+            const m = String(str || "").match(/(\d+)/);
+            return m ? parseInt(m[1], 10) : 1;
+        }
+
+        function gerarLayoutPadraoDoEstoque() {
+            const grupos = new Map();
+            estoqueList.forEach(it => {
+                if (it.status_cadastro === "ARQUIVADO") return;
+                const area = normalizarAreaOficial(it.area);
+                const rua = normalizarParteEndereco(it.rua, "RUA");
+                if (!rua) return;
+                const key = `${area}__${rua}`;
+                if (!grupos.has(key)) grupos.set(key, { area, rua, maxP: 4, maxN: 4, count: 0 });
+                const g = grupos.get(key);
+                g.count++;
+                const p = extrairNumeroParte(it.predio);
+                const n = extrairNumeroParte(it.nivel);
+                if (p > g.maxP && p <= 12) g.maxP = p;
+                if (n > g.maxN && n <= 8) g.maxN = n;
+            });
+
+            // Garante pelo menos 1 estante por área oficial mesmo se estoque vazio
+            AREAS_OFICIAIS.forEach(ar => {
+                const tem = [...grupos.values()].some(g => g.area === ar);
+                if (!tem) grupos.set(`${ar}__RUA 01`, { area: ar, rua: "RUA 01", maxP: 4, maxN: 4, count: 0 });
+            });
+
+            const estantes = [];
+            const porArea = new Map();
+            AREAS_OFICIAIS.forEach(ar => porArea.set(ar, []));
+            grupos.forEach(g => {
+                if (!porArea.has(g.area)) porArea.set(g.area, []);
+                porArea.get(g.area).push(g);
+            });
+
+            let areaIdx = 0;
+            porArea.forEach((ruas, area) => {
+                ruas.sort((a, b) => a.rua.localeCompare(b.rua, "pt-BR"));
+                const colZone = areaIdx % 3;
+                const rowZone = Math.floor(areaIdx / 3);
+                const baseX = (colZone - 1) * 10.5;
+                const baseZ = (rowZone - 0.5) * 11.0;
+                const zStep = 2.6;
+                const zOffset = ((ruas.length - 1) * zStep) / 2;
+                ruas.forEach((r, rIdx) => {
+                    estantes.push({
+                        id: `est_${hashDeterministicoCurto(`${area}_${r.rua}`)}`,
+                        area,
+                        rua: r.rua,
+                        label: `${area.split("-")[0].trim()} • ${r.rua}`,
+                        predios: Math.max(2, Math.min(10, r.maxP || 4)),
+                        niveis: Math.max(2, Math.min(6, r.maxN || 4)),
+                        x: Number(baseX.toFixed(1)),
+                        z: Number((baseZ + rIdx * zStep - zOffset).toFixed(1)),
+                        orient: "H"
+                    });
+                });
+                areaIdx++;
+            });
+            return estantes;
+        }
+
+        function garantirLayout3dInicializado() {
+            if (!layout3dEstantes.length) {
+                layout3dEstantes = gerarLayoutPadraoDoEstoque();
+            }
+        }
+
+        function getPecasDaEstante3d(est) {
+            if (!est) return [];
+            const aNorm = normKey(est.area);
+            const rNorm = normKey(normalizarParteEndereco(est.rua, "RUA"));
+            return estoqueList.filter(it => {
+                if (it.status_cadastro === "ARQUIVADO") return false;
+                return normKey(normalizarAreaOficial(it.area)) === aNorm && normKey(normalizarParteEndereco(it.rua, "RUA")) === rNorm;
+            });
+        }
+
+        function calcularMetricasEstante3d(est) {
+            const pecas = getPecasDaEstante3d(est);
+            let faltas = 0, excessos = 0, giro = 0;
+            const codSet = new Set();
+            pecas.forEach(p => {
+                codSet.add(p.codigo);
+                const sit = calcularSituacaoPeca(p);
+                if (sit.codigo === "FALTA" || sit.codigo === "ZERADO" || sit.codigo === "NEGATIVO") faltas++;
+                if (sit.codigo === "EXCESSO") excessos++;
+            });
+            if (codSet.size) {
+                movsList.forEach(m => {
+                    if (m.codigo && codSet.has(m.codigo)) giro += Math.abs(Number(m.quantidade || 1));
+                });
+            }
+            return { pecas, total: pecas.length, faltas, excessos, giro };
+        }
+
+        function getCoresEstante3d(est, met) {
+            if (mapa3dModoCalor === "CALOR_FALTAS") {
+                if (met.faltas >= 3) return { base: "#dc2626", top: "#f87171", side: "#991b1b" };
+                if (met.faltas >= 1) return { base: "#ea580c", top: "#fb923c", side: "#9a3412" };
+                if (met.total === 0) return { base: "#475569", top: "#64748b", side: "#334155" };
+                return { base: "#15803d", top: "#4ade80", side: "#166534" };
+            }
+            if (mapa3dModoCalor === "CALOR_EXCESSOS") {
+                if (met.excessos >= 3) return { base: "#d97706", top: "#fbbf24", side: "#92400e" };
+                if (met.excessos >= 1) return { base: "#eab308", top: "#fde047", side: "#a16207" };
+                return { base: "#334155", top: "#64748b", side: "#1e293b" };
+            }
+            if (mapa3dModoCalor === "CALOR_GIRO") {
+                if (met.giro >= 40) return { base: "#e11d48", top: "#fb7185", side: "#9f1239" };
+                if (met.giro >= 10) return { base: "#0284c7", top: "#38bdf8", side: "#0369a1" };
+                return { base: "#334155", top: "#64748b", side: "#1e293b" };
+            }
+            return CORES_AREA_3D[est.area] || CORES_AREA_3D["ÁREA 1 - GERAL"];
+        }
+
+        function project3DPoint(wx, wy, wz, w, h) {
+            const cy = Math.cos(mapa3dCam.yaw), sy = Math.sin(mapa3dCam.yaw);
+            const cp = Math.cos(mapa3dCam.pitch), sp = Math.sin(mapa3dCam.pitch);
+            const rx = wx * cy - wz * sy;
+            const rz = wx * sy + wz * cy;
+            const ry = wy * cp - rz * sp;
+            const rz2 = wy * sp + rz * cp;
+            const fov = 720 * mapa3dCam.zoom;
+            const dist = 34;
+            const depth = Math.max(4, dist + rz2);
+            const scale = fov / depth;
+            return {
+                x: w / 2 + mapa3dCam.panX + rx * scale,
+                y: h / 2 + mapa3dCam.panY - ry * scale,
+                depth,
+                scale
+            };
+        }
+
+        function desenharFace3D(ctx, pts, fill, stroke = "rgba(15,23,42,0.45)", lw = 1) {
+            ctx.beginPath();
+            pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+            ctx.closePath();
+            ctx.fillStyle = fill;
+            ctx.fill();
+            if (stroke) {
+                ctx.strokeStyle = stroke;
+                ctx.lineWidth = lw;
+                ctx.stroke();
+            }
+        }
+
+        function desenharCubo3D(ctx, cx, cy, cz, sx, sy, sz, cores, w, h, stroke = "rgba(15,23,42,0.5)") {
+            const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+            const v = [
+                project3DPoint(cx - hx, cy - hy, cz - hz, w, h),
+                project3DPoint(cx + hx, cy - hy, cz - hz, w, h),
+                project3DPoint(cx + hx, cy - hy, cz + hz, w, h),
+                project3DPoint(cx - hx, cy - hy, cz + hz, w, h),
+                project3DPoint(cx - hx, cy + hy, cz - hz, w, h),
+                project3DPoint(cx + hx, cy + hy, cz - hz, w, h),
+                project3DPoint(cx + hx, cy + hy, cz + hz, w, h),
+                project3DPoint(cx - hx, cy + hy, cz + hz, w, h)
+            ];
+            const faces = [
+                { pts: [v[4], v[5], v[6], v[7]], fill: cores.top, d: (v[4].depth + v[5].depth + v[6].depth + v[7].depth) / 4 },
+                { pts: [v[0], v[1], v[5], v[4]], fill: cores.base, d: (v[0].depth + v[1].depth + v[5].depth + v[4].depth) / 4 },
+                { pts: [v[2], v[3], v[7], v[6]], fill: cores.base, d: (v[2].depth + v[3].depth + v[7].depth + v[6].depth) / 4 },
+                { pts: [v[1], v[2], v[6], v[5]], fill: cores.side, d: (v[1].depth + v[2].depth + v[6].depth + v[5].depth) / 4 },
+                { pts: [v[3], v[0], v[4], v[7]], fill: cores.side, d: (v[3].depth + v[0].depth + v[4].depth + v[7].depth) / 4 }
+            ];
+            faces.sort((a, b) => b.d - a.d);
+            // Desenha as 3 faces voltadas para a câmera
+            faces.slice(2).forEach(f => desenharFace3D(ctx, f.pts, f.fill, stroke, 1));
+            const xs = v.map(p => p.x), ys = v.map(p => p.y);
+            return {
+                minX: Math.min(...xs), maxX: Math.max(...xs),
+                minY: Math.min(...ys), maxY: Math.max(...ys),
+                topCenter: project3DPoint(cx, cy + hy + 0.15, cz, w, h)
+            };
+        }
+
+        function renderLegendaMapa3d() {
+            const el = document.getElementById("legendaMapa3d");
+            if (!el) return;
+            if (mapa3dModoCalor === "CALOR_FALTAS") {
+                el.innerHTML = `
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-red-600 inline-block"></span>Crítico (3+ faltas/neg.)</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-orange-500 inline-block"></span>Atenção (1-2 faltas)</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-600 inline-block"></span>Estoque OK</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-slate-500 inline-block"></span>Sem peças alocadas</span>`;
+            } else if (mapa3dModoCalor === "CALOR_EXCESSOS") {
+                el.innerHTML = `
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span>Alto Excesso (3+ itens)</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-yellow-400 inline-block"></span>Excesso Moderado</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-slate-600 inline-block"></span>Dentro do Máximo</span>`;
+            } else if (mapa3dModoCalor === "CALOR_GIRO") {
+                el.innerHTML = `
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-rose-600 inline-block"></span>Alto Giro (40+ movs)</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500 inline-block"></span>Giro Médio (10-39)</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-slate-600 inline-block"></span>Baixo Giro</span>`;
+            } else {
+                el.innerHTML = AREAS_OFICIAIS.map(ar => {
+                    const c = CORES_AREA_3D[ar]?.top || "#34d399";
+                    return `<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:${c}"></span>${escapeHtml(ar.replace("ÁREA ", "A"))}</span>`;
+                }).join("");
+            }
+        }
+
+        function renderMapa3dFrame(ts = 0) {
+            const canvas = document.getElementById("canvasMapa3d");
+            if (!canvas || currentTab !== "mapa3d") return;
+            const dpr = Math.min(2, window.devicePixelRatio || 1);
+            const rect = canvas.getBoundingClientRect();
+            const w = Math.max(320, Math.round(rect.width || 900));
+            const h = Math.max(300, Math.round(rect.height || 540));
+            if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+                canvas.width = w * dpr;
+                canvas.height = h * dpr;
+            }
+            const ctx = canvas.getContext("2d");
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // Fundo industrial escuro elegante
+            const grad = ctx.createLinearGradient(0, 0, 0, h);
+            grad.addColorStop(0, "#0b1120");
+            grad.addColorStop(1, "#111c33");
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Piso / Grade 3D
+            ctx.strokeStyle = "rgba(148,163,184,0.12)";
+            ctx.lineWidth = 1;
+            const gridLim = 16;
+            for (let g = -gridLim; g <= gridLim; g += 2) {
+                const a1 = project3DPoint(g, 0, -gridLim, w, h);
+                const a2 = project3DPoint(g, 0, gridLim, w, h);
+                ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(a2.x, a2.y); ctx.stroke();
+                const b1 = project3DPoint(-gridLim, 0, g, w, h);
+                const b2 = project3DPoint(gridLim, 0, g, w, h);
+                ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.lineTo(b2.x, b2.y); ctx.stroke();
+            }
+
+            // Ordena estantes por profundidade (Painter's Algorithm)
+            const preparadas = layout3dEstantes.map(est => {
+                const met = calcularMetricasEstante3d(est);
+                const centerP = project3DPoint(Number(est.x || 0), 1.0, Number(est.z || 0), w, h);
+                return { est, met, depth: centerP.depth };
+            }).sort((a, b) => b.depth - a.depth);
+
+            mapa3dHitBoxes = [];
+            const pulse = 0.5 + 0.5 * Math.sin(ts * 0.008);
+            let targetBeaconInfo = null;
+
+            preparadas.forEach(({ est, met }) => {
+                const isSel = est.id === mapa3dSelecionadaId;
+                const isTarget = mapa3dAlvoPeca && mapa3dAlvoPeca.estanteId === est.id;
+                const predios = Math.max(1, Math.min(12, Number(est.predios || 4)));
+                const niveis = Math.max(1, Math.min(8, Number(est.niveis || 4)));
+                const comp = Math.max(2.0, predios * 0.62);
+                const prof = 1.05;
+                const alt = Math.max(1.2, niveis * 0.52);
+                const sx = est.orient === "V" ? prof : comp;
+                const sz = est.orient === "V" ? comp : prof;
+                const cx = Number(est.x || 0);
+                const cz = Number(est.z || 0);
+
+                // Base no piso
+                const fl = [
+                    project3DPoint(cx - sx / 2 - 0.18, 0.02, cz - sz / 2 - 0.18, w, h),
+                    project3DPoint(cx + sx / 2 + 0.18, 0.02, cz - sz / 2 - 0.18, w, h),
+                    project3DPoint(cx + sx / 2 + 0.18, 0.02, cz + sz / 2 + 0.18, w, h),
+                    project3DPoint(cx - sx / 2 - 0.18, 0.02, cz + sz / 2 + 0.18, w, h)
+                ];
+                desenharFace3D(ctx, fl, isTarget ? `rgba(16,185,129,${0.32 + pulse * 0.35})` : (isSel ? "rgba(56,189,248,0.35)" : "rgba(148,163,184,0.12)"), isSel || isTarget ? "#38bdf8" : "rgba(148,163,184,0.22)", isSel || isTarget ? 1.8 : 1);
+
+                const cores = getCoresEstante3d(est, met);
+                const strokeCol = isTarget ? "#34d399" : (isSel ? "#38bdf8" : "rgba(15,23,42,0.55)");
+                const bbox = desenharCubo3D(ctx, cx, alt / 2, cz, sx, alt, sz, cores, w, h, strokeCol);
+
+                // Divisões horizontais de níveis na fachada visível
+                ctx.strokeStyle = "rgba(255,255,255,0.22)";
+                ctx.lineWidth = 0.8;
+                for (let n = 1; n < niveis; n++) {
+                    const yNiv = (alt / niveis) * n;
+                    const l1 = project3DPoint(cx - sx / 2, yNiv, cz + sz / 2, w, h);
+                    const l2 = project3DPoint(cx + sx / 2, yNiv, cz + sz / 2, w, h);
+                    ctx.beginPath(); ctx.moveTo(l1.x, l1.y); ctx.lineTo(l2.x, l2.y); ctx.stroke();
+                }
+
+                // Rótulo superior da estante
+                const lbl = est.label || `${est.rua}`;
+                ctx.font = "800 10px Inter, sans-serif";
+                const tw = ctx.measureText(lbl).width + 12;
+                const tx = bbox.topCenter.x - tw / 2;
+                const ty = bbox.topCenter.y - 18;
+                ctx.fillStyle = isTarget ? "#059669" : (isSel ? "#0284c7" : "rgba(15,23,42,0.82)");
+                ctx.beginPath();
+                ctx.roundRect(tx, ty, tw, 17, 6);
+                ctx.fill();
+                ctx.fillStyle = "#ffffff";
+                ctx.textAlign = "center";
+                ctx.fillText(lbl, bbox.topCenter.x, ty + 11.5);
+
+                // Badge quantidade de peças
+                if (met.total > 0) {
+                    const cntStr = `${met.total} pç`;
+                    ctx.font = "700 9px JetBrains Mono, monospace";
+                    ctx.fillStyle = "#cbd5e1";
+                    ctx.fillText(cntStr, bbox.topCenter.x, ty - 3);
+                }
+
+                // Guarda coordenadas da gaveta alvo para desenhar o Beacon pulsante em primeiro plano
+                if (isTarget) {
+                    const pRatio = (Math.min(predios, Math.max(1, mapa3dAlvoPeca.predioIdx)) - 0.5) / predios - 0.5;
+                    const nRatio = (Math.min(niveis, Math.max(1, mapa3dAlvoPeca.nivelIdx)) - 0.5) / niveis;
+                    const bx = est.orient === "V" ? cx : cx + pRatio * comp;
+                    const bz = est.orient === "V" ? cz + pRatio * comp : cz;
+                    const by = Math.max(0.25, nRatio * alt);
+                    targetBeaconInfo = { bx, by, bz, alt };
+                }
+
+                mapa3dHitBoxes.push({ id: est.id, minX: bbox.minX, maxX: bbox.maxX, minY: bbox.minY, maxY: bbox.maxY });
+            });
+
+            // Passada final em primeiro plano: Beacon pulsante + Pin sempre 100% legível
+            if (targetBeaconInfo && mapa3dAlvoPeca) {
+                const { bx, by, bz, alt } = targetBeaconInfo;
+                desenharCubo3D(ctx, bx, by, bz, 0.55, 0.45, 0.55, {
+                    base: `rgba(16,185,129,${0.78 + pulse * 0.22})`,
+                    top: "#a7f3d0",
+                    side: "#059669"
+                }, w, h, "#ffffff");
+
+                const pBase = project3DPoint(bx, by, bz, w, h);
+                const pTop = project3DPoint(bx, alt + 2.6 + pulse * 0.45, bz, w, h);
+                ctx.strokeStyle = `rgba(52,211,153,${0.72 + pulse * 0.28})`;
+                ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.moveTo(pBase.x, pBase.y); ctx.lineTo(pTop.x, pTop.y); ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(pTop.x, pTop.y, 8 + pulse * 6, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(110,231,183,${0.95 - pulse * 0.5})`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(pTop.x, pTop.y, 5, 0, Math.PI * 2);
+                ctx.fillStyle = "#34d399";
+                ctx.fill();
+
+                const pinLbl = `${mapa3dAlvoPeca.codigo} • P${String(mapa3dAlvoPeca.predioIdx).padStart(2, "0")} N${String(mapa3dAlvoPeca.nivelIdx).padStart(2, "0")}`;
+                ctx.font = "900 11px JetBrains Mono, monospace";
+                const pw = ctx.measureText(pinLbl).width + 16;
+                ctx.fillStyle = "#065f46";
+                ctx.beginPath();
+                ctx.roundRect(pTop.x - pw / 2, pTop.y - 28, pw, 20, 8);
+                ctx.fill();
+                ctx.strokeStyle = "#6ee7b7";
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.fillStyle = "#ffffff";
+                ctx.textAlign = "center";
+                ctx.fillText(pinLbl, pTop.x, pTop.y - 14.5);
+            }
+
+            if (mapa3dAlvoPeca && currentTab === "mapa3d") {
+                mapa3dRafId = requestAnimationFrame(renderMapa3dFrame);
+            } else {
+                mapa3dRafId = null;
+            }
+        }
+
+        function bindEventosCanvasMapa3d() {
+            if (mapa3dCanvasBound) return;
+            const canvas = document.getElementById("canvasMapa3d");
+            if (!canvas) return;
+            mapa3dCanvasBound = true;
+            let dragging = false, moved = false, lastX = 0, lastY = 0;
+
+            canvas.addEventListener("pointerdown", (e) => {
+                dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY;
+                canvas.setPointerCapture?.(e.pointerId);
+            });
+            canvas.addEventListener("pointermove", (e) => {
+                if (!dragging) return;
+                const dx = e.clientX - lastX, dy = e.clientY - lastY;
+                if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+                lastX = e.clientX; lastY = e.clientY;
+                mapa3dCam.yaw += dx * 0.008;
+                mapa3dCam.pitch = Math.max(0.18, Math.min(1.45, mapa3dCam.pitch + dy * 0.007));
+                renderMapa3dFrame(performance.now());
+            });
+            canvas.addEventListener("pointerup", (e) => {
+                dragging = false;
+                if (!moved) {
+                    const rect = canvas.getBoundingClientRect();
+                    const mx = e.clientX - rect.left;
+                    const my = e.clientY - rect.top;
+                    for (let i = mapa3dHitBoxes.length - 1; i >= 0; i--) {
+                        const hb = mapa3dHitBoxes[i];
+                        if (mx >= hb.minX && mx <= hb.maxX && my >= hb.minY && my <= hb.maxY) {
+                            selecionarEstanteMapa3d(hb.id);
+                            break;
+                        }
+                    }
+                }
+            });
+            canvas.addEventListener("wheel", (e) => {
+                e.preventDefault();
+                window.zoomMapa3d(e.deltaY < 0 ? 1.09 : 0.92);
+            }, { passive: false });
+        }
+
+        function iniciarOuAtualizarMapa3d() {
+            garantirLayout3dInicializado();
+            bindEventosCanvasMapa3d();
+            const bSt = document.getElementById("badgeMapa3dStats");
+            if (bSt) bSt.textContent = `${layout3dEstantes.length} estante(s) mapeada(s)`;
+            renderLegendaMapa3d();
+            if (mapa3dSelecionadaId) renderDrawerEstante3d(mapa3dSelecionadaId);
+            renderMapa3dFrame(performance.now());
+        }
+
+        function selecionarEstanteMapa3d(estId) {
+            mapa3dSelecionadaId = estId;
+            renderDrawerEstante3d(estId);
+            renderMapa3dFrame(performance.now());
+        }
+
+        function renderDrawerEstante3d(estId) {
+            const est = layout3dEstantes.find(e => e.id === estId);
+            if (!est) return;
+            const met = calcularMetricasEstante3d(est);
+            document.getElementById("drawer3dTitulo").textContent = est.label || `${est.area} • ${est.rua}`;
+            document.getElementById("drawer3dSub").textContent = `${est.area} • ${est.rua} (${est.predios} Prédios × ${est.niveis} Níveis)`;
+
+            const podeEdit3d = temPermissaoAlm("editar_layout_3d");
+            document.getElementById("drawer3dAcoes").innerHTML = `
+                <button type="button" onclick="abrirModalEtiquetaEstante('${escapeHtml(est.id)}')" class="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-[10px] font-extrabold">QR Estante</button>
+                ${podeEdit3d ? `<button type="button" onclick="abrirModalEstante3d('${escapeHtml(est.id)}')" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[10px] font-extrabold">Editar</button>` : ""}`;
+
+            document.getElementById("drawer3dKpis").innerHTML = `
+                <div class="p-2 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[9px] font-extrabold uppercase text-slate-500">Peças</div><div class="font-mono font-black text-sm text-slate-900">${met.total}</div></div>
+                <div class="p-2 rounded-xl bg-rose-50 border border-rose-200"><div class="text-[9px] font-extrabold uppercase text-rose-700">Falta/Neg</div><div class="font-mono font-black text-sm text-rose-700">${met.faltas}</div></div>
+                <div class="p-2 rounded-xl bg-sky-50 border border-sky-200"><div class="text-[9px] font-extrabold uppercase text-sky-700">Giro Movs</div><div class="font-mono font-black text-sm text-sky-800">${met.giro}</div></div>`;
+
+            const listaEl = document.getElementById("drawer3dPecasLista");
+            if (!met.pecas.length) {
+                listaEl.innerHTML = `<div class="p-5 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-slate-500 font-bold">Nenhuma peça alocada em ${escapeHtml(est.area)} • ${escapeHtml(est.rua)}.</div>`;
+                return;
+            }
+            listaEl.innerHTML = met.pecas.slice(0, 80).map(p => {
+                const sit = calcularSituacaoPeca(p);
+                const isAlvo = mapa3dAlvoPeca && mapa3dAlvoPeca.codigo === p.codigo;
+                return `
+                <div class="p-2.5 rounded-xl border ${isAlvo ? "bg-emerald-50 border-emerald-400 ring-1 ring-emerald-300" : "bg-white border-slate-200"} space-y-1">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-extrabold text-slate-900 truncate">${escapeHtml(p.titulo)}</div>
+                            <div class="text-[10px] font-mono text-indigo-700 font-bold">Cód ${escapeHtml(p.codigo)} • ${escapeHtml(p.localizacao_fmt || "")}</div>
+                        </div>
+                        <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold shrink-0 ${sit.cls}">Saldo: ${p.qtd_atual}</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1 pt-0.5">
+                        <button type="button" onclick="adicionarAoCarrinho('${escapeHtml(p.codigo)}'); switchAlmTab('pedido');" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold">+ Pedir</button>
+                        <button type="button" onclick="abrirModalEtiquetaPeca('${escapeHtml(p.codigo)}')" class="px-2 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-[10px] font-extrabold">QR</button>
+                        <button type="button" onclick="abrirModalEditarPeca('${escapeHtml(p.codigo)}')" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-extrabold">Ficha</button>
+                    </div>
+                </div>`;
+            }).join("");
+        }
+
+        window.setCameraPreset3d = (preset) => {
+            if (preset === "TOP") mapa3dCam = { yaw: 0, pitch: 1.45, zoom: 0.85, panX: 0, panY: 16 };
+            else mapa3dCam = { yaw: -0.62, pitch: 0.56, zoom: 0.82, panX: 0, panY: 42 };
+            renderMapa3dFrame(performance.now());
+        };
+
+        window.zoomMapa3d = (factor) => {
+            mapa3dCam.zoom = Math.max(0.45, Math.min(2.4, mapa3dCam.zoom * factor));
+            renderMapa3dFrame(performance.now());
+        };
+
+        window.setModoCalor3d = (modo) => {
+            mapa3dModoCalor = modo || "PADRAO";
+            renderLegendaMapa3d();
+            renderMapa3dFrame(performance.now());
+        };
+
+        window.localizarPecaInput3d = () => {
+            const raw = document.getElementById("mapa3dBuscaPeca")?.value || "";
+            const cod = resolverCodigoDeInput(raw);
+            if (!cod) { showToast("Informe o código Cepêra ou selecione uma peça da lista.", "error"); return; }
+            window.localizarPecaNoMapa3D(cod);
+        };
+
+        window.localizarPecaNoMapa3D = (codigo) => {
+            const it = estoqueByCode.get(String(codigo));
+            if (!it) { showToast("Peça não encontrada no estoque físico.", "error"); return; }
+            if (isItemSemEndereco(it)) {
+                showToast(`Peça ${it.codigo} ainda está SEM ENDEREÇO — cadastre a Rua/Prédio na ficha para localizar no 3D.`, "error");
+                return;
+            }
+            garantirLayout3dInicializado();
+            const areaOf = normalizarAreaOficial(it.area);
+            const ruaOf = normalizarParteEndereco(it.rua, "RUA");
+            let est = layout3dEstantes.find(e => normKey(e.area) === normKey(areaOf) && normKey(normalizarParteEndereco(e.rua, "RUA")) === normKey(ruaOf));
+            if (!est) {
+                // Cria estante dinamicamente se a rua existir no estoque mas não no layout salvo
+                est = {
+                    id: `est_${hashDeterministicoCurto(`${areaOf}_${ruaOf}`)}`,
+                    area: areaOf, rua: ruaOf,
+                    label: `${areaOf.split("-")[0].trim()} • ${ruaOf}`,
+                    predios: Math.max(4, extrairNumeroParte(it.predio)),
+                    niveis: Math.max(4, extrairNumeroParte(it.nivel)),
+                    x: 0, z: 0, orient: "H"
+                };
+                layout3dEstantes.push(est);
+            }
+            mapa3dAlvoPeca = {
+                codigo: it.codigo,
+                titulo: it.titulo,
+                estanteId: est.id,
+                predioIdx: extrairNumeroParte(it.predio),
+                nivelIdx: extrairNumeroParte(it.nivel),
+                localizacao_fmt: it.localizacao_fmt
+            };
+            mapa3dSelecionadaId = est.id;
+            const inp = document.getElementById("mapa3dBuscaPeca");
+            if (inp) inp.value = `${it.codigo} — ${it.titulo}`;
+            const b = document.getElementById("bannerAlvo3d");
+            const bt = document.getElementById("bannerAlvo3dTexto");
+            if (b && bt) {
+                bt.textContent = `${it.codigo} — ${it.titulo} • ${areaOf} › ${it.localizacao_fmt}`;
+                b.classList.remove("hidden"); b.removeAttribute("hidden");
+            }
+            if (currentTab !== "mapa3d") window.switchAlmTab("mapa3d");
+            else iniciarOuAtualizarMapa3d();
+        };
+
+        window.limparAlvoMapa3d = () => {
+            mapa3dAlvoPeca = null;
+            const b = document.getElementById("bannerAlvo3d");
+            if (b) { b.classList.add("hidden"); b.setAttribute("hidden", ""); }
+            const inp = document.getElementById("mapa3dBuscaPeca");
+            if (inp) inp.value = "";
+            if (mapa3dRafId) { cancelAnimationFrame(mapa3dRafId); mapa3dRafId = null; }
+            if (currentTab === "mapa3d") renderMapa3dFrame(performance.now());
+        };
+
+        window.toggleModoEditor3d = () => {
+            if (!temPermissaoAlm("editar_layout_3d")) { showToast("Sem permissão para editar a Planta 3D (Admin Master).", "error"); return; }
+            mapa3dEditorAtivo = !mapa3dEditorAtivo;
+            const bar = document.getElementById("barraEditorLayout3d");
+            if (bar) { bar.classList.toggle("hidden", !mapa3dEditorAtivo); bar.toggleAttribute("hidden", !mapa3dEditorAtivo); }
+            const btn = document.getElementById("btnToggleEditor3d");
+            if (btn) btn.textContent = mapa3dEditorAtivo ? "Fechar Editor Planta" : "Modo Editor Planta";
+        };
+
+        window.abrirModalEstante3d = (estId = "") => {
+            if (!temPermissaoAlm("editar_layout_3d")) { showToast("Sem permissão para editar estantes.", "error"); return; }
+            const selA = document.getElementById("est3dArea");
+            if (selA) selA.innerHTML = AREAS_OFICIAIS.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("");
+            const est = estId ? layout3dEstantes.find(e => e.id === estId) : null;
+            document.getElementById("est3dId").value = est ? est.id : "";
+            document.getElementById("est3dModalTitulo").textContent = est ? `Editar Estante — ${est.label || est.rua}` : "Nova Estante / Rua no Mapa 3D";
+            document.getElementById("est3dArea").value = est?.area || AREAS_OFICIAIS[0];
+            document.getElementById("est3dRua").value = est?.rua || "RUA 01";
+            document.getElementById("est3dPredios").value = est?.predios || 5;
+            document.getElementById("est3dNiveis").value = est?.niveis || 4;
+            document.getElementById("est3dX").value = est ? est.x : 0;
+            document.getElementById("est3dZ").value = est ? est.z : 0;
+            document.getElementById("est3dOrient").value = est?.orient || "H";
+            document.getElementById("est3dLabel").value = est?.label || "";
+            const btnEx = document.getElementById("btnExcluirEst3d");
+            if (btnEx) { btnEx.classList.toggle("hidden", !est); btnEx.toggleAttribute("hidden", !est); }
+            abrirModalAlm("modalEditarEstante3d");
+        };
+
+        window.salvarEstante3dSubmit = (e) => {
+            e.preventDefault();
+            const idExist = document.getElementById("est3dId").value;
+            const area = normalizarAreaOficial(document.getElementById("est3dArea").value);
+            const rua = normalizarParteEndereco(document.getElementById("est3dRua").value, "RUA") || "RUA 01";
+            const obj = {
+                id: idExist || `est_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+                area,
+                rua,
+                predios: Math.max(1, Math.min(14, Number(document.getElementById("est3dPredios").value || 4))),
+                niveis: Math.max(1, Math.min(8, Number(document.getElementById("est3dNiveis").value || 4))),
+                x: Number(document.getElementById("est3dX").value || 0),
+                z: Number(document.getElementById("est3dZ").value || 0),
+                orient: document.getElementById("est3dOrient").value === "V" ? "V" : "H",
+                label: (document.getElementById("est3dLabel").value || "").trim() || `${area.split("-")[0].trim()} • ${rua}`
+            };
+            const idx = layout3dEstantes.findIndex(x => x.id === obj.id);
+            if (idx >= 0) layout3dEstantes[idx] = obj;
+            else layout3dEstantes.push(obj);
+            mapa3dSelecionadaId = obj.id;
+            fecharModalAlm("modalEditarEstante3d");
+            iniciarOuAtualizarMapa3d();
+            showToast("Estante aplicada na planta! Clique em 'Salvar Planta 3D na Nuvem' para persistir.", "info");
+        };
+
+        window.excluirEstante3dAtual = () => {
+            const id = document.getElementById("est3dId").value;
+            layout3dEstantes = layout3dEstantes.filter(x => x.id !== id);
+            if (mapa3dSelecionadaId === id) mapa3dSelecionadaId = "";
+            fecharModalAlm("modalEditarEstante3d");
+            iniciarOuAtualizarMapa3d();
+            showToast("Estante removida da planta local (salve para persistir).", "info");
+        };
+
+        window.autoMapearLayoutDoEstoque = () => {
+            layout3dEstantes = gerarLayoutPadraoDoEstoque();
+            mapa3dSelecionadaId = layout3dEstantes[0]?.id || "";
+            iniciarOuAtualizarMapa3d();
+            showToast(`Planta auto-mapeada com ${layout3dEstantes.length} estante(s) do estoque real!`, "success");
+        };
+
+        window.salvarLayout3dNuvem = async () => {
+            if (!temPermissaoAlm("editar_layout_3d")) { showToast("Sem permissão para salvar o layout 3D.", "error"); return; }
+            const payload = {
+                estantes: layout3dEstantes,
+                atualizado_por: usuarioLogado?.nome || "Admin",
+                atualizado_em: new Date().toISOString()
+            };
+            try { await setDoc(refLayout3d, payload); } catch (_) {}
+            layout3dCarregadoCloud = true;
+            showToast(`Planta 3D (${layout3dEstantes.length} estantes) salva na nuvem!`, "success");
+        };
+
+        // ================= FASE 3: ETIQUETAS QR CODE (ISO 18004) & LEITOR QR VIA CÂMERA =================
+        function gerarSvgQrCode(texto, cellSize = 4) {
+            try {
+                if (typeof window.qrcode === "function") {
+                    const qr = window.qrcode(0, "M");
+                    qr.addData(String(texto || "ALM"));
+                    qr.make();
+                    return qr.createSvgTag({ cellSize, margin: 2, scalable: true });
+                }
+            } catch (_) {}
+            return `<svg viewBox="0 0 64 64" class="w-full h-full"><rect width="64" height="64" fill="#fff"/><rect x="6" y="6" width="18" height="18" fill="#0f172a"/><rect x="40" y="6" width="18" height="18" fill="#0f172a"/><rect x="6" y="40" width="18" height="18" fill="#0f172a"/><text x="32" y="54" font-size="7" text-anchor="middle" fill="#0f172a">QR</text></svg>`;
+        }
+
+        function montarHtmlCardEtiquetaQr(item, formato) {
+            const svg = gerarSvgQrCode(item.payload, 4);
+            const isTerm = formato === "TERMICA";
+            return `
+            <div class="qr-label-card bg-white border border-slate-300 rounded-xl p-2.5 flex items-center gap-2.5 ${isTerm ? "w-[235px] min-h-[145px]" : ""}" style="color:#0f172a;">
+                <div class="w-20 h-20 shrink-0 border border-slate-200 rounded-lg p-1 bg-white flex items-center justify-center">${svg}</div>
+                <div class="min-w-0 flex-1 space-y-0.5">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-[8px] font-black uppercase tracking-wider text-emerald-800">CEPÊRA • ALMOXARIFADO</span>
+                    </div>
+                    <div class="font-mono font-black text-sm leading-tight text-slate-950 truncate">${escapeHtml(item.codigo)}</div>
+                    <div class="text-[10px] font-extrabold text-slate-800 leading-tight line-clamp-2">${escapeHtml(item.titulo)}</div>
+                    <div class="text-[9px] font-mono font-bold text-indigo-800 truncate">${escapeHtml(item.localizacao)}</div>
+                    ${item.extra ? `<div class="text-[8px] font-bold text-slate-500 truncate">${escapeHtml(item.extra)}</div>` : ""}
+                </div>
+            </div>`;
+        }
+
+        window.renderPreviewEtiquetasQr = () => {
+            const formato = document.getElementById("qrFormatoImpressao")?.value || "A4";
+            const grid = document.getElementById("qrLabelsPreviewGrid");
+            if (!grid) return;
+            grid.innerHTML = qrModalItens.map(it => montarHtmlCardEtiquetaQr(it, formato)).join("");
+        };
+
+        window.abrirModalEtiquetaPeca = (codigo) => {
+            const it = estoqueByCode.get(String(codigo));
+            if (!it) return;
+            qrModalItens = [{
+                payload: `ALM:PECA:${it.codigo}`,
+                codigo: it.codigo,
+                titulo: it.titulo,
+                localizacao: `${it.area || ""} • ${it.localizacao_fmt || "SEM ENDEREÇO"}`,
+                extra: it.sem_controle_minmax ? "Sob Demanda" : `Mín: ${it.minimo || 0} | Máx: ${it.maximo || 0}`
+            }];
+            document.getElementById("qrModalTitulo").textContent = `Etiqueta QR — Peça ${it.codigo}`;
+            window.renderPreviewEtiquetasQr();
+            abrirModalAlm("modalEtiquetasQr");
+        };
+
+        window.abrirModalEtiquetaEstante = (estId) => {
+            const est = layout3dEstantes.find(e => e.id === estId);
+            if (!est) return;
+            qrModalItens = [{
+                payload: `ALM:LOC:${est.area}|${est.rua}`,
+                codigo: est.rua,
+                titulo: est.area,
+                localizacao: `${est.predios} Prédios × ${est.niveis} Níveis`,
+                extra: `QR de Endereço / Prateleira`
+            }];
+            document.getElementById("qrModalTitulo").textContent = `Etiqueta QR de Prateleira — ${est.label || est.rua}`;
+            window.renderPreviewEtiquetasQr();
+            abrirModalAlm("modalEtiquetasQr");
+        };
+
+        window.abrirModalEtiquetasLote = () => {
+            const q = normKey(document.getElementById("estBuscaInput")?.value || "");
+            const areaF = document.getElementById("estFiltroArea")?.value || "";
+            const ativos = estoqueList.filter(it => {
+                if (it.status_cadastro === "ARQUIVADO") return false;
+                if (areaF && normalizarAreaOficial(it.area) !== areaF) return false;
+                if (q && !normKey(`${it.codigo} ${it.titulo} ${it.localizacao_fmt}`).includes(q)) return false;
+                return true;
+            }).slice(0, 30);
+            if (!ativos.length) { showToast("Nenhuma peça filtrada para gerar etiquetas.", "error"); return; }
+            qrModalItens = ativos.map(it => ({
+                payload: `ALM:PECA:${it.codigo}`,
+                codigo: it.codigo,
+                titulo: it.titulo,
+                localizacao: `${it.area || ""} • ${it.localizacao_fmt || "SEM ENDEREÇO"}`,
+                extra: it.sem_controle_minmax ? "Sob Demanda" : `Mín: ${it.minimo || 0} | Máx: ${it.maximo || 0}`
+            }));
+            document.getElementById("qrModalTitulo").textContent = `Impressão em Lote (${qrModalItens.length} etiquetas filtradas)`;
+            window.renderPreviewEtiquetasQr();
+            abrirModalAlm("modalEtiquetasQr");
+        };
+
+        window.imprimirEtiquetasQr = () => {
+            const formato = document.getElementById("qrFormatoImpressao")?.value || "A4";
+            const area = document.getElementById("printAreaQrLabels");
+            if (!area || !qrModalItens.length) return;
+            area.innerHTML = `<div style="display:grid;grid-template-columns:${formato === "TERMICA" ? "1fr" : "repeat(3,1fr)"};gap:8px;padding:8px;">` +
+                qrModalItens.map(it => montarHtmlCardEtiquetaQr(it, formato)).join("") + `</div>`;
+            window.print();
+        };
+
+        window.abrirLeitorQrAlm = async (modo = "AUTO") => {
+            const sel = document.getElementById("qrAcaoDestino");
+            if (sel) sel.value = modo || "AUTO";
+            document.getElementById("qrManualInput").value = "";
+            document.getElementById("qrCameraStatus").textContent = "Iniciando câmera...";
+            abrirModalAlm("modalLeitorQrAlm");
+            setTimeout(() => document.getElementById("qrManualInput")?.focus(), 100);
+
+            if (!navigator.mediaDevices?.getUserMedia) {
+                document.getElementById("qrCameraStatus").textContent = "Câmera indisponível — use Leitor USB ou digite o código abaixo.";
+                return;
+            }
+            try {
+                qrCameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } } });
+                const vid = document.getElementById("qrVideoEl");
+                vid.srcObject = qrCameraStream;
+                await vid.play();
+                document.getElementById("qrCameraStatus").textContent = "Aponte a câmera para o QR Code...";
+                const detector = ("BarcodeDetector" in window) ? new window.BarcodeDetector({ formats: ["qr_code", "code_128", "ean_13"] }) : null;
+                const cnv = document.getElementById("qrScanCanvas");
+                const cctx = cnv.getContext("2d", { willReadFrequently: true });
+
+                const tick = async () => {
+                    if (!qrCameraStream) return;
+                    if (vid.readyState >= 2) {
+                        if (detector) {
+                            try {
+                                const res = await detector.detect(vid);
+                                if (res?.[0]?.rawValue) { processarCodigoQrLido(res[0].rawValue); return; }
+                            } catch (_) {}
+                        } else if (typeof window.jsQR === "function") {
+                            cnv.width = vid.videoWidth || 480;
+                            cnv.height = vid.videoHeight || 360;
+                            cctx.drawImage(vid, 0, 0, cnv.width, cnv.height);
+                            const imgData = cctx.getImageData(0, 0, cnv.width, cnv.height);
+                            const found = window.jsQR(imgData.data, cnv.width, cnv.height);
+                            if (found?.data) { processarCodigoQrLido(found.data); return; }
+                        }
+                    }
+                    qrScanRafId = requestAnimationFrame(tick);
+                };
+                qrScanRafId = requestAnimationFrame(tick);
+            } catch (_) {
+                document.getElementById("qrCameraStatus").textContent = "Sem acesso à câmera — use Leitor USB ou digite o código abaixo.";
+            }
+        };
+
+        window.fecharLeitorQrAlm = () => {
+            if (qrScanRafId) { cancelAnimationFrame(qrScanRafId); qrScanRafId = null; }
+            if (qrCameraStream) {
+                qrCameraStream.getTracks().forEach(t => t.stop());
+                qrCameraStream = null;
+            }
+            const vid = document.getElementById("qrVideoEl");
+            if (vid) vid.srcObject = null;
+            fecharModalAlm("modalLeitorQrAlm");
+        };
+
+        window.processarQrManualSubmit = (e) => {
+            e.preventDefault();
+            const raw = (document.getElementById("qrManualInput")?.value || "").trim();
+            if (!raw) return;
+            processarCodigoQrLido(raw);
+        };
+
+        function processarCodigoQrLido(raw) {
+            const txt = String(raw || "").trim();
+            const modoSel = document.getElementById("qrAcaoDestino")?.value || "AUTO";
+            window.fecharLeitorQrAlm();
+
+            if (txt.toUpperCase().startsWith("ALM:LOC:")) {
+                const partes = txt.slice(8).split("|");
+                const area = normalizarAreaOficial(partes[0] || "");
+                const rua = normalizarParteEndereco(partes[1] || "", "RUA");
+                garantirLayout3dInicializado();
+                const est = layout3dEstantes.find(e => normKey(e.area) === normKey(area) && normKey(normalizarParteEndereco(e.rua, "RUA")) === normKey(rua));
+                if (est) {
+                    mapa3dSelecionadaId = est.id;
+                    window.switchAlmTab("mapa3d");
+                    showToast(`Prateleira ${est.label || rua} aberta no Mapa 3D!`, "success");
+                } else {
+                    window.switchAlmTab("estoque");
+                    document.getElementById("estBuscaInput").value = rua || area;
+                    renderTabelaEstoque();
+                    showToast(`Filtrado endereço ${area} • ${rua}!`, "success");
+                }
+                return;
+            }
+
+            const cod = txt.toUpperCase().startsWith("ALM:PECA:") ? txt.slice(9).trim() : resolverCodigoDeInput(txt);
+            const it = estoqueByCode.get(cod);
+            if (!it) {
+                showToast(`Código "${cod}" não encontrado no estoque físico.`, "error");
+                return;
+            }
+
+            let dest = modoSel;
+            if (dest === "AUTO") {
+                if (currentTab === "pedido") dest = "PEDIDO";
+                else if (currentTab === "mapa3d") dest = "MAPA3D";
+                else if (currentTab === "inventario" && invAtivoId) dest = "INVENTARIO";
+                else dest = "FICHA";
+            }
+
+            if (dest === "PEDIDO") {
+                window.switchAlmTab("pedido");
+                window.adicionarAoCarrinho(it.codigo);
+                showToast(`QR lido: ${it.codigo} adicionado ao carrinho!`, "success");
+            } else if (dest === "MAPA3D") {
+                window.localizarPecaNoMapa3D(it.codigo);
+            } else if (dest === "INVENTARIO" && invAtivoId) {
+                window.switchAlmTab("inventario");
+                const b = document.getElementById("invWsBusca");
+                if (b) { b.value = it.codigo; renderWorkspaceInventario(); }
+                setTimeout(() => document.querySelector(`input[data-inv-cod="${it.codigo}"]`)?.focus(), 80);
+                showToast(`QR lido no Inventário: ${it.codigo} — informe a quantidade física!`, "success");
+            } else {
+                window.switchAlmTab("estoque");
+                window.abrirModalEditarPeca(it.codigo);
+            }
+        }
+
+        // ================= FASE 3: MODO INVENTÁRIO / CONTAGEM CÍCLICA =================
+        window.renderTelaInventario = () => {
+            const abertos = inventariosList.filter(s => s.status === "EM_ANDAMENTO");
+            const concluidos = inventariosList.filter(s => s.status === "CONCLUIDO");
+            const audTotal = estoqueList.filter(x => x.ultimo_inventario_em).length;
+            const negs = estoqueList.filter(x => x.status_cadastro !== "ARQUIVADO" && Number(x.qtd_atual || 0) < 0).length;
+
+            document.getElementById("kpiInvAbertos").textContent = String(abertos.length);
+            document.getElementById("kpiInvConcluidos").textContent = String(concluidos.length);
+            document.getElementById("kpiInvPecasAud").textContent = String(audTotal);
+            document.getElementById("kpiInvNegativos").textContent = String(negs);
+
+            const wrapLista = document.getElementById("invListaWrap");
+            const wrapWs = document.getElementById("invWorkspaceAtivo");
+            const ativa = invAtivoId ? inventariosList.find(s => s.id === invAtivoId) : null;
+
+            if (ativa) {
+                wrapLista.classList.add("hidden"); wrapLista.setAttribute("hidden", "");
+                wrapWs.classList.remove("hidden"); wrapWs.removeAttribute("hidden");
+                renderWorkspaceInventario();
+                return;
+            }
+            wrapWs.classList.add("hidden"); wrapWs.setAttribute("hidden", "");
+            wrapLista.classList.remove("hidden"); wrapLista.removeAttribute("hidden");
+
+            const cont = document.getElementById("listaSessoesInventario");
+            if (!inventariosList.length) {
+                cont.innerHTML = `<div class="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs font-bold text-slate-500">Nenhuma sessão de inventário criada ainda. Clique em "+ Nova Contagem Cíclica" ou "Regularizar Saldos Negativos" para começar.</div>`;
+                return;
+            }
+            cont.innerHTML = inventariosList.map(s => {
+                const itens = Array.isArray(s.itens) ? s.itens : [];
+                const contados = itens.filter(i => i.qtd_contada !== null && i.qtd_contada !== undefined && i.qtd_contada !== "").length;
+                const divs = itens.filter(i => i.qtd_contada !== null && i.qtd_contada !== undefined && i.qtd_contada !== "" && Number(i.qtd_contada) !== Number(i.qtd_sistema)).length;
+                const pct = itens.length ? Math.round((contados / itens.length) * 100) : 0;
+                const stCls = s.status === "CONCLUIDO" ? "bg-emerald-100 text-emerald-800 border border-emerald-200" : "bg-sky-100 text-sky-900 border border-sky-200";
+                return `
+                <div class="p-4 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div class="space-y-1 min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${stCls}">${s.status === "CONCLUIDO" ? "CONCLUÍDO" : "EM ANDAMENTO"}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${s.modo === "CEGA" ? "bg-indigo-100 text-indigo-900" : "bg-slate-100 text-slate-700"}">${s.modo === "CEGA" ? "CONTAGEM CEGA" : "CONTAGEM ABERTA"}</span>
+                            <span class="text-[10px] font-bold text-slate-500">${escapeHtml(s.escopo_label || s.escopo)}</span>
+                        </div>
+                        <div class="font-black text-slate-900 text-sm">${escapeHtml(s.nome)}</div>
+                        <div class="text-[11px] font-semibold text-slate-500">
+                            Criado por <strong>${escapeHtml(s.criado_por || "—")}</strong> em ${formatarDataHoraBr(s.criado_em)}
+                            ${s.finalizado_por ? ` • Conciliado por <strong>${escapeHtml(s.finalizado_por)}</strong> em ${formatarDataHoraBr(s.finalizado_em)}` : ""}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0">
+                        <div class="text-right font-mono">
+                            <div class="font-black text-slate-900">${contados} / ${itens.length} (${pct}%)</div>
+                            <div class="text-[10px] font-bold ${divs > 0 ? "text-amber-700" : "text-emerald-700"}">${divs} divergência(s)</div>
+                        </div>
+                        <button type="button" onclick="abrirSessaoInventario('${escapeHtml(s.id)}')" class="btn-touch ${s.status === "CONCLUIDO" ? "bg-slate-100 hover:bg-slate-200 text-slate-800" : "bg-emerald-700 hover:bg-emerald-800 text-white"} text-xs py-2 px-4">${s.status === "CONCLUIDO" ? "Ver Relatório" : "Continuar Contagem"}</button>
+                    </div>
+                </div>`;
+            }).join("");
+        };
+
+        window.abrirModalNovoInventario = (presetEscopo = "") => {
+            if (!temPermissaoAlm("executar_inventario")) { showToast("Sem permissão para executar inventário cíclico.", "error"); return; }
+            const selA = document.getElementById("invNovoArea");
+            if (selA) selA.innerHTML = AREAS_OFICIAIS.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("");
+            document.getElementById("invNovoEscopo").value = presetEscopo || "AREA";
+            document.getElementById("invNovoRua").value = "";
+            document.getElementById("invNovoModo").value = presetEscopo === "NEGATIVOS" ? "ABERTA" : "CEGA";
+            document.getElementById("invNovoNome").value = presetEscopo === "NEGATIVOS"
+                ? `Regularização de Saldos Negativos — ${new Date().toLocaleDateString("pt-BR")}`
+                : `Contagem Cíclica — ${new Date().toLocaleDateString("pt-BR")}`;
+            window.atualizarPreviewNovoInventario();
+            abrirModalAlm("modalNovoInventario");
+        };
+
+        function filtrarPecasParaInventario(escopo, area, rua) {
+            const ativos = estoqueList.filter(x => x.status_cadastro !== "ARQUIVADO");
+            if (escopo === "NEGATIVOS") return ativos.filter(x => Number(x.qtd_atual || 0) < 0);
+            if (escopo === "CRITICOS") return ativos.filter(x => !x.sem_controle_minmax && Number(x.minimo || 0) > 0 && Number(x.qtd_atual || 0) < Number(x.minimo || 0));
+            if (escopo === "SEM_ENDERECO") return ativos.filter(isItemSemEndereco);
+            const rNorm = rua ? normKey(normalizarParteEndereco(rua, "RUA")) : "";
+            return ativos.filter(x => {
+                if (area && normalizarAreaOficial(x.area) !== area) return false;
+                if (rNorm && normKey(normalizarParteEndereco(x.rua, "RUA")) !== rNorm) return false;
+                return true;
+            });
+        }
+
+        window.atualizarPreviewNovoInventario = () => {
+            const esc = document.getElementById("invNovoEscopo")?.value || "AREA";
+            const areaWrap = document.getElementById("invNovoAreaWrap");
+            if (areaWrap) { areaWrap.classList.toggle("hidden", esc !== "AREA"); areaWrap.toggleAttribute("hidden", esc !== "AREA"); }
+            const area = document.getElementById("invNovoArea")?.value || "";
+            const rua = document.getElementById("invNovoRua")?.value || "";
+            const lista = filtrarPecasParaInventario(esc, area, rua);
+            const prev = document.getElementById("invNovoPreview");
+            if (prev) prev.textContent = `${lista.length} peça(s) selecionada(s) para esta sessão de contagem cíclica.`;
+        };
+
+        window.criarSessaoInventarioSubmit = async (e) => {
+            e.preventDefault();
+            if (!temPermissaoAlm("executar_inventario")) return;
+            const nome = (document.getElementById("invNovoNome").value || "").trim();
+            const esc = document.getElementById("invNovoEscopo").value || "AREA";
+            const modo = document.getElementById("invNovoModo").value || "CEGA";
+            const area = document.getElementById("invNovoArea").value || "";
+            const rua = (document.getElementById("invNovoRua").value || "").trim();
+            const pecas = filtrarPecasParaInventario(esc, area, rua);
+            if (!pecas.length) { showToast("Nenhuma peça encontrada para este escopo de inventário.", "error"); return; }
+
+            const agora = new Date().toISOString();
+            const invId = `inv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+            const escLbl = esc === "AREA" ? `${area}${rua ? " • " + normalizarParteEndereco(rua, "RUA") : ""}` : esc;
+            const sessao = {
+                id: invId,
+                nome,
+                escopo: esc,
+                escopo_label: escLbl,
+                modo,
+                status: "EM_ANDAMENTO",
+                criado_por: usuarioLogado?.nome || "Almoxarifado",
+                criado_em: agora,
+                atualizado_em: agora,
+                itens: pecas.map(p => ({
+                    codigo: p.codigo,
+                    titulo: p.titulo,
+                    area: p.area || "",
+                    localizacao_fmt: p.localizacao_fmt || "SEM ENDEREÇO",
+                    qtd_sistema: Number(p.qtd_atual || 0),
+                    qtd_contada: null,
+                    obs: ""
+                }))
+            };
+            inventariosList = [sessao, ...inventariosList];
+            invAtivoId = invId;
+            try { await setDoc(doc(colInventarios, invId), sessao); } catch (_) {}
+            fecharModalAlm("modalNovoInventario");
+            atualizarBadgesGlobais();
+            renderTelaInventario();
+            showToast(`Sessão "${nome}" iniciada com ${pecas.length} peça(s)!`, "success");
+        };
+
+        window.abrirSessaoInventario = (id) => {
+            invAtivoId = id;
+            const b = document.getElementById("invWsBusca");
+            if (b) b.value = "";
+            renderTelaInventario();
+        };
+
+        window.fecharWorkspaceInventario = () => {
+            invAtivoId = "";
+            renderTelaInventario();
+        };
+
+        window.renderWorkspaceInventario = () => {
+            const s = inventariosList.find(x => x.id === invAtivoId);
+            if (!s) return;
+            const concluido = s.status === "CONCLUIDO";
+            const cega = s.modo === "CEGA" && !concluido;
+            document.getElementById("invWsTitulo").textContent = s.nome;
+            document.getElementById("invWsResumo").textContent = `Escopo: ${s.escopo_label || s.escopo} • Criado por ${s.criado_por} em ${formatarDataHoraBr(s.criado_em)}`;
+            document.getElementById("invWsModoBadge").textContent = s.modo === "CEGA" ? "Contagem Cega" : "Contagem Aberta";
+            document.getElementById("invWsStatusBadge").textContent = concluido ? "CONCLUÍDO" : "EM ANDAMENTO";
+            const btnSave = document.getElementById("btnSalvarProgressoInv");
+            const btnFin = document.getElementById("btnFinalizarInv");
+            if (btnSave) btnSave.classList.toggle("hidden", concluido);
+            if (btnFin) btnFin.classList.toggle("hidden", concluido);
+
+            const itens = Array.isArray(s.itens) ? s.itens : [];
+            const contados = itens.filter(i => i.qtd_contada !== null && i.qtd_contada !== undefined && i.qtd_contada !== "");
+            const divs = contados.filter(i => Number(i.qtd_contada) !== Number(i.qtd_sistema));
+            const pct = itens.length ? Math.round((contados.length / itens.length) * 100) : 0;
+            document.getElementById("invWsProgTxt").textContent = `${contados.length} / ${itens.length} contados (${pct}%)`;
+            document.getElementById("invWsDivTxt").textContent = cega ? "Divergências reveladas na conciliação (Contagem Cega)" : `${divs.length} divergência(s) • ${contados.length - divs.length} conforme(s)`;
+            document.getElementById("invWsProgBar").style.width = `${pct}%`;
+
+            const q = normKey(document.getElementById("invWsBusca")?.value || "");
+            const f = document.getElementById("invWsFiltro")?.value || "TODOS";
+            const filtrados = itens.filter(i => {
+                const contado = i.qtd_contada !== null && i.qtd_contada !== undefined && i.qtd_contada !== "";
+                const div = contado && Number(i.qtd_contada) !== Number(i.qtd_sistema);
+                if (f === "NAO_CONTADOS" && contado) return false;
+                if (f === "DIVERGENTES" && !div) return false;
+                if (f === "CONFORMES" && (!contado || div)) return false;
+                if (q && !normKey(`${i.codigo} ${i.titulo} ${i.localizacao_fmt}`).includes(q)) return false;
+                return true;
+            }).slice(0, 120);
+
+            const tbody = document.getElementById("tbodyInvItens");
+            if (!filtrados.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-500 font-bold">Nenhum item neste filtro.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = filtrados.map(i => {
+                const contado = i.qtd_contada !== null && i.qtd_contada !== undefined && i.qtd_contada !== "";
+                const diff = contado ? Number(i.qtd_contada) - Number(i.qtd_sistema) : null;
+                return `
+                <tr class="${contado && !cega && diff !== 0 ? "bg-amber-50/50" : "hover:bg-slate-50/70"}">
+                    <td class="py-2.5 px-3">
+                        <div class="font-extrabold text-slate-900">${escapeHtml(i.titulo)}</div>
+                        <div class="text-[10px] font-mono text-indigo-700 font-bold">Cód ${escapeHtml(i.codigo)} • ${escapeHtml(i.localizacao_fmt || "SEM ENDEREÇO")}</div>
+                    </td>
+                    <td class="py-2.5 px-3 text-right font-mono font-black">
+                        ${cega ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-[9px] font-extrabold">OCULTO (CEGA)</span>` : `<span class="${i.qtd_sistema < 0 ? "text-rose-700" : "text-slate-900"}">${i.qtd_sistema}</span>`}
+                    </td>
+                    <td class="py-2.5 px-3 text-center">
+                        <div class="inline-flex items-center gap-1">
+                            <input type="number" step="any" data-inv-cod="${escapeHtml(i.codigo)}" value="${contado ? i.qtd_contada : ""}" ${concluido ? "disabled" : ""} onchange="atualizarContagemItemInv('${escapeHtml(i.codigo)}', this.value)" placeholder="Contar..." class="input-clean py-1.5 text-xs font-mono font-black text-center w-24">
+                            ${!concluido && !cega ? `<button type="button" onclick="atualizarContagemItemInv('${escapeHtml(i.codigo)}', ${i.qtd_sistema}); renderWorkspaceInventario();" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-700 text-[10px] font-extrabold" title="Confirmar igual ao saldo do sistema">= OK</button>` : ""}
+                        </div>
+                    </td>
+                    <td class="py-2.5 px-3 text-right font-mono font-black">
+                        ${!contado ? `<span class="text-slate-400">—</span>` : (cega ? `<span class="text-sky-700 text-[10px] font-extrabold">Contado</span>` : (diff === 0 ? `<span class="text-emerald-700">OK (0)</span>` : `<span class="${diff > 0 ? "text-sky-700" : "text-rose-700"}">${diff > 0 ? `+${diff}` : diff}</span>`))}
+                    </td>
+                    <td class="py-2.5 px-3">
+                        <input type="text" value="${escapeHtml(i.obs || "")}" ${concluido ? "disabled" : ""} onchange="atualizarObsItemInv('${escapeHtml(i.codigo)}', this.value)" placeholder="Obs. divergência..." class="input-clean py-1.5 text-xs">
+                    </td>
+                </tr>`;
+            }).join("");
+        };
+
+        window.atualizarContagemItemInv = (codigo, val) => {
+            const s = inventariosList.find(x => x.id === invAtivoId);
+            if (!s || s.status === "CONCLUIDO") return;
+            const it = (s.itens || []).find(i => i.codigo === String(codigo));
+            if (!it) return;
+            it.qtd_contada = (val === "" || val === null || val === undefined) ? null : Number(val);
+            s.atualizado_em = new Date().toISOString();
+            const itens = s.itens || [];
+            const contados = itens.filter(i => i.qtd_contada !== null && i.qtd_contada !== undefined && i.qtd_contada !== "");
+            const pct = itens.length ? Math.round((contados.length / itens.length) * 100) : 0;
+            const pTxt = document.getElementById("invWsProgTxt");
+            const pBar = document.getElementById("invWsProgBar");
+            if (pTxt) pTxt.textContent = `${contados.length} / ${itens.length} contados (${pct}%)`;
+            if (pBar) pBar.style.width = `${pct}%`;
+        };
+
+        window.atualizarObsItemInv = (codigo, obs) => {
+            const s = inventariosList.find(x => x.id === invAtivoId);
+            if (!s || s.status === "CONCLUIDO") return;
+            const it = (s.itens || []).find(i => i.codigo === String(codigo));
+            if (it) it.obs = String(obs || "").trim();
+        };
+
+        window.salvarProgressoInventario = async (silencioso = false) => {
+            const s = inventariosList.find(x => x.id === invAtivoId);
+            if (!s) return;
+            s.atualizado_em = new Date().toISOString();
+            try { await setDoc(doc(colInventarios, s.id), s); } catch (_) {}
+            if (!silencioso) showToast("Progresso do inventário salvo na nuvem!", "success");
+        };
+
+        window.finalizarConciliarInventario = async () => {
+            const s = inventariosList.find(x => x.id === invAtivoId);
+            if (!s || s.status === "CONCLUIDO") return;
+            const contados = (s.itens || []).filter(i => i.qtd_contada !== null && i.qtd_contada !== undefined && i.qtd_contada !== "");
+            if (!contados.length) { showToast("Conte pelo menos 1 item antes de finalizar o inventário.", "error"); return; }
+
+            const divergentes = contados.filter(i => Number(i.qtd_contada) !== Number(i.qtd_sistema));
+            const agora = new Date().toISOString();
+            const autor = usuarioLogado?.nome || "Almoxarifado";
+
+            for (const item of contados) {
+                const est = estoqueByCode.get(item.codigo);
+                if (!est) continue;
+                const antes = Number(est.qtd_atual || 0);
+                const depois = Number(item.qtd_contada);
+                est.qtd_atual = depois;
+                est.ultimo_inventario_em = agora;
+                est.atualizado_em = agora;
+                try { await updateDoc(doc(colEstoque, est.codigo), { qtd_atual: depois, ultimo_inventario_em: agora, atualizado_em: agora }); } catch (_) {}
+
+                if (depois !== antes) {
+                    const movId = `mov_inv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+                    const movDoc = {
+                        id: movId,
+                        tipo: "AJUSTE_INVENTARIO",
+                        codigo: est.codigo,
+                        titulo: est.titulo,
+                        localizacao_fmt: est.localizacao_fmt || "SEM ENDEREÇO",
+                        quantidade: Math.abs(depois - antes),
+                        saldo_antes: antes,
+                        saldo_depois: depois,
+                        ocorrencia_saldo_negativo: depois < 0,
+                        os_numero: `INV ${s.id.slice(-5).toUpperCase()}`,
+                        setor: "ALMOXARIFADO",
+                        maquina: s.nome,
+                        retirante_tipo: "INTERNO",
+                        retirante_nome: autor,
+                        almoxarife_nome: autor,
+                        justificativa: item.obs || `Conciliação de Inventário (${s.modo}): ${antes} → ${depois}`,
+                        mes_key: getMesKey(agora),
+                        data_mov: agora,
+                        criado_em: agora
+                    };
+                    movsList = [movDoc, ...movsList];
+                    try { await setDoc(doc(colMovs, movId), movDoc); } catch (_) {}
+                }
+            }
+
+            s.status = "CONCLUIDO";
+            s.finalizado_por = autor;
+            s.finalizado_em = agora;
+            s.total_contados = contados.length;
+            s.total_divergentes = divergentes.length;
+            try { await setDoc(doc(colInventarios, s.id), s); } catch (_) {}
+
+            // Envia relatório automático de divergências do inventário ao PCM via Power Automate
+            const rNeg = notifAlmCfg?.regras?.negativo_divergencia;
+            if (rNeg?.ativo) {
+                const linhasDiv = divergentes.slice(0, 60).map(d => {
+                    const dif = Number(d.qtd_contada) - Number(d.qtd_sistema);
+                    return `<tr style="border-bottom:1px solid #e2e8f0;"><td style="padding:6px 8px;font-family:monospace;">${escapeHtml(d.codigo)}</td><td style="padding:6px 8px;">${escapeHtml(d.titulo)}</td><td style="padding:6px 8px;text-align:right;">${d.qtd_sistema}</td><td style="padding:6px 8px;text-align:right;font-weight:900;">${d.qtd_contada}</td><td style="padding:6px 8px;text-align:right;font-weight:900;color:${dif > 0 ? "#0369a1" : "#be123c"};">${dif > 0 ? `+${dif}` : dif}</td></tr>`;
+                }).join("") || `<tr><td colspan="5" style="padding:10px;text-align:center;color:#15803d;font-weight:800;">100% Conforme — Nenhuma divergência encontrada!</td></tr>`;
+
+                const html = montarHtmlEmailCeperaAlm(`Relatório de Inventário Cíclico — ${s.nome}`, `Escopo: ${s.escopo_label} • Modo: ${s.modo} • Conciliado por ${autor}`, `
+                    <p><strong>Contados:</strong> ${contados.length} de ${s.itens.length} • <strong>Divergências ajustadas:</strong> ${divergentes.length}</p>
+                    <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #e2e8f0;font-size:12px;">
+                        <thead><tr style="background:#f1f5f9;text-align:left;font-size:10px;text-transform:uppercase;"><th style="padding:7px;">Código</th><th style="padding:7px;">Peça</th><th style="padding:7px;text-align:right;">Sistema</th><th style="padding:7px;text-align:right;">Físico</th><th style="padding:7px;text-align:right;">Dif.</th></tr></thead>
+                        <tbody>${linhasDiv}</tbody>
+                    </table>`);
+                enviarEmailPowerAutomateAlm({
+                    paraRaw: rNeg.destinatarios,
+                    assunto: `[Almoxarifado • Inventário Concluído] ${s.nome} (${divergentes.length} divergência(s))`,
+                    corpoTexto: `Inventário "${s.nome}" conciliado por ${autor}: ${contados.length} itens contados, ${divergentes.length} divergências ajustadas.`,
+                    corpoHtml: html,
+                    origem: "almoxarifado_inventario_conciliacao",
+                    silencioso: true
+                });
+            }
+
+            atualizarBadgesGlobais();
+            renderWorkspaceInventario();
+            showToast(`Inventário conciliado! ${contados.length} item(ns) auditado(s) e ${divergentes.length} ajuste(s) gravado(s).`, "success");
+        };
+
+        window.exportarInventarioCsv = () => {
+            const s = inventariosList.find(x => x.id === invAtivoId);
+            if (!s) return;
+            const headers = ["Codigo", "Descricao", "Localizacao", "Qtd_Sistema", "Qtd_Contada", "Divergencia", "Observacao"];
+            const rows = (s.itens || []).map(i => {
+                const c = (i.qtd_contada !== null && i.qtd_contada !== undefined && i.qtd_contada !== "") ? Number(i.qtd_contada) : "";
+                const d = c === "" ? "" : (c - Number(i.qtd_sistema));
+                return [i.codigo, i.titulo, i.localizacao_fmt, i.qtd_sistema, c, d, i.obs || ""].map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";");
+            });
+            const blob = new Blob(["\uFEFF" + headers.join(";") + "\n" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `Inventario_${s.id}_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+        };
+
         // ================= BADGES & INICIALIZAÇÃO FIREBASE =================
         function atualizarBadgesGlobais() {
             const abertos = pedidosList.filter(p => ["SOLICITADO", "EM_SEPARACAO", "PRONTO_RETIRADA"].includes(p.status)).length;
@@ -5138,6 +6792,15 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
             }
             const bEst = document.getElementById("badgeTabEstoque");
             if (bEst) bEst.textContent = String(estoqueList.filter(x => x.status_cadastro !== "ARQUIVADO").length);
+
+            const invAb = inventariosList.filter(s => s.status === "EM_ANDAMENTO").length;
+            const bInv = document.getElementById("badgeTabInventario");
+            if (bInv) {
+                bInv.textContent = String(invAb);
+                bInv.className = invAb > 0
+                    ? "px-1.5 py-0.2 rounded-full bg-sky-600 text-white text-[10px] font-black"
+                    : "px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700 text-[10px] font-black";
+            }
 
             const scsAb = scsList.filter(s => ["AGUARDANDO_VALIDACAO_PCM", "EM_COMPRA", "PARCIAL"].includes(s.status)).length;
             const bSc = document.getElementById("badgeTabScs");
@@ -5168,7 +6831,8 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
 
         document.addEventListener("keydown", (e) => {
             if (e.key === "Escape") {
-                ["modalConfirmarEntrega", "modalSaidaDireta", "modalDevolucao", "modalEditarPeca", "modalNovaSc", "modalEntradaSc", "modalJustificarExcesso", "modalPreviewEmailAlm", "modalMasterAlm", "modalZoomFotoPeca"].forEach(fecharModalAlm);
+                window.fecharLeitorQrAlm();
+                ["modalConfirmarEntrega", "modalSaidaDireta", "modalDevolucao", "modalEditarPeca", "modalNovaSc", "modalEntradaSc", "modalJustificarExcesso", "modalPreviewEmailAlm", "modalEtiquetasQr", "modalNovoInventario", "modalEditarEstante3d", "modalMasterAlm", "modalZoomFotoPeca"].forEach(fecharModalAlm);
             }
         });
 
@@ -5224,6 +6888,14 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
                     }
                 }, () => {});
 
+                onSnapshot(refLayout3d, snap => {
+                    if (snap.exists() && Array.isArray(snap.data()?.estantes) && snap.data().estantes.length) {
+                        layout3dEstantes = snap.data().estantes;
+                        layout3dCarregadoCloud = true;
+                        if (currentTab === "mapa3d") iniciarOuAtualizarMapa3d();
+                    }
+                }, () => {});
+
                 onSnapshot(refGovernanca, snap => {
                     if (snap.exists()) {
                         const d = snap.data() || {};
@@ -5255,6 +6927,7 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
                         estoqueByCode.set(obj.codigo, obj);
                     });
                     estoqueList = [...estoqueByCode.values()].sort((a, b) => String(a.titulo || "").localeCompare(String(b.titulo || ""), "pt-BR"));
+                    if (!layout3dCarregadoCloud && estoqueList.length) layout3dEstantes = gerarLayoutPadraoDoEstoque();
                     popularSelectsAreas();
                     popularDatalists();
                     atualizarBadgesGlobais();
@@ -5286,6 +6959,13 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
                         .sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
                     atualizarBadgesGlobais();
                     if (currentTab === "aprovacoes") renderFilaAprovacoes();
+                }, () => {});
+
+                onSnapshot(colInventarios, snap => {
+                    inventariosList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                        .sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
+                    atualizarBadgesGlobais();
+                    if (currentTab === "inventario") renderTelaInventario();
                 }, () => {});
             } catch (_) {
                 setSyncBadge(false);
