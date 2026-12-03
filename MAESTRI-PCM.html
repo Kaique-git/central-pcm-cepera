@@ -2384,12 +2384,25 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                         <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Part Numbers / Peças do Manual</label>
-                        <input type="text" id="editAcaoPartNumbers" class="input-clean py-2 text-xs font-mono" placeholder="Ex: SKF 6204-2RS1 (PN M02001039)">
+                        <input type="text" id="editAcaoPartNumbers" oninput="atualizarCardAlmAcaoModal()" class="input-clean py-2 text-xs font-mono" placeholder="Ex: SKF 6204-2RS1 (PN M02001039) ou Cód. 1500236">
                     </div>
                     <div>
                         <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Causa Raiz / Justificativa Vinculada</label>
                         <input type="text" id="editAcaoCausa" class="input-clean py-2 text-xs font-medium" placeholder="Causa que esta ação elimina">
                     </div>
+                </div>
+                <div class="p-3 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-2">
+                    <input type="hidden" id="editAcaoCodigoAlm">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="text-[10px] font-extrabold uppercase text-emerald-900 inline-flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                            <span>Checar Saldo no Almoxarifado WMS (Ao Vivo)</span>
+                        </label>
+                        <button type="button" id="btnLimparVincAlmAcao" onclick="limparPecaAlmAcaoAqf()" hidden class="hidden text-[10px] font-extrabold text-rose-700 hover:underline">Limpar vínculo</button>
+                    </div>
+                    <input type="text" id="editAcaoBuscaAlm" oninput="buscarAlmoxarifadoAcaoAqf()" placeholder="Buscar peça no Almoxarifado por código Cepêra ou descrição..." class="input-clean py-1.5 text-xs font-bold bg-white">
+                    <div id="editAcaoAlmResultados" hidden class="hidden max-h-36 overflow-y-auto rounded-xl border border-emerald-200 bg-white divide-y divide-slate-100"></div>
+                    <div id="editAcaoAlmStatusCard" class="text-[11px] font-semibold text-emerald-900/80"></div>
                 </div>
                 <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2919,6 +2932,11 @@
         const colMaestriEstudos = collection(db, "maestri_estudos");
         const colMaestriRodadas = collection(db, "maestri_rodadas");
         const colMaestriOmsMensais = collection(db, "maestri_oms_mensais");
+        const colAlmEstoque = collection(db, "alm_estoque");
+        const colAlmScs = collection(db, "alm_solicitacoes_compra");
+        let almEstoqueMaestriMap = new Map();
+        let almEstoqueMaestriList = [];
+        let almScsMaestriList = [];
         const refMasterCfg = doc(db, "pcm_config", "admin_master");
         const refAtivosDePara = doc(db, "config", "maestri_ativos_depara");
         const refNotifAgendaCfg = doc(db, "config", "agenda_notificacoes");
@@ -13742,6 +13760,155 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             abrirModal("modalZoomFotoAcaoAqf");
         };
 
+        // ================= INTEGRAÇÃO ALMOXARIFADO WMS NAS AÇÕES 5W2H / AQF (FASE 4) =================
+        function normAlmKeyMaestri(v) {
+            return String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+        }
+
+        function resolverStatusAlmAcaoAqf(ac) {
+            if (!ac) return null;
+            const codDireto = String(ac.codigo_peca_alm || "").trim();
+            let item = codDireto ? almEstoqueMaestriMap.get(codDireto) : null;
+            if (!item && ac.part_numbers && ac.part_numbers !== "—") {
+                const tokens = String(ac.part_numbers).match(/\b\d{4,8}\b/g) || [];
+                for (const tk of tokens) {
+                    if (almEstoqueMaestriMap.has(tk)) { item = almEstoqueMaestriMap.get(tk); break; }
+                }
+            }
+            if (!item && codDireto) {
+                const scOnly = almScsMaestriList.find(s => String(s.codigo || "").trim() === codDireto && s.status !== "RECEBIDA_TOTAL" && s.status !== "CANCELADA");
+                return { encontrado: false, codigo: codDireto, item: null, scAberta: scOnly || null };
+            }
+            if (!item) return null;
+            const scAberta = almScsMaestriList.find(s => String(s.codigo || "").trim() === item.codigo && s.status !== "RECEBIDA_TOTAL" && s.status !== "CANCELADA") || null;
+            const qtd = Number(item.qtd_atual || 0);
+            const mn = Number(item.minimo || 0);
+            const situacao = qtd <= 0 ? "SEM_SALDO" : (!item.sem_controle_minmax && mn > 0 && qtd <= mn ? "ESTOQUE_CRITICO" : "EM_ESTOQUE");
+            return { encontrado: true, codigo: item.codigo, item, scAberta, situacao, qtd, mn };
+        }
+
+        function renderBadgeAlmAcaoAqf(ac, estudoId) {
+            const st = resolverStatusAlmAcaoAqf(ac);
+            if (!st) {
+                const ehCompraOuPn = String(ac?.tipo || "").toUpperCase() === "COMPRAS" || (ac?.part_numbers && ac.part_numbers !== "—");
+                if (!ehCompraOuPn) return "";
+                return `<div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <button type="button" onclick="abrirModalEditarAcaoAqf('${escapeHtml(estudoId)}', '${escapeHtml(ac.id)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold transition-colors">
+                        <span>Checar Saldo no Almoxarifado</span>
+                    </button>
+                    <a href="ALMOXARIFADO.html?tab=compras" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-extrabold">Abrir S.C. ↗</a>
+                </div>`;
+            }
+            if (!st.encontrado) {
+                return `<div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-extrabold">Cód. ${escapeHtml(st.codigo)} sem cadastro no estoque</span>
+                    <a href="ALMOXARIFADO.html?tab=estoque&q=${encodeURIComponent(st.codigo)}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold">Ver Almoxarifado ↗</a>
+                </div>`;
+            }
+            const cls = st.situacao === "EM_ESTOQUE"
+                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                : (st.situacao === "ESTOQUE_CRITICO" ? "bg-amber-50 text-amber-900 border-amber-200" : "bg-rose-50 text-rose-800 border-rose-200");
+            const lbl = st.situacao === "EM_ESTOQUE"
+                ? `Em Estoque: Saldo ${st.qtd}`
+                : (st.situacao === "ESTOQUE_CRITICO" ? `Saldo Baixo: ${st.qtd} (Mín ${st.mn})` : `Sem Saldo (${st.qtd})`);
+            const loc = st.item.localizacao_fmt ? ` • ${escapeHtml(st.item.localizacao_fmt)}` : "";
+            const scPill = st.scAberta
+                ? `<span class="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-extrabold">S.C. #${escapeHtml(st.scAberta.sc_sankhya || st.scAberta.id?.slice(0, 6))} em aberto (${Number(st.scAberta.qtd_restante ?? st.scAberta.qtd_solicitada ?? 0)} un)</span>`
+                : "";
+            const btnSc = (st.situacao !== "EM_ESTOQUE" || String(ac.tipo || "").toUpperCase() === "COMPRAS")
+                ? `<a href="ALMOXARIFADO.html?tab=compras&novaSc=${encodeURIComponent(st.codigo)}" target="_blank" rel="noopener" class="px-2 py-0.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-extrabold">+ Abrir S.C. ↗</a>`
+                : "";
+            return `<div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <a href="ALMOXARIFADO.html?tab=estoque&q=${encodeURIComponent(st.codigo)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-extrabold ${cls} hover:brightness-95" title="${escapeHtml(st.item.titulo || '')}">
+                    <span>Almox. ${escapeHtml(st.codigo)} • ${lbl}${loc}</span>
+                </a>
+                ${scPill}
+                ${btnSc}
+            </div>`;
+        }
+
+        window.atualizarCardAlmAcaoModal = () => {
+            const card = document.getElementById("editAcaoAlmStatusCard");
+            const btnLimpar = document.getElementById("btnLimparVincAlmAcao");
+            if (!card) return;
+            const cod = (document.getElementById("editAcaoCodigoAlm")?.value || "").trim();
+            const pn = (document.getElementById("editAcaoPartNumbers")?.value || "").trim();
+            const st = resolverStatusAlmAcaoAqf({ codigo_peca_alm: cod, part_numbers: pn });
+            if (btnLimpar) {
+                btnLimpar.classList.toggle("hidden", !cod);
+                btnLimpar.toggleAttribute("hidden", !cod);
+            }
+            if (!st) {
+                card.innerHTML = `<span class="text-slate-500">Almoxarifado conectado (${almEstoqueMaestriList.length} peças no estoque • ${almScsMaestriList.filter(s => s.status !== "RECEBIDA_TOTAL" && s.status !== "CANCELADA").length} S.C.s abertas). Busque acima ou informe o código Cepêra em Part Numbers.</span>`;
+                return;
+            }
+            if (!st.encontrado) {
+                card.innerHTML = `<div class="p-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">Código <strong>${escapeHtml(st.codigo)}</strong> não localizado no estoque físico. <a href="ALMOXARIFADO.html?tab=estoque&q=${encodeURIComponent(st.codigo)}" target="_blank" rel="noopener" class="underline font-extrabold">Abrir Almoxarifado ↗</a></div>`;
+                return;
+            }
+            const cor = st.situacao === "EM_ESTOQUE" ? "bg-emerald-100/80 border-emerald-300 text-emerald-950" : (st.situacao === "ESTOQUE_CRITICO" ? "bg-amber-100/80 border-amber-300 text-amber-950" : "bg-rose-100/80 border-rose-300 text-rose-950");
+            card.innerHTML = `<div class="p-2.5 rounded-xl border ${cor} flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <div class="font-extrabold"><span class="font-mono">${escapeHtml(st.codigo)}</span> — ${escapeHtml(st.item.titulo || "")}</div>
+                    <div class="text-[10px] font-bold">Saldo Físico: <strong>${st.qtd} ${escapeHtml(st.item.unidade || "UN")}</strong> • Mín: ${st.mn} • Endereço: <span class="font-mono">${escapeHtml(st.item.localizacao_fmt || "SEM ENDEREÇO")}</span>${st.scAberta ? ` • <strong>S.C. #${escapeHtml(st.scAberta.sc_sankhya || "")} em aberto</strong>` : ""}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <a href="ALMOXARIFADO.html?tab=estoque&q=${encodeURIComponent(st.codigo)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-800 text-[10px] font-extrabold">Ver Ficha ↗</a>
+                    <a href="ALMOXARIFADO.html?tab=compras&novaSc=${encodeURIComponent(st.codigo)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-[10px] font-extrabold">+ Abrir S.C. ↗</a>
+                </div>
+            </div>`;
+        };
+
+        window.buscarAlmoxarifadoAcaoAqf = () => {
+            const inp = document.getElementById("editAcaoBuscaAlm");
+            const box = document.getElementById("editAcaoAlmResultados");
+            if (!inp || !box) return;
+            const q = normAlmKeyMaestri(inp.value);
+            if (q.length < 2) {
+                box.classList.add("hidden"); box.hidden = true; box.innerHTML = "";
+                return;
+            }
+            const res = almEstoqueMaestriList.filter(it => normAlmKeyMaestri(`${it.codigo} ${it.titulo} ${it.localizacao_fmt}`).includes(q)).slice(0, 12);
+            if (!res.length) {
+                box.classList.remove("hidden"); box.hidden = false;
+                box.innerHTML = `<div class="p-2.5 text-[11px] font-semibold text-slate-400">Nenhuma peça encontrada no estoque para "${escapeHtml(inp.value)}".</div>`;
+                return;
+            }
+            box.classList.remove("hidden"); box.hidden = false;
+            box.innerHTML = res.map(it => `
+                <button type="button" onclick="selecionarPecaAlmAcaoAqf('${escapeHtml(it.codigo)}')" class="w-full text-left px-3 py-2 hover:bg-emerald-50 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                        <div class="font-mono font-black text-slate-900">${escapeHtml(it.codigo)} <span class="font-sans font-bold text-slate-700">${escapeHtml(it.titulo)}</span></div>
+                        <div class="text-[10px] font-semibold text-slate-500">Endereço: ${escapeHtml(it.localizacao_fmt || "SEM ENDEREÇO")} • Mín: ${it.minimo ?? 0}</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${Number(it.qtd_atual) <= 0 ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}">Saldo ${it.qtd_atual}</span>
+                </button>`).join("");
+        };
+
+        window.selecionarPecaAlmAcaoAqf = (codigo) => {
+            const it = almEstoqueMaestriMap.get(String(codigo));
+            const hCod = document.getElementById("editAcaoCodigoAlm");
+            const pnInp = document.getElementById("editAcaoPartNumbers");
+            const box = document.getElementById("editAcaoAlmResultados");
+            const inpBusca = document.getElementById("editAcaoBuscaAlm");
+            if (hCod) hCod.value = codigo;
+            if (it && pnInp) {
+                const atual = pnInp.value.trim();
+                const tag = `Cód. Almox. ${it.codigo} (${it.titulo})`;
+                if (!atual || atual === "—") pnInp.value = tag;
+                else if (!atual.includes(it.codigo)) pnInp.value = `${atual} | ${tag}`;
+            }
+            if (inpBusca) inpBusca.value = "";
+            if (box) { box.classList.add("hidden"); box.hidden = true; }
+            window.atualizarCardAlmAcaoModal();
+        };
+
+        window.limparPecaAlmAcaoAqf = () => {
+            const hCod = document.getElementById("editAcaoCodigoAlm");
+            if (hCod) hCod.value = "";
+            window.atualizarCardAlmAcaoModal();
+        };
+
         window.abrirModalEditarAcaoAqf = (estudoId, acaoId = "") => {
             const est = estudosAqf.find(e => e.id === estudoId);
             if (!est) return;
@@ -13762,6 +13929,13 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             document.getElementById("editAcaoDuracao").value = Number(ac?.duracao_min || 60);
             document.getElementById("editAcaoPartNumbers").value = ac?.part_numbers || "";
             document.getElementById("editAcaoCausa").value = ac?.causa_vinculada || est.cinco_porques?.causa_raiz || est.causa_raiz || "";
+            const hCodAlm = document.getElementById("editAcaoCodigoAlm");
+            if (hCodAlm) hCodAlm.value = ac?.codigo_peca_alm || "";
+            const inpBuscaAlm = document.getElementById("editAcaoBuscaAlm");
+            if (inpBuscaAlm) inpBuscaAlm.value = "";
+            const boxResAlm = document.getElementById("editAcaoAlmResultados");
+            if (boxResAlm) { boxResAlm.classList.add("hidden"); boxResAlm.hidden = true; }
+            window.atualizarCardAlmAcaoModal();
             editAcaoFotoBase64Atual = ac?.foto_base64 || "";
             editAcaoFotoNomeAtual = ac?.foto_nome || (editAcaoFotoBase64Atual ? "Foto anexada" : "");
             const inpFoto = document.getElementById("editAcaoFotoInput");
@@ -13791,6 +13965,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 periodicidade: document.getElementById("editAcaoPeriodicidade").value || "Pontual",
                 duracao_min: Math.max(5, Number(document.getElementById("editAcaoDuracao").value || 60)),
                 part_numbers: document.getElementById("editAcaoPartNumbers").value.trim() || "—",
+                codigo_peca_alm: (document.getElementById("editAcaoCodigoAlm")?.value || "").trim(),
                 causa_vinculada: document.getElementById("editAcaoCausa").value.trim() || "",
                 foto_base64: editAcaoFotoBase64Atual || "",
                 foto_nome: editAcaoFotoBase64Atual ? (editAcaoFotoNomeAtual || "foto_acao.jpg") : "",
@@ -15607,6 +15782,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                                         <div class="font-extrabold leading-snug ${descartada ? "line-through text-slate-500" : "text-slate-900"}">${aIdx + 1}. ${escapeHtml(ac.titulo)}</div>
                                         <div class="text-[11px] font-medium leading-relaxed ${descartada ? "text-slate-500" : "text-slate-600"}">${escapeHtml(ac.procedimento)}</div>
                                         ${ac.part_numbers && ac.part_numbers !== "—" ? `<div class="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold text-indigo-800 bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-200">${SVG_ICO.wrench}<span>Peças / PN: ${escapeHtml(ac.part_numbers)}</span></div>` : ""}
+                                        ${renderBadgeAlmAcaoAqf(ac, est.id)}
                                         ${ac.foto_base64 ? `
                                             <div class="pt-1">
                                                 <button type="button" onclick="abrirZoomFotoAcaoAqf('${est.id}', '${ac.id}')" class="group relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 hover:border-sky-400 transition-colors text-left" title="Clique para ampliar a foto">
@@ -17836,6 +18012,21 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
 
             onSnapshot(colChecklistsRota, snap => {
                 checklistsRotaList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                atualizarPosSyncModuloCentral();
+            }, () => {});
+
+            onSnapshot(colAlmEstoque, snap => {
+                almEstoqueMaestriMap.clear();
+                snap.docs.forEach(d => {
+                    const obj = { codigo: d.id, ...d.data() };
+                    almEstoqueMaestriMap.set(String(obj.codigo).trim(), obj);
+                });
+                almEstoqueMaestriList = [...almEstoqueMaestriMap.values()];
+                atualizarPosSyncModuloCentral();
+            }, () => {});
+
+            onSnapshot(colAlmScs, snap => {
+                almScsMaestriList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 atualizarPosSyncModuloCentral();
             }, () => {});
 
