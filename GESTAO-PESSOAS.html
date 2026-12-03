@@ -1,0 +1,2399 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão de Pessoas & Controle de Ferramentas — Cepêra PCM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+        .card-gp {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        .input-gp {
+            width: 100%;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #0f172a;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .input-gp:focus {
+            border-color: #6d28d9;
+            box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.12);
+        }
+        .tab-btn-gp {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 9px 15px;
+            border-radius: 11px;
+            font-size: 12px;
+            font-weight: 800;
+            color: #475569;
+            background: transparent;
+            border: 1px solid transparent;
+            transition: all 0.15s;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .tab-btn-gp:hover {
+            background: #f8fafc;
+            color: #0f172a;
+        }
+        .tab-btn-gp.active {
+            background: #6d28d9;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(109, 40, 217, 0.25);
+        }
+        .btn-gp {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            border-radius: 10px;
+            font-weight: 800;
+            font-size: 12px;
+            padding: 8px 14px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .btn-gp:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+        .modal-backdrop-gp {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(3px);
+            z-index: 60;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .modal-backdrop-gp.hidden {
+            display: none !important;
+        }
+        #toastGpContainer {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 90;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .toast-gp {
+            padding: 11px 16px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 800;
+            color: #ffffff;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            max-width: 380px;
+        }
+        /* Impressão limpa do Termo A4 */
+        #printAreaTermo {
+            display: none;
+        }
+        @media print {
+            body > *:not(#printAreaTermo) {
+                display: none !important;
+            }
+            #printAreaTermo {
+                display: block !important;
+                position: static !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 14mm;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- CABEÇALHO SUPERIOR -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-violet-700 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-black text-slate-900 tracking-tight leading-none">Gestão de Pessoas &amp; Ferramentas</h1>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-violet-100 text-violet-800 border border-violet-200">Cepêra PCM</span>
+                    </div>
+                    <p class="text-[11px] font-semibold text-slate-500 mt-0.5">Manutentores (Mecânica / Elétrica / Utilidades), Entrega via Carrinho, Termos Assinados &amp; Catálogo Integrado ao Almoxarifado</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <div id="badgeSyncGp" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">
+                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span>Conectando banco...</span>
+                </div>
+                <div id="badgeSankhyaGp" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+                    <span id="txtSankhyaGp">Sankhya: carregando...</span>
+                </div>
+                <button type="button" id="btnRegrasGp" onclick="copiarRegrasFirestoreGp()" class="btn-gp bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200" title="Copiar regras Firestore para gp_ferramentas e gp_termos">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                    <span class="hidden md:inline">Regras DB</span>
+                </button>
+                <button type="button" onclick="irParaEntregaFerramentas('')" class="btn-gp bg-violet-700 hover:bg-violet-800 text-white shadow-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                    <span>Nova Entrega</span>
+                    <span id="badgeCarrinhoTopo" class="hidden px-1.5 py-0.5 rounded-full text-[10px] bg-white text-violet-800 font-black">0</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- NAVEGAÇÃO DAS 4 ABAS -->
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 pb-2.5 flex items-center gap-1.5 overflow-x-auto">
+            <button type="button" id="tabBtn-manutentores" onclick="mudarAbaGp('manutentores')" class="tab-btn-gp active">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <span>Manutentores</span>
+                <span id="tabCntManutentores" class="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20 font-black">0</span>
+            </button>
+            <button type="button" id="tabBtn-entrega" onclick="mudarAbaGp('entrega')" class="tab-btn-gp">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                <span>Entrega de Ferramentas (Carrinho)</span>
+                <span id="tabCntCarrinho" class="px-1.5 py-0.5 rounded-full text-[10px] bg-violet-100 text-violet-800 font-black">0</span>
+            </button>
+            <button type="button" id="tabBtn-termos" onclick="mudarAbaGp('termos')" class="tab-btn-gp">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <span>Termos &amp; Histórico</span>
+                <span id="tabCntTermosPendentes" class="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-100 text-amber-800 font-black">0</span>
+            </button>
+            <button type="button" id="tabBtn-ferramentas" onclick="mudarAbaGp('ferramentas')" class="tab-btn-gp">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <span>Ferramentas (Catálogo Cepêra)</span>
+                <span id="tabCntFerramentas" class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-700 font-black">0</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 flex-1 space-y-5">
+
+        <!-- KPIs DE RESUMO -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="card-gp p-4 flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Manutentores Ativos</p>
+                    <p id="kpiManutAtivos" class="text-2xl font-black text-slate-900 mt-1">0</p>
+                    <p id="kpiManutSub" class="text-[11px] font-semibold text-slate-500 mt-0.5">Mecânica: 0 • Elétrica: 0</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </div>
+            </div>
+            <div class="card-gp p-4 flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Ferramentas em Campo</p>
+                    <p id="kpiFerrDistribuidas" class="text-2xl font-black text-emerald-700 mt-1">0</p>
+                    <p id="kpiFerrSub" class="text-[11px] font-semibold text-slate-500 mt-0.5">0 modelos com Código Cepêra</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                </div>
+            </div>
+            <div class="card-gp p-4 flex items-center justify-between cursor-pointer hover:border-amber-300 transition" onclick="mudarAbaGp('termos'); setFiltroStatusTermos('AGUARDANDO_ASSINATURA');">
+                <div>
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Aguardando Assinatura</p>
+                    <p id="kpiTermosPendentes" class="text-2xl font-black text-amber-600 mt-1">0</p>
+                    <p class="text-[11px] font-semibold text-slate-500 mt-0.5">Falta anexar termo assinado</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </div>
+            </div>
+            <div class="card-gp p-4 flex items-center justify-between cursor-pointer hover:border-emerald-300 transition" onclick="mudarAbaGp('termos'); setFiltroStatusTermos('CONCLUIDO');">
+                <div>
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Termos Concluídos</p>
+                    <p id="kpiTermosConcluidos" class="text-2xl font-black text-sky-700 mt-1">0</p>
+                    <p id="kpiTermosTotal" class="text-[11px] font-semibold text-slate-500 mt-0.5">0 termos emitidos no total</p>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== ABA 1: MANUTENTORES ==================== -->
+        <section id="view-manutentores" class="space-y-4">
+            <div class="card-gp p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2.5 flex-1">
+                    <div class="relative flex-1 min-w-[220px] max-w-sm">
+                        <input type="text" id="filtroManutBusca" oninput="renderManutentores()" placeholder="Buscar por nome, função, login ou ferramenta..." class="input-gp pl-9">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </div>
+                    <select id="filtroManutEquipe" onchange="renderManutentores()" class="input-gp w-auto min-w-[160px]">
+                        <option value="">Todas as Equipes</option>
+                        <option value="Mecânica">Mecânica</option>
+                        <option value="Elétrica">Elétrica</option>
+                        <option value="Automação">Automação</option>
+                        <option value="Utilidades">Utilidades</option>
+                        <option value="Predial / Civil">Predial / Civil</option>
+                        <option value="Almoxarifado">Almoxarifado</option>
+                        <option value="Gestão / PCM">Gestão / PCM</option>
+                    </select>
+                    <select id="filtroManutStatus" onchange="renderManutentores()" class="input-gp w-auto min-w-[135px]">
+                        <option value="">Todos os Status</option>
+                        <option value="Ativo">Ativo</option>
+                        <option value="Férias">Férias</option>
+                        <option value="Afastado">Afastado</option>
+                        <option value="Desligado">Desligado</option>
+                    </select>
+                </div>
+                <button type="button" onclick="abrirModalManutentor('')" class="btn-gp bg-violet-700 hover:bg-violet-800 text-white">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    <span>Cadastrar Manutentor</span>
+                </button>
+            </div>
+
+            <div id="gridManutentores" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ==================== ABA 2: ENTREGA DE FERRAMENTAS (CARRINHO) ==================== -->
+        <section id="view-entrega" class="hidden space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <!-- ESQUERDA: SELECIONAR MANUTENTOR + BUSCAR FERRAMENTAS -->
+                <div class="lg:col-span-7 space-y-4">
+                    <div class="card-gp p-4 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <span class="text-[10px] font-black uppercase tracking-wider text-violet-700">Passo 1 de 2</span>
+                                <h2 class="text-sm font-black text-slate-900">Selecionar Manutentor Recebedor</h2>
+                            </div>
+                            <button type="button" onclick="abrirModalManutentor('')" class="text-[11px] font-extrabold text-violet-700 hover:underline">+ Novo Manutentor</button>
+                        </div>
+                        <select id="selManutentorEntrega" onchange="onChangeManutentorEntrega()" class="input-gp text-sm font-bold py-2.5">
+                            <option value="">Selecione o manutentor (Eletricista / Mecânico / Utilidades)...</option>
+                        </select>
+                        <div id="resumoManutentorEntrega" class="hidden p-3 rounded-xl bg-violet-50 border border-violet-200 flex items-center justify-between gap-3"></div>
+                    </div>
+
+                    <div class="card-gp p-4 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <span class="text-[10px] font-black uppercase tracking-wider text-violet-700">Passo 2 de 2</span>
+                                <h2 class="text-sm font-black text-slate-900">Adicionar Ferramentas ao Carrinho (Código Cepêra / Sankhya)</h2>
+                            </div>
+                            <button type="button" onclick="abrirModalFerramenta('')" class="btn-gp bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] py-1.5 px-2.5">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                                <span>Nova Ferramenta</span>
+                            </button>
+                        </div>
+                        <div class="relative">
+                            <input type="text" id="buscaFerramentaEntrega" oninput="renderResultadosBuscaEntrega()" placeholder="Digite Código Cepêra, Código Sankhya ou nome da ferramenta (ex: alicate, chave, multímetro)..." class="input-gp pl-9 py-2.5">
+                            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        </div>
+                        <div class="flex items-center gap-2 text-[11px] font-bold text-slate-500">
+                            <span class="px-2 py-0.5 rounded bg-violet-100 text-violet-800">Ferramentaria</span>
+                            <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Almoxarifado</span>
+                            <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800">Catálogo Sankhya</span>
+                            <span class="ml-auto" id="lblQtdResultadosEntrega"></span>
+                        </div>
+                        <div id="listaResultadosEntrega" class="divide-y divide-slate-100 max-h-[470px] overflow-y-auto pr-1"></div>
+                    </div>
+                </div>
+
+                <!-- DIREITA: CARRINHO DE ENTREGA -->
+                <div class="lg:col-span-5">
+                    <div class="card-gp p-4 space-y-4 sticky top-[116px]">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <div class="flex items-center gap-2">
+                                <div class="w-8 h-8 rounded-lg bg-violet-100 text-violet-700 flex items-center justify-center">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                                </div>
+                                <div>
+                                    <h3 class="text-sm font-black text-slate-900">Carrinho de Entrega</h3>
+                                    <p id="subtituloCarrinho" class="text-[11px] font-semibold text-slate-500">0 ferramentas selecionadas</p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="limparCarrinhoEntrega()" class="text-[11px] font-extrabold text-rose-600 hover:underline">Limpar</button>
+                        </div>
+
+                        <div id="listaCarrinhoEntrega" class="space-y-2.5 max-h-[340px] overflow-y-auto pr-1"></div>
+
+                        <div class="border-t border-slate-100 pt-3 space-y-3">
+                            <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 cursor-pointer">
+                                <input type="checkbox" id="chkBaixaAlmoxEntrega" checked class="mt-0.5 rounded border-emerald-400 text-emerald-700">
+                                <span class="text-[11px] font-bold text-emerald-900 leading-snug">
+                                    Registrar saída automática no Almoxarifado (<code class="font-mono">alm_movimentacoes</code>) para itens com saldo em <code class="font-mono">alm_estoque</code>.
+                                </span>
+                            </label>
+                            <div>
+                                <label for="obsTermoEntrega" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Observações do Termo (Opcional)</label>
+                                <textarea id="obsTermoEntrega" rows="2" class="input-gp text-xs" placeholder="Ex: Kit inicial de ferramentas da oficina elétrica / substituição por desgaste..."></textarea>
+                            </div>
+                            <button type="button" id="btnFinalizarEntrega" onclick="finalizarEntregaEGerarTermo()" class="btn-gp w-full py-3 bg-violet-700 hover:bg-violet-800 text-white text-xs shadow-sm">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                                <span>Finalizar Entrega &amp; Gerar Termo para Impressão</span>
+                            </button>
+                            <p class="text-[10px] font-semibold text-slate-500 text-center">
+                                Ao finalizar, as ferramentas entram na ficha do manutentor e o termo fica em <strong>Aguardando Assinatura</strong> até o PCM anexar o documento assinado.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== ABA 3: TERMOS & HISTÓRICO ==================== -->
+        <section id="view-termos" class="hidden space-y-4">
+            <div class="card-gp p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="fltTermo-TODOS" onclick="setFiltroStatusTermos('TODOS')" class="btn-gp text-[11px] bg-slate-900 text-white">Todos</button>
+                    <button type="button" id="fltTermo-AGUARDANDO_ASSINATURA" onclick="setFiltroStatusTermos('AGUARDANDO_ASSINATURA')" class="btn-gp text-[11px] bg-amber-50 text-amber-800 border border-amber-200">Aguardando Assinatura</button>
+                    <button type="button" id="fltTermo-CONCLUIDO" onclick="setFiltroStatusTermos('CONCLUIDO')" class="btn-gp text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200">Concluídos (Assinados)</button>
+                    <button type="button" id="fltTermo-DEVOLVIDO" onclick="setFiltroStatusTermos('DEVOLVIDO')" class="btn-gp text-[11px] bg-slate-100 text-slate-700 border border-slate-200">Devolvidos</button>
+                </div>
+                <div class="relative min-w-[240px] flex-1 max-w-sm">
+                    <input type="text" id="filtroTermosBusca" oninput="renderTermos()" placeholder="Buscar por nº termo, manutentor ou código..." class="input-gp pl-9">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                </div>
+            </div>
+
+            <div id="listaTermosContainer" class="space-y-3"></div>
+        </section>
+
+        <!-- ==================== ABA 4: FERRAMENTAS (CATÁLOGO CEPÊRA) ==================== -->
+        <section id="view-ferramentas" class="hidden space-y-4">
+            <div class="card-gp p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2.5 flex-1">
+                    <div class="relative flex-1 min-w-[220px] max-w-sm">
+                        <input type="text" id="filtroFerrBusca" oninput="renderFerramentas()" placeholder="Buscar por Código Cepêra, descrição ou detentor..." class="input-gp pl-9">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </div>
+                    <select id="filtroFerrCategoria" onchange="renderFerramentas()" class="input-gp w-auto min-w-[165px]">
+                        <option value="">Todas as Categorias</option>
+                        <option value="Elétrica">Elétrica</option>
+                        <option value="Mecânica">Mecânica</option>
+                        <option value="Medição & Instrumentação">Medição &amp; Instrumentação</option>
+                        <option value="Ferramenta Manual">Ferramenta Manual</option>
+                        <option value="Pneumática / Elétrica Portátil">Pneumática / Elétrica Portátil</option>
+                        <option value="EPI / Segurança">EPI / Segurança</option>
+                        <option value="Geral">Geral</option>
+                    </select>
+                </div>
+                <button type="button" onclick="abrirModalFerramenta('')" class="btn-gp bg-violet-700 hover:bg-violet-800 text-white">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    <span>Cadastrar Ferramenta</span>
+                </button>
+            </div>
+
+            <div id="gridFerramentas" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </section>
+
+    </main>
+
+    <!-- ==================== MODAL: CADASTRAR / EDITAR MANUTENTOR ==================== -->
+    <div id="modalManutentor" class="modal-backdrop-gp hidden">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-wider text-violet-700">Sincronizado com ir_funcionarios</p>
+                    <h3 id="modalManutTitulo" class="text-base font-black text-slate-900">Cadastrar Manutentor</h3>
+                </div>
+                <button type="button" onclick="fecharModalGp('modalManutentor')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form id="formManutentor" onsubmit="salvarManutentorGp(event)" class="p-5 space-y-3.5 overflow-y-auto">
+                <input type="hidden" id="mEditId" value="">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="sm:col-span-2">
+                        <label for="mNome" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nome Completo *</label>
+                        <input type="text" id="mNome" required class="input-gp" placeholder="Ex: Carlos Eduardo Silva">
+                    </div>
+                    <div>
+                        <label for="mFuncao" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Função / Cargo *</label>
+                        <input type="text" id="mFuncao" required class="input-gp" placeholder="Ex: Eletricista Industrial Pleno">
+                    </div>
+                    <div>
+                        <label for="mEquipe" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Equipe *</label>
+                        <select id="mEquipe" required class="input-gp">
+                            <option value="Mecânica">Mecânica</option>
+                            <option value="Elétrica">Elétrica</option>
+                            <option value="Automação">Automação</option>
+                            <option value="Utilidades">Utilidades</option>
+                            <option value="Predial / Civil">Predial / Civil</option>
+                            <option value="Almoxarifado">Almoxarifado</option>
+                            <option value="Gestão / PCM">Gestão / PCM</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="mHorario" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Horário / Turno *</label>
+                        <input type="text" id="mHorario" required class="input-gp" placeholder="Ex: 07:00 às 17:00 (1º Turno)">
+                    </div>
+                    <div>
+                        <label for="mStatus" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Status *</label>
+                        <select id="mStatus" required class="input-gp">
+                            <option value="Ativo">Ativo</option>
+                            <option value="Férias">Férias</option>
+                            <option value="Afastado">Afastado</option>
+                            <option value="Desligado">Desligado</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="mRole" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Perfil de Acesso no Sistema *</label>
+                        <select id="mRole" required class="input-gp">
+                            <option value="Mecânica">Técnico Mecânica</option>
+                            <option value="Elétrica">Técnico Elétrica</option>
+                            <option value="Automação">Automação</option>
+                            <option value="Utilidades">Utilidades</option>
+                            <option value="Predial / Civil">Predial / Civil</option>
+                            <option value="Almoxarifado">Almoxarifado</option>
+                            <option value="Supervisor Mecânica">Supervisor Mecânica</option>
+                            <option value="Supervisor Elétrica">Supervisor Elétrica</option>
+                            <option value="Supervisor Utilidades / Predial">Supervisor Utilidades / Predial</option>
+                            <option value="Gerente">Gerente</option>
+                            <option value="Admin">Admin (PCM)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="mMatricula" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Matrícula / RE (Opcional)</label>
+                        <input type="text" id="mMatricula" class="input-gp font-mono" placeholder="Ex: 00412">
+                    </div>
+                    <div>
+                        <label for="mUser" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Login do Sistema *</label>
+                        <input type="text" id="mUser" required class="input-gp lowercase font-mono" placeholder="ex: carlos.silva">
+                    </div>
+                    <div>
+                        <label for="mPass" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Senha do Sistema *</label>
+                        <div class="relative">
+                            <input type="text" id="mPass" required value="123456" class="input-gp pr-12 font-mono">
+                            <button type="button" onclick="const p=document.getElementById('mPass'); p.type=p.type==='password'?'text':'password';" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-extrabold uppercase text-slate-400 hover:text-slate-700">Ver</button>
+                        </div>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="mObs" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Observações (Armário, NR-10, CNH, etc.)</label>
+                        <textarea id="mObs" rows="2" class="input-gp" placeholder="Observações gerais do colaborador..."></textarea>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="fecharModalGp('modalManutentor')" class="btn-gp bg-slate-100 hover:bg-slate-200 text-slate-700">Cancelar</button>
+                    <button type="submit" id="btnSalvarManutentor" class="btn-gp bg-violet-700 hover:bg-violet-800 text-white">Salvar Manutentor</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: FICHA DO MANUTENTOR ==================== -->
+    <div id="modalFichaManutentor" class="modal-backdrop-gp hidden">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div id="fichaHeaderInfo"></div>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btnFichaEditar" class="btn-gp bg-white border border-slate-300 text-slate-700 hover:bg-slate-100">Editar Dados</button>
+                    <button type="button" id="btnFichaNovaEntrega" class="btn-gp bg-violet-700 hover:bg-violet-800 text-white">+ Nova Entrega</button>
+                    <button type="button" onclick="fecharModalGp('modalFichaManutentor')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div id="fichaCorpo" class="p-5 space-y-5 overflow-y-auto"></div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CADASTRAR / EDITAR FERRAMENTA ==================== -->
+    <div id="modalFerramenta" class="modal-backdrop-gp hidden">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-wider text-violet-700">Vinculado ao Almoxarifado &amp; Sankhya</p>
+                    <h3 id="modalFerrTitulo" class="text-base font-black text-slate-900">Cadastrar Ferramenta</h3>
+                </div>
+                <button type="button" onclick="fecharModalGp('modalFerramenta')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form id="formFerramenta" onsubmit="salvarFerramentaGp(event)" class="p-5 space-y-3.5 overflow-y-auto">
+                <input type="hidden" id="frEditOriginalCod" value="">
+                <div class="relative">
+                    <label for="frCodigo" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Código Cepêra / Sankhya * (Obrigatório)</label>
+                    <input type="text" id="frCodigo" required oninput="onInputCodigoFerramenta()" autocomplete="off" class="input-gp font-mono" placeholder="Digite o código ou busque no Almoxarifado / Sankhya...">
+                    <div id="sugestoesCodigoFerr" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-20 max-h-52 overflow-y-auto divide-y divide-slate-100"></div>
+                </div>
+                <div id="statusVinculoAlmFerr" class="hidden p-2.5 rounded-xl text-[11px] font-bold"></div>
+                <div>
+                    <label for="frTitulo" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Descrição da Ferramenta *</label>
+                    <input type="text" id="frTitulo" required class="input-gp" placeholder="Ex: Alicate Amperímetro Digital True RMS Fluke">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="frCategoria" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Categoria *</label>
+                        <select id="frCategoria" required class="input-gp">
+                            <option value="Elétrica">Elétrica</option>
+                            <option value="Mecânica">Mecânica</option>
+                            <option value="Medição & Instrumentação">Medição &amp; Instrumentação</option>
+                            <option value="Ferramenta Manual">Ferramenta Manual</option>
+                            <option value="Pneumática / Elétrica Portátil">Pneumática / Elétrica Portátil</option>
+                            <option value="EPI / Segurança">EPI / Segurança</option>
+                            <option value="Geral">Geral</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="frUnidade" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Unidade</label>
+                        <input type="text" id="frUnidade" value="UN" class="input-gp uppercase" placeholder="UN / JG / KIT">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Foto da Ferramenta</label>
+                    <div class="flex items-center gap-3">
+                        <div id="frFotoPreviewBox" class="w-20 h-20 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+                            <svg class="w-7 h-7 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        </div>
+                        <div class="flex-1 space-y-1.5">
+                            <input type="file" id="frFotoInput" accept="image/*" onchange="onUploadFotoFerramenta(event)" class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-extrabold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100">
+                            <div class="flex items-center gap-2">
+                                <p class="text-[10px] text-slate-500">Compressão automática para carregamento leve.</p>
+                                <button type="button" id="btnRemoverFotoFerr" onclick="removerFotoFerramenta()" class="hidden text-[10px] font-extrabold text-rose-600 hover:underline">Remover foto</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <label for="frObs" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Especificação / Observações</label>
+                    <textarea id="frObs" rows="2" class="input-gp" placeholder="Marca, tensão, isolamento 1000V, calibração, etc."></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="fecharModalGp('modalFerramenta')" class="btn-gp bg-slate-100 hover:bg-slate-200 text-slate-700">Cancelar</button>
+                    <button type="submit" id="btnSalvarFerramenta" class="btn-gp bg-violet-700 hover:bg-violet-800 text-white">Salvar Ferramenta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: TERMO IMPRIMÍVEL A4 ==================== -->
+    <div id="modalTermoPreview" class="modal-backdrop-gp hidden">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-wider text-violet-700">Documento Oficial para Assinatura Física</p>
+                    <h3 id="modalTermoTitulo" class="text-sm font-black text-slate-900">Termo de Entrega de Ferramentas</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="imprimirTermoAtual()" class="btn-gp bg-violet-700 hover:bg-violet-800 text-white">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                        <span>Imprimir Termo A4</span>
+                    </button>
+                    <button type="button" onclick="fecharModalGp('modalTermoPreview')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div id="termoPreviewBody" class="p-6 overflow-y-auto bg-slate-100"></div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: VISUALIZAR ANEXO ASSINADO ==================== -->
+    <div id="modalAnexoAssinado" class="modal-backdrop-gp hidden">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-wider text-emerald-700">Comprovante Físico Assinado</p>
+                    <h3 id="modalAnexoTitulo" class="text-sm font-black text-slate-900">Termo Assinado</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a id="btnBaixarAnexo" href="#" download class="btn-gp bg-emerald-600 hover:bg-emerald-700 text-white">Baixar Arquivo</a>
+                    <button type="button" onclick="fecharModalGp('modalAnexoAssinado')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div id="anexoPreviewBody" class="p-5 overflow-y-auto flex-1 bg-slate-100 flex items-center justify-center min-h-[420px]"></div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: DEVOLUÇÃO DE FERRAMENTAS ==================== -->
+    <div id="modalDevolucao" class="modal-backdrop-gp hidden">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-wider text-sky-700">Retorno ao Almoxarifado</p>
+                    <h3 id="modalDevTitulo" class="text-base font-black text-slate-900">Registrar Devolução de Ferramentas</h3>
+                </div>
+                <button type="button" onclick="fecharModalGp('modalDevolucao')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div id="devolucaoBody" class="p-5 space-y-4 overflow-y-auto"></div>
+        </div>
+    </div>
+
+    <!-- INPUT OCULTO PARA ANEXAR TERMO ASSINADO -->
+    <input type="file" id="inputAnexoTermoAssinado" accept="image/*,application/pdf" class="hidden" onchange="onSelecionarAnexoTermoAssinado(event)">
+
+    <!-- ÁREA EXCLUSIVA DE IMPRESSÃO A4 -->
+    <div id="printAreaTermo"></div>
+
+    <!-- TOASTS -->
+    <div id="toastGpContainer"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { initializeFirestore, collection, addDoc, setDoc, onSnapshot, doc, updateDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ================= FIREBASE CONFIG (pcm-cepera) =================
+        const firebaseConfig = {
+            apiKey: "AIzaSyAGbFTTCgbqe9XFKFSb6ltB5lYj5O6QipE",
+            authDomain: "pcm-cepera.firebaseapp.com",
+            projectId: "pcm-cepera",
+            storageBucket: "pcm-cepera.firebasestorage.app",
+            messagingSenderId: "483278589909",
+            appId: "1:483278589909:web:9f69f8a32f50e4e186f75c",
+            measurementId: "G-LW29TG8TJ4"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = initializeFirestore(app, { experimentalForceLongPolling: true });
+        const auth = getAuth(app);
+
+        const colFunc = collection(db, "ir_funcionarios");
+        const colFerramentas = collection(db, "gp_ferramentas");
+        const colTermos = collection(db, "gp_termos");
+        const colAlmEstoque = collection(db, "alm_estoque");
+        const colAlmMovs = collection(db, "alm_movimentacoes");
+        const colSankhyaChunks = collection(db, "alm_catalogo_sankhya_chunks");
+
+        const LOGO_CEPERA_URL = "https://www.cepera.com.br/wp-content/uploads/2021/05/logo-cepera.png";
+
+        // ================= ESTADO GLOBAL =================
+        let usuarioLogado = null;
+        let funcionarios = [];
+        let ferramentas = [];
+        let ferramentasByCod = new Map();
+        let termos = [];
+        let almEstoque = [];
+        let almEstoqueByCod = new Map();
+        let sankhyaList = [];
+        let sankhyaByCod = new Map();
+
+        let abaAtual = "manutentores";
+        let filtroStatusTermos = "TODOS";
+        let carrinhoEntrega = []; // [{ codigo, titulo, unidade, quantidade, patrimonio, obs, foto_b64 }]
+        let fotoFerramentaTempB64 = "";
+        let termoIdParaAnexo = "";
+        let termoHtmlAtualImpressao = "";
+        let portalReadyNotified = false;
+        let senhasVisiveisIds = new Set();
+
+        // ================= UTILITÁRIOS =================
+        function escapeHtml(str) {
+            return String(str ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function normText(str) {
+            return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+        }
+
+        function limparCodigo(cod) {
+            return String(cod || "").trim().replace(/^0+(?=\d)/, "");
+        }
+
+        function formatDataHora(iso) {
+            if (!iso) return "-";
+            try {
+                const d = new Date(iso);
+                if (isNaN(d.getTime())) return String(iso);
+                return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+            } catch (_) {
+                return String(iso);
+            }
+        }
+
+        function formatDataCurta(iso) {
+            if (!iso) return "-";
+            try {
+                const d = new Date(iso);
+                if (isNaN(d.getTime())) return String(iso);
+                return d.toLocaleDateString("pt-BR");
+            } catch (_) {
+                return String(iso);
+            }
+        }
+
+        function showToast(msg, type = "info") {
+            const box = document.getElementById("toastGpContainer");
+            if (!box) return;
+            const el = document.createElement("div");
+            const bg = type === "success" ? "bg-emerald-700" : type === "error" ? "bg-rose-700" : type === "warn" ? "bg-amber-600" : "bg-slate-900";
+            el.className = `toast-gp ${bg}`;
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = "0";
+                el.style.transition = "opacity 0.25s";
+                setTimeout(() => el.remove(), 260);
+            }, 3400);
+        }
+
+        function notificarPortalProntoGp(msg = "Gestão de Pessoas sincronizada") {
+            try {
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: "CEPERA_APP_SYNC_STATUS", app: "gestao_pessoas", status: "ready", message: msg }, "*");
+                    if (!portalReadyNotified) {
+                        portalReadyNotified = true;
+                        window.parent.postMessage({ type: "CEPERA_APP_READY", app: "gestao_pessoas", message: msg }, "*");
+                    }
+                }
+            } catch (_) {}
+        }
+
+        function detectarUsuarioLogado() {
+            try {
+                const raw = sessionStorage.getItem("cepera_central_user")
+                    || localStorage.getItem("cepera_central_user")
+                    || localStorage.getItem("ir_user");
+                if (raw) {
+                    const u = JSON.parse(raw);
+                    if (u && u.nome) {
+                        usuarioLogado = u;
+                        return;
+                    }
+                }
+            } catch (_) {}
+            usuarioLogado = { nome: "PCM Cepêra", role: "Admin", user: "admin" };
+        }
+
+        function isAdminOuGestor() {
+            const r = String(usuarioLogado?.role || "");
+            return ["Admin", "Gerente", "Almoxarifado"].includes(r) || r.startsWith("Supervisor");
+        }
+
+        function inferirEquipeFunc(f) {
+            if (f?.equipe) return f.equipe;
+            const r = String(f?.role || "");
+            if (r.includes("Mecânica")) return "Mecânica";
+            if (r.includes("Elétrica")) return "Elétrica";
+            if (r.includes("Automação")) return "Automação";
+            if (r.includes("Utilidades")) return "Utilidades";
+            if (r.includes("Predial")) return "Predial / Civil";
+            if (r.includes("Almoxarifado")) return "Almoxarifado";
+            if (r === "Admin" || r === "Gerente") return "Gestão / PCM";
+            return r || "Mecânica";
+        }
+
+        function corEquipe(equipe) {
+            const n = normText(equipe);
+            if (n.includes("eletric")) return { bg: "bg-amber-100", text: "text-amber-800", border: "border-amber-200", avatar: "bg-amber-600" };
+            if (n.includes("mecanic")) return { bg: "bg-indigo-100", text: "text-indigo-800", border: "border-indigo-200", avatar: "bg-indigo-600" };
+            if (n.includes("utilidade") || n.includes("predial")) return { bg: "bg-teal-100", text: "text-teal-800", border: "border-teal-200", avatar: "bg-teal-600" };
+            if (n.includes("automac")) return { bg: "bg-sky-100", text: "text-sky-800", border: "border-sky-200", avatar: "bg-sky-600" };
+            if (n.includes("almox")) return { bg: "bg-emerald-100", text: "text-emerald-800", border: "border-emerald-200", avatar: "bg-emerald-600" };
+            return { bg: "bg-violet-100", text: "text-violet-800", border: "border-violet-200", avatar: "bg-violet-600" };
+        }
+
+        function iniciaisNome(nome) {
+            const parts = String(nome || "M").trim().split(/\s+/).filter(Boolean);
+            if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+            return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        }
+
+        // ================= CÁLCULOS DE POSSE & DISTRIBUIÇÃO =================
+        function getFerramentasAtivasPorManutentor(funcId) {
+            const lista = [];
+            termos.forEach(t => {
+                if (t.funcionario_id !== funcId) return;
+                (t.itens || []).forEach((it, idx) => {
+                    const qtdEntregue = Number(it.quantidade || 0);
+                    const qtdDevolvida = Number(it.qtd_devolvida || 0);
+                    const emPosse = Math.max(0, qtdEntregue - qtdDevolvida);
+                    if (emPosse > 0) {
+                        lista.push({
+                            termo_id: t.id,
+                            numero_termo: t.numero_termo || t.id,
+                            termo_status: t.status || "AGUARDANDO_ASSINATURA",
+                            criado_em: t.criado_em,
+                            item_idx: idx,
+                            codigo: String(it.codigo || ""),
+                            titulo: String(it.titulo || ""),
+                            unidade: String(it.unidade || "UN"),
+                            em_posse: emPosse,
+                            patrimonio: it.patrimonio || "",
+                            obs: it.obs || ""
+                        });
+                    }
+                });
+            });
+            return lista;
+        }
+
+        function getDistribuicaoPorCodigo(codigo) {
+            const codClean = limparCodigo(codigo);
+            let totalDistribuido = 0;
+            const detentoresMap = new Map();
+            termos.forEach(t => {
+                (t.itens || []).forEach(it => {
+                    if (limparCodigo(it.codigo) !== codClean) return;
+                    const emPosse = Math.max(0, Number(it.quantidade || 0) - Number(it.qtd_devolvida || 0));
+                    if (emPosse <= 0) return;
+                    totalDistribuido += emPosse;
+                    const key = t.funcionario_id || t.funcionario_nome || "desconhecido";
+                    const cur = detentoresMap.get(key) || { id: t.funcionario_id || "", nome: t.funcionario_nome || "Manutentor", qtd: 0 };
+                    cur.qtd += emPosse;
+                    detentoresMap.set(key, cur);
+                });
+            });
+            return { totalDistribuido, detentores: Array.from(detentoresMap.values()) };
+        }
+
+        function resolverItemAlmox(codigo) {
+            if (!codigo) return null;
+            return almEstoqueByCod.get(String(codigo).trim()) || almEstoqueByCod.get(limparCodigo(codigo)) || null;
+        }
+
+        function resolverItemSankhya(codigo) {
+            if (!codigo) return null;
+            return sankhyaByCod.get(String(codigo).trim()) || sankhyaByCod.get(limparCodigo(codigo)) || null;
+        }
+
+        // ================= CATÁLOGO SANKHYA (IDB COMPARTILHADO + FIRESTORE CHUNKS) =================
+        function lerSankhyaIdbCompartilhado() {
+            return new Promise((resolve) => {
+                try {
+                    const req = indexedDB.open("cepera_almoxarifado_idb", 1);
+                    req.onupgradeneeded = () => {
+                        const idb = req.result;
+                        if (!idb.objectStoreNames.contains("kv")) idb.createObjectStore("kv");
+                    };
+                    req.onsuccess = () => {
+                        try {
+                            const idb = req.result;
+                            if (!idb.objectStoreNames.contains("kv")) { resolve(null); return; }
+                            const tx = idb.transaction("kv", "readonly");
+                            const getReq = tx.objectStore("kv").get("sankhya_catalogo");
+                            getReq.onsuccess = () => resolve(getReq.result || null);
+                            getReq.onerror = () => resolve(null);
+                        } catch (_) { resolve(null); }
+                    };
+                    req.onerror = () => resolve(null);
+                } catch (_) { resolve(null); }
+            });
+        }
+
+        function indexarSankhyaGp(itens) {
+            sankhyaList = Array.isArray(itens) ? itens : [];
+            sankhyaByCod.clear();
+            sankhyaList.forEach(it => {
+                const c = String(it?.codigo || "").trim();
+                if (!c) return;
+                sankhyaByCod.set(c, it);
+                sankhyaByCod.set(limparCodigo(c), it);
+            });
+            const lbl = document.getElementById("txtSankhyaGp");
+            if (lbl) lbl.textContent = `Sankhya: ${sankhyaList.length.toLocaleString("pt-BR")} itens`;
+        }
+
+        async function carregarSankhyaGp() {
+            try {
+                const cached = await lerSankhyaIdbCompartilhado();
+                if (cached && Array.isArray(cached.itens) && cached.itens.length > 0) {
+                    indexarSankhyaGp(cached.itens);
+                    return;
+                }
+            } catch (_) {}
+            try {
+                const snap = await getDocs(colSankhyaChunks);
+                const merged = [];
+                snap.forEach(d => {
+                    const data = d.data() || {};
+                    if (Array.isArray(data.itens_compact)) {
+                        data.itens_compact.forEach(r => {
+                            if (Array.isArray(r) && r[0]) {
+                                merged.push({ codigo: String(r[0]), titulo: String(r[1] || ""), unidade: String(r[2] || "UN") });
+                            }
+                        });
+                    } else if (Array.isArray(data.itens)) {
+                        merged.push(...data.itens);
+                    }
+                });
+                indexarSankhyaGp(merged);
+            } catch (_) {
+                const lbl = document.getElementById("txtSankhyaGp");
+                if (lbl) lbl.textContent = "Sankhya: indisponível";
+            }
+        }
+
+        // ================= NAVEGAÇÃO & MODAIS =================
+        window.mudarAbaGp = (aba) => {
+            abaAtual = aba;
+            ["manutentores", "entrega", "termos", "ferramentas"].forEach(k => {
+                document.getElementById(`view-${k}`)?.classList.toggle("hidden", k !== aba);
+                document.getElementById(`tabBtn-${k}`)?.classList.toggle("active", k === aba);
+            });
+            if (aba === "manutentores") renderManutentores();
+            if (aba === "entrega") {
+                popularSelectManutentoresEntrega();
+                renderResultadosBuscaEntrega();
+                renderCarrinhoEntrega();
+            }
+            if (aba === "termos") renderTermos();
+            if (aba === "ferramentas") renderFerramentas();
+        };
+
+        window.fecharModalGp = (id) => {
+            document.getElementById(id)?.classList.add("hidden");
+        };
+
+        window.irParaEntregaFerramentas = (funcId = "") => {
+            mudarAbaGp("entrega");
+            if (funcId) {
+                const sel = document.getElementById("selManutentorEntrega");
+                if (sel) {
+                    sel.value = funcId;
+                    onChangeManutentorEntrega();
+                }
+            }
+        };
+
+        window.copiarRegrasFirestoreGp = async () => {
+            const snippet = `// Adicione dentro de match /databases/{database}/documents { ... } no Console Firebase:
+match /gp_ferramentas/{document=**} { allow read, write: if true; }
+match /gp_termos/{document=**} { allow read, write: if true; }`;
+            try {
+                await navigator.clipboard.writeText(snippet);
+                showToast("Regras Firestore (gp_ferramentas e gp_termos) copiadas!", "success");
+            } catch (_) {
+                window.prompt("Copie as regras abaixo:", snippet);
+            }
+        };
+
+        // ================= KPIs =================
+        function renderKpis() {
+            const ativos = funcionarios.filter(f => (f.status_ativo || "Ativo") === "Ativo");
+            const qtdMec = ativos.filter(f => normText(inferirEquipeFunc(f)).includes("mecanic")).length;
+            const qtdEle = ativos.filter(f => normText(inferirEquipeFunc(f)).includes("eletric")).length;
+            const qtdOut = Math.max(0, ativos.length - qtdMec - qtdEle);
+
+            let totalEmCampo = 0;
+            termos.forEach(t => {
+                (t.itens || []).forEach(it => {
+                    totalEmCampo += Math.max(0, Number(it.quantidade || 0) - Number(it.qtd_devolvida || 0));
+                });
+            });
+            const pendentes = termos.filter(t => t.status === "AGUARDANDO_ASSINATURA").length;
+            const concluidos = termos.filter(t => t.status === "CONCLUIDO").length;
+
+            document.getElementById("kpiManutAtivos").textContent = ativos.length;
+            document.getElementById("kpiManutSub").textContent = `Mecânica: ${qtdMec} • Elétrica: ${qtdEle}${qtdOut ? ` • Outros: ${qtdOut}` : ""}`;
+            document.getElementById("kpiFerrDistribuidas").textContent = totalEmCampo;
+            document.getElementById("kpiFerrSub").textContent = `${ferramentas.length} modelos com Código Cepêra`;
+            document.getElementById("kpiTermosPendentes").textContent = pendentes;
+            document.getElementById("kpiTermosConcluidos").textContent = concluidos;
+            document.getElementById("kpiTermosTotal").textContent = `${termos.length} termos emitidos no total`;
+
+            document.getElementById("tabCntManutentores").textContent = funcionarios.length;
+            document.getElementById("tabCntTermosPendentes").textContent = pendentes;
+            document.getElementById("tabCntFerramentas").textContent = ferramentas.length;
+        }
+
+        // ================= ABA 1: MANUTENTORES =================
+        window.toggleVerSenhaCard = (id) => {
+            if (senhasVisiveisIds.has(id)) senhasVisiveisIds.delete(id);
+            else senhasVisiveisIds.add(id);
+            renderManutentores();
+        };
+
+        window.renderManutentores = () => {
+            const grid = document.getElementById("gridManutentores");
+            if (!grid) return;
+            const busca = normText(document.getElementById("filtroManutBusca")?.value || "");
+            const eqFlt = document.getElementById("filtroManutEquipe")?.value || "";
+            const stFlt = document.getElementById("filtroManutStatus")?.value || "";
+
+            const filtrados = funcionarios.filter(f => {
+                if ((f.user || "").toLowerCase() === "master") return false;
+                const eq = inferirEquipeFunc(f);
+                const st = f.status_ativo || "Ativo";
+                if (eqFlt && eq !== eqFlt) return false;
+                if (stFlt && st !== stFlt) return false;
+                if (busca) {
+                    const ferrs = getFerramentasAtivasPorManutentor(f.id).map(x => `${x.codigo} ${x.titulo}`).join(" ");
+                    const hay = normText(`${f.nome} ${f.funcao || ""} ${eq} ${f.user || ""} ${f.horario || ""} ${ferrs}`);
+                    if (!hay.includes(busca)) return false;
+                }
+                return true;
+            }).sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || "")));
+
+            if (!filtrados.length) {
+                grid.innerHTML = `<div class="col-span-full card-gp p-10 text-center text-slate-500 text-sm font-bold">Nenhum manutentor encontrado com os filtros atuais.</div>`;
+                return;
+            }
+
+            const podeVerCredenciais = isAdminOuGestor();
+
+            grid.innerHTML = filtrados.map(f => {
+                const eq = inferirEquipeFunc(f);
+                const cor = corEquipe(eq);
+                const st = f.status_ativo || "Ativo";
+                const stBadge = st === "Ativo"
+                    ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                    : st === "Férias"
+                        ? "bg-sky-100 text-sky-800 border-sky-200"
+                        : st === "Afastado"
+                            ? "bg-amber-100 text-amber-800 border-amber-200"
+                            : "bg-rose-100 text-rose-800 border-rose-200";
+                const ferrsAtivas = getFerramentasAtivasPorManutentor(f.id);
+                const totalUnidades = ferrsAtivas.reduce((acc, x) => acc + x.em_posse, 0);
+                const termosPend = termos.filter(t => t.funcionario_id === f.id && t.status === "AGUARDANDO_ASSINATURA").length;
+                const senhaVisivel = senhasVisiveisIds.has(f.id);
+
+                return `
+                    <article class="card-gp p-4 flex flex-col justify-between gap-3.5 hover:border-violet-300 transition">
+                        <div class="space-y-3">
+                            <div class="flex items-start justify-between gap-2.5">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-11 h-11 rounded-xl ${cor.avatar} text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
+                                        ${escapeHtml(iniciaisNome(f.nome))}
+                                    </div>
+                                    <div class="min-w-0">
+                                        <h3 class="text-sm font-black text-slate-900 truncate">${escapeHtml(f.nome)}</h3>
+                                        <p class="text-[11px] font-bold text-slate-500 truncate">${escapeHtml(f.funcao || f.role || "Manutentor")}</p>
+                                    </div>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border shrink-0 ${stBadge}">${escapeHtml(st)}</span>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${cor.bg} ${cor.text} ${cor.border}">${escapeHtml(eq)}</span>
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 inline-flex items-center gap-1">
+                                    <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                    ${escapeHtml(f.horario || "Horário não informado")}
+                                </span>
+                            </div>
+
+                            ${podeVerCredenciais ? `
+                                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-[11px]">
+                                    <div class="min-w-0">
+                                        <span class="text-slate-400 font-bold">Login:</span>
+                                        <span class="font-mono font-extrabold text-slate-800 ml-1">${escapeHtml(f.user || "-")}</span>
+                                        <span class="text-slate-300 mx-1.5">|</span>
+                                        <span class="text-slate-400 font-bold">Senha:</span>
+                                        <span class="font-mono font-extrabold text-slate-800 ml-1">${senhaVisivel ? escapeHtml(f.pass || "-") : "••••••"}</span>
+                                    </div>
+                                    <button type="button" onclick="toggleVerSenhaCard('${escapeHtml(f.id)}')" class="text-[10px] font-extrabold text-violet-700 hover:underline shrink-0">${senhaVisivel ? "Ocultar" : "Ver"}</button>
+                                </div>
+                            ` : ""}
+
+                            <div class="flex items-center justify-between text-[11px] pt-1">
+                                <span class="font-extrabold ${totalUnidades > 0 ? "text-emerald-700" : "text-slate-400"}">
+                                    ${totalUnidades} ferramenta${totalUnidades === 1 ? "" : "s"} em posse
+                                </span>
+                                ${termosPend > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">${termosPend} termo${termosPend > 1 ? "s" : ""} sem anexo</span>` : `<span class="text-[10px] font-bold text-slate-400">Termos em dia</span>`}
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-3 border-t border-slate-100">
+                            <button type="button" onclick="abrirFichaManutentor('${escapeHtml(f.id)}')" class="btn-gp flex-1 bg-slate-100 hover:bg-slate-200 text-slate-800">Abrir Ficha</button>
+                            <button type="button" onclick="irParaEntregaFerramentas('${escapeHtml(f.id)}')" class="btn-gp flex-1 bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200">Entregar</button>
+                        </div>
+                    </article>
+                `;
+            }).join("");
+        };
+
+        window.abrirModalManutentor = (id = "") => {
+            const f = id ? funcionarios.find(x => x.id === id) : null;
+            document.getElementById("mEditId").value = f ? f.id : "";
+            document.getElementById("modalManutTitulo").textContent = f ? `Editar Manutentor — ${f.nome}` : "Cadastrar Manutentor";
+            document.getElementById("mNome").value = f?.nome || "";
+            document.getElementById("mFuncao").value = f?.funcao || "";
+            document.getElementById("mEquipe").value = f ? inferirEquipeFunc(f) : "Mecânica";
+            document.getElementById("mHorario").value = f?.horario || "07:00 às 17:00";
+            document.getElementById("mStatus").value = f?.status_ativo || "Ativo";
+            document.getElementById("mRole").value = f?.role || "Mecânica";
+            document.getElementById("mMatricula").value = f?.matricula || "";
+            document.getElementById("mUser").value = f?.user || "";
+            document.getElementById("mPass").value = f?.pass || "123456";
+            document.getElementById("mObs").value = f?.observacoes || "";
+            document.getElementById("modalManutentor").classList.remove("hidden");
+        };
+
+        window.salvarManutentorGp = async (ev) => {
+            ev.preventDefault();
+            const editId = document.getElementById("mEditId").value.trim();
+            const nome = document.getElementById("mNome").value.trim();
+            const funcao = document.getElementById("mFuncao").value.trim();
+            const equipe = document.getElementById("mEquipe").value;
+            const horario = document.getElementById("mHorario").value.trim();
+            const status_ativo = document.getElementById("mStatus").value;
+            const role = document.getElementById("mRole").value;
+            const matricula = document.getElementById("mMatricula").value.trim();
+            const user = document.getElementById("mUser").value.trim().toLowerCase();
+            const pass = document.getElementById("mPass").value.trim();
+            const observacoes = document.getElementById("mObs").value.trim();
+
+            if (!nome || !user || !pass) {
+                showToast("Preencha Nome, Login e Senha.", "warn");
+                return;
+            }
+            const btn = document.getElementById("btnSalvarManutentor");
+            btn.disabled = true;
+            try {
+                const payload = {
+                    nome,
+                    funcao,
+                    equipe,
+                    horario,
+                    status_ativo,
+                    role,
+                    matricula,
+                    user,
+                    pass,
+                    observacoes,
+                    atualizado_em: new Date().toISOString()
+                };
+                if (editId) {
+                    await updateDoc(doc(db, "ir_funcionarios", editId), payload);
+                    showToast(`Ficha de ${nome} atualizada!`, "success");
+                } else {
+                    await addDoc(colFunc, { ...payload, criado_em: new Date().toISOString() });
+                    showToast(`Manutentor ${nome} cadastrado com sucesso!`, "success");
+                }
+                fecharModalGp("modalManutentor");
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao salvar manutentor no Firestore.", "error");
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        window.abrirFichaManutentor = (id) => {
+            const f = funcionarios.find(x => x.id === id);
+            if (!f) return;
+            const eq = inferirEquipeFunc(f);
+            const cor = corEquipe(eq);
+            const ferrs = getFerramentasAtivasPorManutentor(f.id);
+            const termosFunc = termos.filter(t => t.funcionario_id === f.id).sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
+
+            document.getElementById("fichaHeaderInfo").innerHTML = `
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl ${cor.avatar} text-white font-black text-sm flex items-center justify-center shrink-0">${escapeHtml(iniciaisNome(f.nome))}</div>
+                    <div>
+                        <h3 class="text-base font-black text-slate-900">${escapeHtml(f.nome)}</h3>
+                        <p class="text-xs font-bold text-slate-500">${escapeHtml(f.funcao || f.role || "Manutentor")} • ${escapeHtml(eq)} • ${escapeHtml(f.horario || "-")}</p>
+                    </div>
+                </div>
+            `;
+            document.getElementById("btnFichaEditar").onclick = () => {
+                fecharModalGp("modalFichaManutentor");
+                abrirModalManutentor(f.id);
+            };
+            document.getElementById("btnFichaNovaEntrega").onclick = () => {
+                fecharModalGp("modalFichaManutentor");
+                irParaEntregaFerramentas(f.id);
+            };
+
+            const podeVerCred = isAdminOuGestor();
+            document.getElementById("fichaCorpo").innerHTML = `
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <p class="text-[10px] font-extrabold uppercase text-slate-400">Status</p>
+                        <p class="text-sm font-black text-slate-900 mt-0.5">${escapeHtml(f.status_ativo || "Ativo")}</p>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <p class="text-[10px] font-extrabold uppercase text-slate-400">Horário / Turno</p>
+                        <p class="text-sm font-black text-slate-900 mt-0.5">${escapeHtml(f.horario || "-")}</p>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <p class="text-[10px] font-extrabold uppercase text-slate-400">Login / Perfil</p>
+                        <p class="text-xs font-mono font-black text-slate-900 mt-0.5">${escapeHtml(f.user || "-")} (${escapeHtml(f.role || "-")})</p>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <p class="text-[10px] font-extrabold uppercase text-slate-400">Senha do Sistema</p>
+                        <p class="text-xs font-mono font-black text-slate-900 mt-0.5">${podeVerCred ? escapeHtml(f.pass || "-") : "••••••"}</p>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-violet-50 border border-violet-200 text-xs font-bold text-violet-900 flex items-center gap-2">
+                    <svg class="w-4 h-4 shrink-0 text-violet-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span>As ferramentas abaixo são vinculadas exclusivamente através da etapa de <strong>Entrega de Ferramentas (Carrinho + Termo)</strong>, garantindo rastreabilidade e assinatura física.</span>
+                </div>
+
+                <div>
+                    <h4 class="text-xs font-black uppercase tracking-wider text-slate-500 mb-2">Ferramentas em Posse Atual (${ferrs.reduce((a, b) => a + b.em_posse, 0)} un.)</h4>
+                    ${ferrs.length === 0 ? `
+                        <div class="p-6 rounded-xl border border-dashed border-slate-300 text-center text-xs font-bold text-slate-500">
+                            Nenhuma ferramenta entregue para este manutentor até o momento. Clique em <strong>+ Nova Entrega</strong> para montar o carrinho e emitir o termo.
+                        </div>
+                    ` : `
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500 border-b border-slate-200">
+                                    <tr>
+                                        <th class="px-3 py-2.5">Ferramenta</th>
+                                        <th class="px-3 py-2.5">Cód. Cepêra</th>
+                                        <th class="px-3 py-2.5 text-center">Qtd</th>
+                                        <th class="px-3 py-2.5">Termo / Data</th>
+                                        <th class="px-3 py-2.5">Status Termo</th>
+                                        <th class="px-3 py-2.5 text-right">Ação</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    ${ferrs.map(it => {
+                                        const frCad = ferramentasByCod.get(limparCodigo(it.codigo));
+                                        const stLbl = it.termo_status === "CONCLUIDO"
+                                            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">Assinado</span>`
+                                            : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">Aguard. Assinatura</span>`;
+                                        return `
+                                            <tr class="hover:bg-slate-50">
+                                                <td class="px-3 py-2.5">
+                                                    <div class="flex items-center gap-2.5">
+                                                        ${frCad?.foto_b64 ? `<img src="${frCad.foto_b64}" alt="" class="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0">` : `<div class="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0"/></svg></div>`}
+                                                        <div>
+                                                            <p class="font-extrabold text-slate-900">${escapeHtml(it.titulo)}</p>
+                                                            ${it.patrimonio || it.obs ? `<p class="text-[10px] text-slate-500">${escapeHtml([it.patrimonio ? `Patrimônio: ${it.patrimonio}` : "", it.obs].filter(Boolean).join(" • "))}</p>` : ""}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td class="px-3 py-2.5 font-mono font-extrabold text-violet-700">${escapeHtml(it.codigo)}</td>
+                                                <td class="px-3 py-2.5 text-center font-black text-slate-900">${it.em_posse} ${escapeHtml(it.unidade)}</td>
+                                                <td class="px-3 py-2.5">
+                                                    <p class="font-bold text-slate-800">${escapeHtml(it.numero_termo)}</p>
+                                                    <p class="text-[10px] text-slate-400">${formatDataCurta(it.criado_em)}</p>
+                                                </td>
+                                                <td class="px-3 py-2.5">${stLbl}</td>
+                                                <td class="px-3 py-2.5 text-right">
+                                                    <button type="button" onclick="fecharModalGp('modalFichaManutentor'); abrirModalDevolucao('${escapeHtml(it.termo_id)}')" class="text-[11px] font-extrabold text-sky-700 hover:underline">Devolver</button>
+                                                </td>
+                                            </tr>
+                                        `;
+                                    }).join("")}
+                                </tbody>
+                            </table>
+                        </div>
+                    `}
+                </div>
+
+                <div>
+                    <h4 class="text-xs font-black uppercase tracking-wider text-slate-500 mb-2">Histórico de Termos (${termosFunc.length})</h4>
+                    ${termosFunc.length === 0 ? `<p class="text-xs text-slate-400 font-semibold">Nenhum termo registrado.</p>` : `
+                        <div class="space-y-2">
+                            ${termosFunc.map(t => `
+                                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                    <div>
+                                        <span class="font-mono font-black text-slate-900">${escapeHtml(t.numero_termo || t.id)}</span>
+                                        <span class="text-slate-400 mx-1.5">•</span>
+                                        <span class="font-semibold text-slate-600">${formatDataHora(t.criado_em)}</span>
+                                        <span class="text-slate-400 mx-1.5">•</span>
+                                        <span class="font-bold text-slate-700">${(t.itens || []).length} item(ns)</span>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" onclick="abrirPreviewTermo('${escapeHtml(t.id)}')" class="text-[11px] font-extrabold text-violet-700 hover:underline">Imprimir</button>
+                                        ${t.termo_assinado_b64
+                                            ? `<button type="button" onclick="visualizarAnexoTermo('${escapeHtml(t.id)}')" class="text-[11px] font-extrabold text-emerald-700 hover:underline">Ver Assinado</button>`
+                                            : `<button type="button" onclick="iniciarAnexoTermoAssinado('${escapeHtml(t.id)}')" class="text-[11px] font-extrabold text-amber-700 hover:underline">Anexar Assinado</button>`
+                                        }
+                                    </div>
+                                </div>
+                            `).join("")}
+                        </div>
+                    `}
+                </div>
+            `;
+            document.getElementById("modalFichaManutentor").classList.remove("hidden");
+        };
+
+        // ================= ABA 2: ENTREGA DE FERRAMENTAS (CARRINHO) =================
+        function popularSelectManutentoresEntrega() {
+            const sel = document.getElementById("selManutentorEntrega");
+            if (!sel) return;
+            const atual = sel.value;
+            const ativos = funcionarios
+                .filter(f => (f.user || "").toLowerCase() !== "master" && (f.status_ativo || "Ativo") !== "Desligado")
+                .sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || "")));
+            sel.innerHTML = `<option value="">Selecione o manutentor (Eletricista / Mecânico / Utilidades)...</option>` +
+                ativos.map(f => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.nome)} — ${escapeHtml(inferirEquipeFunc(f))} (${escapeHtml(f.funcao || f.role || "Manutentor")})</option>`).join("");
+            if (atual && ativos.some(f => f.id === atual)) sel.value = atual;
+            onChangeManutentorEntrega();
+        }
+
+        window.onChangeManutentorEntrega = () => {
+            const id = document.getElementById("selManutentorEntrega")?.value || "";
+            const box = document.getElementById("resumoManutentorEntrega");
+            if (!box) return;
+            const f = funcionarios.find(x => x.id === id);
+            if (!f) {
+                box.classList.add("hidden");
+                return;
+            }
+            const ferrs = getFerramentasAtivasPorManutentor(f.id);
+            box.classList.remove("hidden");
+            box.innerHTML = `
+                <div>
+                    <p class="text-xs font-black text-violet-950">${escapeHtml(f.nome)} <span class="font-bold text-violet-700">(${escapeHtml(inferirEquipeFunc(f))})</span></p>
+                    <p class="text-[11px] font-semibold text-violet-700">${escapeHtml(f.funcao || f.role || "Manutentor")} • Horário: ${escapeHtml(f.horario || "-")}</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-white text-violet-800 border border-violet-200">${ferrs.reduce((a, b) => a + b.em_posse, 0)} ferramentas em posse</span>
+            `;
+        };
+
+        window.renderResultadosBuscaEntrega = () => {
+            const box = document.getElementById("listaResultadosEntrega");
+            const lbl = document.getElementById("lblQtdResultadosEntrega");
+            if (!box) return;
+            const q = normText(document.getElementById("buscaFerramentaEntrega")?.value || "");
+
+            const resultados = [];
+            const seen = new Set();
+
+            // 1. Ferramentas cadastradas em gp_ferramentas
+            ferramentas.forEach(fr => {
+                const cod = String(fr.codigo || "").trim();
+                const hay = normText(`${cod} ${fr.titulo} ${fr.categoria || ""}`);
+                if (!q || hay.includes(q)) {
+                    const alm = resolverItemAlmox(cod);
+                    resultados.push({
+                        origem: "FERRAMENTARIA",
+                        codigo: cod,
+                        titulo: fr.titulo || "",
+                        unidade: fr.unidade || "UN",
+                        foto_b64: fr.foto_b64 || "",
+                        saldoAlm: alm ? Number(alm.quantidade || 0) : null,
+                        enderecoAlm: alm ? (alm.endereco || "") : ""
+                    });
+                    seen.add(limparCodigo(cod));
+                }
+            });
+
+            // 2. Itens do alm_estoque (quando há busca ou poucos itens na ferramentaria)
+            if (q.length >= 2 || resultados.length < 15) {
+                for (const item of almEstoque) {
+                    if (resultados.length >= 45) break;
+                    const cod = String(item.codigo || "").trim();
+                    if (!cod || seen.has(limparCodigo(cod))) continue;
+                    const hay = normText(`${cod} ${item.titulo || ""} ${item.endereco || ""}`);
+                    if (!q || hay.includes(q)) {
+                        resultados.push({
+                            origem: "ALMOXARIFADO",
+                            codigo: cod,
+                            titulo: item.titulo || "",
+                            unidade: item.unidade || "UN",
+                            foto_b64: "",
+                            saldoAlm: Number(item.quantidade || 0),
+                            enderecoAlm: item.endereco || ""
+                        });
+                        seen.add(limparCodigo(cod));
+                    }
+                }
+            }
+
+            // 3. Catálogo Geral Sankhya (quando digitou 2+ caracteres)
+            if (q.length >= 2 && sankhyaList.length > 0) {
+                for (const sk of sankhyaList) {
+                    if (resultados.length >= 60) break;
+                    const cod = String(sk.codigo || "").trim();
+                    if (!cod || seen.has(limparCodigo(cod))) continue;
+                    const hay = normText(`${cod} ${sk.titulo || ""}`);
+                    if (hay.includes(q)) {
+                        resultados.push({
+                            origem: "SANKHYA",
+                            codigo: cod,
+                            titulo: sk.titulo || "",
+                            unidade: sk.unidade || "UN",
+                            foto_b64: "",
+                            saldoAlm: null,
+                            enderecoAlm: ""
+                        });
+                        seen.add(limparCodigo(cod));
+                    }
+                }
+            }
+
+            if (lbl) lbl.textContent = `${resultados.length} encontrado(s)`;
+
+            if (!resultados.length) {
+                box.innerHTML = `<div class="py-8 text-center text-xs font-bold text-slate-400">Nenhuma ferramenta encontrada. Digite o Código Cepêra/Sankhya ou cadastre uma nova ferramenta.</div>`;
+                return;
+            }
+
+            box.innerHTML = resultados.map(r => {
+                const badgeOrig = r.origem === "FERRAMENTARIA"
+                    ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-violet-100 text-violet-800">Ferramentaria</span>`
+                    : r.origem === "ALMOXARIFADO"
+                        ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-emerald-100 text-emerald-800">Almoxarifado</span>`
+                        : `<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-sky-100 text-sky-800">Sankhya</span>`;
+                const noCarrinho = carrinhoEntrega.find(c => limparCodigo(c.codigo) === limparCodigo(r.codigo));
+                return `
+                    <div class="py-2.5 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            ${r.foto_b64 ? `<img src="${r.foto_b64}" alt="" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0">` : `<div class="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-[10px] font-mono font-black text-slate-500 shrink-0">${escapeHtml(r.codigo.slice(-4))}</div>`}
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="font-mono text-[11px] font-black text-violet-700">${escapeHtml(r.codigo)}</span>
+                                    ${badgeOrig}
+                                    ${r.saldoAlm !== null ? `<span class="text-[10px] font-bold text-emerald-700">Estoque: ${r.saldoAlm} ${escapeHtml(r.unidade)}</span>` : ""}
+                                </div>
+                                <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(r.titulo)}</p>
+                            </div>
+                        </div>
+                        <button type="button" onclick="adicionarAoCarrinhoEntrega('${escapeHtml(r.codigo)}', '${escapeHtml(r.titulo)}', '${escapeHtml(r.unidade)}')" class="btn-gp shrink-0 text-[11px] py-1.5 px-3 ${noCarrinho ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200"}">
+                            ${noCarrinho ? `+1 (No carrinho: ${noCarrinho.quantidade})` : "+ Carrinho"}
+                        </button>
+                    </div>
+                `;
+            }).join("");
+        };
+
+        window.adicionarAoCarrinhoEntrega = (codigo, titulo, unidade = "UN") => {
+            const codClean = limparCodigo(codigo);
+            const existente = carrinhoEntrega.find(c => limparCodigo(c.codigo) === codClean);
+            if (existente) {
+                existente.quantidade = Number(existente.quantidade || 1) + 1;
+            } else {
+                const frCad = ferramentasByCod.get(codClean);
+                carrinhoEntrega.push({
+                    codigo: String(codigo).trim(),
+                    titulo: frCad?.titulo || titulo,
+                    unidade: frCad?.unidade || unidade || "UN",
+                    quantidade: 1,
+                    patrimonio: "",
+                    obs: "",
+                    foto_b64: frCad?.foto_b64 || ""
+                });
+            }
+            renderCarrinhoEntrega();
+            renderResultadosBuscaEntrega();
+            showToast(`"${titulo}" adicionada ao carrinho.`, "info");
+        };
+
+        window.alterarQtdCarrinho = (idx, delta) => {
+            const it = carrinhoEntrega[idx];
+            if (!it) return;
+            it.quantidade = Math.max(1, Number(it.quantidade || 1) + delta);
+            renderCarrinhoEntrega();
+            renderResultadosBuscaEntrega();
+        };
+
+        window.atualizarCampoCarrinho = (idx, campo, valor) => {
+            if (!carrinhoEntrega[idx]) return;
+            carrinhoEntrega[idx][campo] = valor;
+        };
+
+        window.removerItemCarrinho = (idx) => {
+            carrinhoEntrega.splice(idx, 1);
+            renderCarrinhoEntrega();
+            renderResultadosBuscaEntrega();
+        };
+
+        window.limparCarrinhoEntrega = () => {
+            carrinhoEntrega = [];
+            renderCarrinhoEntrega();
+            renderResultadosBuscaEntrega();
+        };
+
+        function atualizarBadgesCarrinho() {
+            const totalItens = carrinhoEntrega.reduce((acc, it) => acc + Number(it.quantidade || 0), 0);
+            const b1 = document.getElementById("tabCntCarrinho");
+            const b2 = document.getElementById("badgeCarrinhoTopo");
+            if (b1) b1.textContent = totalItens;
+            if (b2) {
+                b2.textContent = totalItens;
+                b2.classList.toggle("hidden", totalItens === 0);
+            }
+        }
+
+        function renderCarrinhoEntrega() {
+            atualizarBadgesCarrinho();
+            const box = document.getElementById("listaCarrinhoEntrega");
+            const sub = document.getElementById("subtituloCarrinho");
+            if (!box) return;
+            const totalUn = carrinhoEntrega.reduce((acc, it) => acc + Number(it.quantidade || 0), 0);
+            if (sub) sub.textContent = `${carrinhoEntrega.length} modelo(s) • ${totalUn} unidade(s)`;
+
+            if (!carrinhoEntrega.length) {
+                box.innerHTML = `
+                    <div class="p-6 rounded-xl border border-dashed border-slate-300 text-center text-xs font-bold text-slate-400">
+                        Seu carrinho de entrega está vazio.<br>Pesquise ferramentas ao lado pelo Código Cepêra ou Sankhya e clique em <strong>+ Carrinho</strong>.
+                    </div>
+                `;
+                return;
+            }
+
+            box.innerHTML = carrinhoEntrega.map((it, idx) => `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="font-mono text-[10px] font-black text-violet-700">${escapeHtml(it.codigo)}</span>
+                            <p class="text-xs font-extrabold text-slate-900 leading-snug">${escapeHtml(it.titulo)}</p>
+                        </div>
+                        <button type="button" onclick="removerItemCarrinho(${idx})" class="text-slate-400 hover:text-rose-600 p-0.5" title="Remover">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="inline-flex items-center border border-slate-300 rounded-lg bg-white overflow-hidden">
+                            <button type="button" onclick="alterarQtdCarrinho(${idx}, -1)" class="px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-100">-</button>
+                            <span class="px-2.5 py-1 text-xs font-black text-slate-900">${it.quantidade}</span>
+                            <button type="button" onclick="alterarQtdCarrinho(${idx}, 1)" class="px-2 py-1 text-xs font-black text-slate-600 hover:bg-slate-100">+</button>
+                        </div>
+                        <input type="text" value="${escapeHtml(it.patrimonio)}" oninput="atualizarCampoCarrinho(${idx}, 'patrimonio', this.value)" placeholder="Patrimônio / Nº Série (opc.)" class="input-gp py-1 text-[11px] flex-1">
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        function gerarNumeroTermo() {
+            const ano = new Date().getFullYear();
+            const seq = termos.length + 1;
+            return `TF-${ano}-${String(seq).padStart(4, "0")}`;
+        }
+
+        window.finalizarEntregaEGerarTermo = async () => {
+            const funcId = document.getElementById("selManutentorEntrega")?.value || "";
+            const func = funcionarios.find(f => f.id === funcId);
+            if (!func) {
+                showToast("Selecione o manutentor que vai receber as ferramentas.", "warn");
+                return;
+            }
+            if (!carrinhoEntrega.length) {
+                showToast("Adicione pelo menos uma ferramenta ao carrinho.", "warn");
+                return;
+            }
+            const btn = document.getElementById("btnFinalizarEntrega");
+            btn.disabled = true;
+            try {
+                const agora = new Date().toISOString();
+                const numeroTermo = gerarNumeroTermo();
+                const baixarAlmox = Boolean(document.getElementById("chkBaixaAlmoxEntrega")?.checked);
+                const obs = document.getElementById("obsTermoEntrega")?.value.trim() || "";
+
+                // 1. Garante que todas as ferramentas do carrinho existam no catálogo gp_ferramentas (com Código Cepêra)
+                for (const it of carrinhoEntrega) {
+                    const codClean = limparCodigo(it.codigo);
+                    if (!ferramentasByCod.has(codClean)) {
+                        await setDoc(doc(db, "gp_ferramentas", it.codigo), {
+                            codigo: it.codigo,
+                            titulo: it.titulo,
+                            categoria: "Geral",
+                            unidade: it.unidade || "UN",
+                            foto_b64: "",
+                            observacoes: "Cadastrada automaticamente via Entrega de Ferramentas",
+                            criado_em: agora,
+                            atualizado_em: agora
+                        }, { merge: true });
+                    }
+                }
+
+                // 2. Cria o Termo em gp_termos (status inicial: AGUARDANDO_ASSINATURA)
+                const termoPayload = {
+                    numero_termo: numeroTermo,
+                    funcionario_id: func.id,
+                    funcionario_nome: func.nome,
+                    funcionario_funcao: func.funcao || func.role || "Manutentor",
+                    funcionario_equipe: inferirEquipeFunc(func),
+                    funcionario_horario: func.horario || "",
+                    funcionario_matricula: func.matricula || "",
+                    itens: carrinhoEntrega.map(it => ({
+                        codigo: it.codigo,
+                        titulo: it.titulo,
+                        unidade: it.unidade || "UN",
+                        quantidade: Number(it.quantidade || 1),
+                        qtd_devolvida: 0,
+                        patrimonio: it.patrimonio || "",
+                        obs: it.obs || ""
+                    })),
+                    status: "AGUARDANDO_ASSINATURA",
+                    observacoes: obs,
+                    entregue_por: usuarioLogado?.nome || "PCM Cepêra",
+                    termo_assinado_b64: "",
+                    termo_assinado_nome: "",
+                    termo_assinado_em: "",
+                    termo_assinado_por: "",
+                    criado_em: agora,
+                    atualizado_em: agora
+                };
+
+                const docRef = await addDoc(colTermos, termoPayload);
+
+                // 3. Baixa automática opcional no Almoxarifado (alm_estoque + alm_movimentacoes)
+                if (baixarAlmox) {
+                    for (const it of carrinhoEntrega) {
+                        const alm = resolverItemAlmox(it.codigo);
+                        if (alm && alm.id) {
+                            const saldoAnt = Number(alm.quantidade || 0);
+                            const saldoNovo = Math.max(0, saldoAnt - Number(it.quantidade || 1));
+                            try {
+                                await updateDoc(doc(db, "alm_estoque", alm.id), {
+                                    quantidade: saldoNovo,
+                                    atualizado_em: agora
+                                });
+                                await addDoc(colAlmMovs, {
+                                    tipo: "SAIDA",
+                                    codigo: alm.codigo,
+                                    titulo: alm.titulo || it.titulo,
+                                    quantidade: Number(it.quantidade || 1),
+                                    saldo_anterior: saldoAnt,
+                                    saldo_novo: saldoNovo,
+                                    solicitante: func.nome,
+                                    equipe: inferirEquipeFunc(func),
+                                    motivo: `Entrega de Ferramenta — Termo ${numeroTermo}`,
+                                    usuario_operacao: usuarioLogado?.nome || "PCM Cepêra",
+                                    data_hora: agora
+                                });
+                            } catch (eAlm) {
+                                console.warn("Falha ao baixar no almoxarifado:", eAlm);
+                            }
+                        }
+                    }
+                }
+
+                // Limpa carrinho e abre preview A4 para impressão imediata
+                carrinhoEntrega = [];
+                document.getElementById("obsTermoEntrega").value = "";
+                renderCarrinhoEntrega();
+                renderResultadosBuscaEntrega();
+                showToast(`Termo ${numeroTermo} gerado! Imprima para coleta da assinatura.`, "success");
+
+                abrirPreviewTermoObj({ id: docRef.id, ...termoPayload });
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao registrar entrega. Verifique as Regras Firestore (gp_termos).", "error");
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        // ================= TERMO A4 IMPRIMÍVEL =================
+        function montarHtmlTermoA4(t) {
+            const itensRows = (t.itens || []).map((it, i) => `
+                <tr>
+                    <td style="border:1px solid #cbd5e1; padding:7px 8px; text-align:center; font-weight:700;">${i + 1}</td>
+                    <td style="border:1px solid #cbd5e1; padding:7px 8px; font-family:monospace; font-weight:800;">${escapeHtml(it.codigo)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:7px 8px; font-weight:700;">${escapeHtml(it.titulo)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:7px 8px; text-align:center; font-weight:800;">${Number(it.quantidade || 1)} ${escapeHtml(it.unidade || "UN")}</td>
+                    <td style="border:1px solid #cbd5e1; padding:7px 8px;">${escapeHtml(it.patrimonio || "-")}</td>
+                </tr>
+            `).join("");
+
+            return `
+                <div style="background:#ffffff; color:#0f172a; padding:28px 32px; border:1px solid #cbd5e1; border-radius:8px; font-family:Inter,Arial,sans-serif; max-width:794px; margin:0 auto;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0f172a; padding-bottom:14px; margin-bottom:16px;">
+                        <div style="display:flex; align-items:center; gap:14px;">
+                            <img src="${LOGO_CEPERA_URL}" alt="Cepêra" style="height:40px; object-fit:contain;" onerror="this.style.display='none'">
+                            <div>
+                                <div style="font-size:15px; font-weight:900; text-transform:uppercase; letter-spacing:0.3px;">Termo de Responsabilidade e Entrega de Ferramentas</div>
+                                <div style="font-size:11px; color:#475569; font-weight:600;">Central PCM &amp; Almoxarifado — Gestão de Pessoas e Ferramentaria</div>
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="font-size:13px; font-weight:900; font-family:monospace; color:#4c1d95;">${escapeHtml(t.numero_termo || t.id)}</div>
+                            <div style="font-size:11px; color:#475569; font-weight:600;">Emitido em: ${formatDataHora(t.criado_em)}</div>
+                        </div>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:12px 14px; margin-bottom:16px; font-size:12px;">
+                        <div><span style="color:#64748b; font-weight:700;">Colaborador:</span> <strong>${escapeHtml(t.funcionario_nome)}</strong></div>
+                        <div><span style="color:#64748b; font-weight:700;">Equipe:</span> <strong>${escapeHtml(t.funcionario_equipe || "-")}</strong></div>
+                        <div><span style="color:#64748b; font-weight:700;">Função:</span> <strong>${escapeHtml(t.funcionario_funcao || "-")}</strong></div>
+                        <div><span style="color:#64748b; font-weight:700;">Horário / Turno:</span> <strong>${escapeHtml(t.funcionario_horario || "-")}</strong></div>
+                        ${t.funcionario_matricula ? `<div><span style="color:#64748b; font-weight:700;">Matrícula / RE:</span> <strong>${escapeHtml(t.funcionario_matricula)}</strong></div>` : ""}
+                        <div><span style="color:#64748b; font-weight:700;">Entregue por:</span> <strong>${escapeHtml(t.entregue_por || "PCM")}</strong></div>
+                    </div>
+
+                    <p style="font-size:11.5px; line-height:1.55; color:#1e293b; margin-bottom:14px; text-align:justify;">
+                        Declaro, para os devidos fins, que recebi da <strong>Cepêra</strong>, em perfeito estado de conservação e funcionamento, as ferramentas e/ou instrumentos relacionados abaixo, assumindo total responsabilidade pela guarda, uso adequado exclusivamente em atividades profissionais da empresa, zelo e conservação dos itens sob minha posse. Comprometo-me a comunicar imediatamente ao PCM/Supervisão em caso de avaria, extravio ou necessidade de substituição, bem como devolver integralmente os itens listados quando solicitado ou em caso de desligamento/transferência de função.
+                    </p>
+
+                    <table style="width:100%; border-collapse:collapse; font-size:11.5px; margin-bottom:16px;">
+                        <thead>
+                            <tr style="background:#f1f5f9;">
+                                <th style="border:1px solid #cbd5e1; padding:7px 8px; width:40px; text-align:center;">#</th>
+                                <th style="border:1px solid #cbd5e1; padding:7px 8px; width:115px; text-align:left;">Cód. Cepêra</th>
+                                <th style="border:1px solid #cbd5e1; padding:7px 8px; text-align:left;">Descrição da Ferramenta</th>
+                                <th style="border:1px solid #cbd5e1; padding:7px 8px; width:75px; text-align:center;">Qtd</th>
+                                <th style="border:1px solid #cbd5e1; padding:7px 8px; width:130px; text-align:left;">Patrimônio / Obs</th>
+                            </tr>
+                        </thead>
+                        <tbody>${itensRows}</tbody>
+                    </table>
+
+                    ${t.observacoes ? `<div style="font-size:11.5px; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:8px 12px; margin-bottom:20px;"><strong>Observações:</strong> ${escapeHtml(t.observacoes)}</div>` : ""}
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:36px; margin-top:44px; padding-top:8px;">
+                        <div style="text-align:center;">
+                            <div style="border-top:1px solid #0f172a; padding-top:6px; font-size:11.5px; font-weight:800;">${escapeHtml(t.funcionario_nome)}</div>
+                            <div style="font-size:10px; color:#64748b;">Assinatura do Manutentor Recebedor</div>
+                        </div>
+                        <div style="text-align:center;">
+                            <div style="border-top:1px solid #0f172a; padding-top:6px; font-size:11.5px; font-weight:800;">${escapeHtml(t.entregue_por || "PCM / Almoxarifado")}</div>
+                            <div style="font-size:10px; color:#64748b;">Responsável pela Entrega (PCM / Almoxarifado)</div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top:26px; border-top:1px dashed #cbd5e1; padding-top:8px; display:flex; justify-content:space-between; font-size:10px; color:#64748b;">
+                        <span>Data de Recebimento: ____/____/________</span>
+                        <span>Controle Interno PCM Cepêra • ${escapeHtml(t.numero_termo || t.id)}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function abrirPreviewTermoObj(t) {
+            termoHtmlAtualImpressao = montarHtmlTermoA4(t);
+            document.getElementById("modalTermoTitulo").textContent = `Termo ${t.numero_termo || t.id} — ${t.funcionario_nome}`;
+            document.getElementById("termoPreviewBody").innerHTML = termoHtmlAtualImpressao;
+            document.getElementById("modalTermoPreview").classList.remove("hidden");
+        }
+
+        window.abrirPreviewTermo = (id) => {
+            const t = termos.find(x => x.id === id);
+            if (!t) return;
+            abrirPreviewTermoObj(t);
+        };
+
+        window.imprimirTermoAtual = () => {
+            const area = document.getElementById("printAreaTermo");
+            if (!area) return;
+            area.innerHTML = termoHtmlAtualImpressao;
+            window.print();
+        };
+
+        // ================= ABA 3: TERMOS & HISTÓRICO + ANEXO ASSINADO =================
+        window.setFiltroStatusTermos = (st) => {
+            filtroStatusTermos = st;
+            ["TODOS", "AGUARDANDO_ASSINATURA", "CONCLUIDO", "DEVOLVIDO"].forEach(k => {
+                const btn = document.getElementById(`fltTermo-${k}`);
+                if (!btn) return;
+                if (k === st) {
+                    btn.className = "btn-gp text-[11px] bg-slate-900 text-white";
+                } else if (k === "AGUARDANDO_ASSINATURA") {
+                    btn.className = "btn-gp text-[11px] bg-amber-50 text-amber-800 border border-amber-200";
+                } else if (k === "CONCLUIDO") {
+                    btn.className = "btn-gp text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200";
+                } else {
+                    btn.className = "btn-gp text-[11px] bg-slate-100 text-slate-700 border border-slate-200";
+                }
+            });
+            renderTermos();
+        };
+
+        window.renderTermos = () => {
+            const box = document.getElementById("listaTermosContainer");
+            if (!box) return;
+            const busca = normText(document.getElementById("filtroTermosBusca")?.value || "");
+
+            const filtrados = termos.filter(t => {
+                if (filtroStatusTermos === "AGUARDANDO_ASSINATURA" && t.status !== "AGUARDANDO_ASSINATURA") return false;
+                if (filtroStatusTermos === "CONCLUIDO" && t.status !== "CONCLUIDO") return false;
+                if (filtroStatusTermos === "DEVOLVIDO" && !String(t.status || "").startsWith("DEVOLVIDO")) return false;
+                if (busca) {
+                    const itensStr = (t.itens || []).map(i => `${i.codigo} ${i.titulo}`).join(" ");
+                    const hay = normText(`${t.numero_termo || ""} ${t.funcionario_nome || ""} ${t.funcionario_equipe || ""} ${itensStr}`);
+                    if (!hay.includes(busca)) return false;
+                }
+                return true;
+            }).sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
+
+            if (!filtrados.length) {
+                box.innerHTML = `<div class="card-gp p-10 text-center text-sm font-bold text-slate-400">Nenhum termo encontrado neste filtro.</div>`;
+                return;
+            }
+
+            box.innerHTML = filtrados.map(t => {
+                const st = t.status || "AGUARDANDO_ASSINATURA";
+                const badgeSt = st === "CONCLUIDO"
+                    ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">Concluído • Assinado</span>`
+                    : st === "DEVOLVIDO_TOTAL"
+                        ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-700 border border-slate-300">Devolvido Total</span>`
+                        : st === "DEVOLVIDO_PARCIAL"
+                            ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-sky-100 text-sky-800 border border-sky-200">Devolução Parcial</span>`
+                            : `<span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">Aguardando Assinatura</span>`;
+
+                const temAtivos = (t.itens || []).some(i => Number(i.quantidade || 0) > Number(i.qtd_devolvida || 0));
+
+                return `
+                    <article class="card-gp p-4 space-y-3">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="font-mono text-sm font-black text-violet-800">${escapeHtml(t.numero_termo || t.id)}</span>
+                                    ${badgeSt}
+                                    <span class="text-[11px] font-semibold text-slate-400">${formatDataHora(t.criado_em)}</span>
+                                </div>
+                                <p class="text-sm font-black text-slate-900 mt-1">${escapeHtml(t.funcionario_nome)} <span class="text-xs font-bold text-slate-500">• ${escapeHtml(t.funcionario_equipe || "-")} • ${escapeHtml(t.funcionario_funcao || "-")}</span></p>
+                                <p class="text-[11px] font-semibold text-slate-500">Entregue por: ${escapeHtml(t.entregue_por || "-")}${t.termo_assinado_em ? ` • Anexo assinado por ${escapeHtml(t.termo_assinado_por || "PCM")} em ${formatDataHora(t.termo_assinado_em)}` : ""}</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="abrirPreviewTermo('${escapeHtml(t.id)}')" class="btn-gp bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px]">Imprimir A4</button>
+                                ${t.termo_assinado_b64 ? `
+                                    <button type="button" onclick="visualizarAnexoTermo('${escapeHtml(t.id)}')" class="btn-gp bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px]">Ver Termo Assinado</button>
+                                ` : `
+                                    <button type="button" onclick="iniciarAnexoTermoAssinado('${escapeHtml(t.id)}')" class="btn-gp bg-amber-500 hover:bg-amber-600 text-white text-[11px]">Anexar Assinado (Concluir)</button>
+                                `}
+                                ${temAtivos ? `<button type="button" onclick="abrirModalDevolucao('${escapeHtml(t.id)}')" class="btn-gp bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px]">Devolver</button>` : ""}
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+                            ${(t.itens || []).map(it => {
+                                const dev = Number(it.qtd_devolvida || 0);
+                                const tot = Number(it.quantidade || 1);
+                                const devolvido = dev >= tot;
+                                return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${devolvido ? "bg-slate-100 text-slate-400 border-slate-200 line-through" : "bg-violet-50 text-violet-900 border-violet-200"}">
+                                    <span class="font-mono text-[10px] font-black">${escapeHtml(it.codigo)}</span>
+                                    <span>${escapeHtml(it.titulo)}</span>
+                                    <span class="font-black">(${tot - dev}/${tot})</span>
+                                </span>`;
+                            }).join("")}
+                        </div>
+                    </article>
+                `;
+            }).join("");
+        };
+
+        window.iniciarAnexoTermoAssinado = (termoId) => {
+            termoIdParaAnexo = termoId;
+            const inp = document.getElementById("inputAnexoTermoAssinado");
+            if (inp) {
+                inp.value = "";
+                inp.click();
+            }
+        };
+
+        function comprimirImagemDataUrl(file, maxDim = 1400, quality = 0.78) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = reject;
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onerror = reject;
+                    img.onload = () => {
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            const ratio = Math.min(maxDim / w, maxDim / h);
+                            w = Math.round(w * ratio);
+                            h = Math.round(h * ratio);
+                        }
+                        const canvas = document.createElement("canvas");
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext("2d");
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillRect(0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, w, h);
+                        resolve(canvas.toDataURL("image/jpeg", quality));
+                    };
+                    img.src = reader.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        window.onSelecionarAnexoTermoAssinado = async (ev) => {
+            const file = ev.target.files?.[0];
+            if (!file || !termoIdParaAnexo) return;
+            try {
+                let dataUrl = "";
+                if (file.type === "application/pdf") {
+                    if (file.size > 680 * 1024) {
+                        showToast("PDF acima de 680 KB. Salve em menor tamanho ou tire uma foto do termo assinado.", "warn");
+                        return;
+                    }
+                    dataUrl = await new Promise((res, rej) => {
+                        const r = new FileReader();
+                        r.onload = () => res(r.result);
+                        r.onerror = rej;
+                        r.readAsDataURL(file);
+                    });
+                } else if (file.type.startsWith("image/")) {
+                    dataUrl = await comprimirImagemDataUrl(file, 1400, 0.78);
+                } else {
+                    showToast("Formato inválido. Envie imagem (JPG/PNG) ou PDF.", "warn");
+                    return;
+                }
+
+                const agora = new Date().toISOString();
+                await updateDoc(doc(db, "gp_termos", termoIdParaAnexo), {
+                    status: "CONCLUIDO",
+                    termo_assinado_b64: dataUrl,
+                    termo_assinado_nome: file.name,
+                    termo_assinado_em: agora,
+                    termo_assinado_por: usuarioLogado?.nome || "PCM Cepêra",
+                    atualizado_em: agora
+                });
+                showToast("Termo assinado anexado! Status atualizado para CONCLUÍDO.", "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao salvar anexo assinado no Firestore.", "error");
+            } finally {
+                termoIdParaAnexo = "";
+            }
+        };
+
+        window.visualizarAnexoTermo = (id) => {
+            const t = termos.find(x => x.id === id);
+            if (!t || !t.termo_assinado_b64) return;
+            document.getElementById("modalAnexoTitulo").textContent = `${t.numero_termo || t.id} — ${t.funcionario_nome} (${t.termo_assinado_nome || "termo_assinado"})`;
+            const a = document.getElementById("btnBaixarAnexo");
+            a.href = t.termo_assinado_b64;
+            a.download = t.termo_assinado_nome || `${t.numero_termo || "termo"}_assinado`;
+            const body = document.getElementById("anexoPreviewBody");
+            if (t.termo_assinado_b64.startsWith("data:application/pdf")) {
+                body.innerHTML = `<iframe src="${t.termo_assinado_b64}" class="w-full h-[70vh] rounded-xl border border-slate-300 bg-white"></iframe>`;
+            } else {
+                body.innerHTML = `<img src="${t.termo_assinado_b64}" alt="Termo Assinado" class="max-w-full max-h-[72vh] rounded-xl shadow-md border border-slate-300 bg-white">`;
+            }
+            document.getElementById("modalAnexoAssinado").classList.remove("hidden");
+        };
+
+        // ================= DEVOLUÇÃO DE FERRAMENTAS =================
+        window.abrirModalDevolucao = (termoId) => {
+            const t = termos.find(x => x.id === termoId);
+            if (!t) return;
+            document.getElementById("modalDevTitulo").textContent = `Devolução — ${t.numero_termo || t.id} (${t.funcionario_nome})`;
+            const body = document.getElementById("devolucaoBody");
+            body.innerHTML = `
+                <p class="text-xs font-semibold text-slate-600">Informe a quantidade devolvida de cada ferramenta abaixo:</p>
+                <div class="space-y-2.5">
+                    ${(t.itens || []).map((it, idx) => {
+                        const rest = Math.max(0, Number(it.quantidade || 0) - Number(it.qtd_devolvida || 0));
+                        return `
+                            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <span class="font-mono text-[10px] font-black text-violet-700">${escapeHtml(it.codigo)}</span>
+                                    <p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(it.titulo)}</p>
+                                    <p class="text-[10px] font-semibold text-slate-500">Em posse: ${rest} de ${it.quantidade}</p>
+                                </div>
+                                ${rest > 0 ? `<input type="number" id="devQtd-${idx}" min="0" max="${rest}" value="${rest}" class="input-gp w-20 text-center font-black">` : `<span class="text-[10px] font-extrabold text-emerald-700">Já devolvido</span>`}
+                            </div>
+                        `;
+                    }).join("")}
+                </div>
+                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-900 cursor-pointer">
+                    <input type="checkbox" id="chkRetornarAlmoxDev" checked>
+                    <span>Devolver saldo automaticamente ao estoque do Almoxarifado (<code class="font-mono">alm_estoque</code>).</span>
+                </label>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="fecharModalGp('modalDevolucao')" class="btn-gp bg-slate-100 hover:bg-slate-200 text-slate-700">Cancelar</button>
+                    <button type="button" onclick="confirmarDevolucaoTermo('${escapeHtml(t.id)}')" class="btn-gp bg-sky-700 hover:bg-sky-800 text-white">Confirmar Devolução</button>
+                </div>
+            `;
+            document.getElementById("modalDevolucao").classList.remove("hidden");
+        };
+
+        window.confirmarDevolucaoTermo = async (termoId) => {
+            const t = termos.find(x => x.id === termoId);
+            if (!t) return;
+            const retornarAlmox = Boolean(document.getElementById("chkRetornarAlmoxDev")?.checked);
+            const agora = new Date().toISOString();
+            const novosItens = (t.itens || []).map((it, idx) => {
+                const inp = document.getElementById(`devQtd-${idx}`);
+                const rest = Math.max(0, Number(it.quantidade || 0) - Number(it.qtd_devolvida || 0));
+                const devAgora = inp ? Math.min(rest, Math.max(0, Number(inp.value || 0))) : 0;
+                return { ...it, _devAgora: devAgora, qtd_devolvida: Number(it.qtd_devolvida || 0) + devAgora };
+            });
+
+            const totalDevAgora = novosItens.reduce((a, b) => a + b._devAgora, 0);
+            if (totalDevAgora <= 0) {
+                showToast("Informe ao menos 1 unidade para devolução.", "warn");
+                return;
+            }
+
+            const tudoDevolvido = novosItens.every(it => Number(it.qtd_devolvida || 0) >= Number(it.quantidade || 0));
+            const novoStatus = tudoDevolvido ? "DEVOLVIDO_TOTAL" : (t.status === "CONCLUIDO" ? "DEVOLVIDO_PARCIAL" : t.status);
+
+            try {
+                await updateDoc(doc(db, "gp_termos", termoId), {
+                    itens: novosItens.map(({ _devAgora, ...rest }) => rest),
+                    status: novoStatus,
+                    atualizado_em: agora
+                });
+
+                if (retornarAlmox) {
+                    for (const it of novosItens) {
+                        if (it._devAgora <= 0) continue;
+                        const alm = resolverItemAlmox(it.codigo);
+                        if (alm && alm.id) {
+                            const saldoAnt = Number(alm.quantidade || 0);
+                            const saldoNovo = saldoAnt + it._devAgora;
+                            try {
+                                await updateDoc(doc(db, "alm_estoque", alm.id), { quantidade: saldoNovo, atualizado_em: agora });
+                                await addDoc(colAlmMovs, {
+                                    tipo: "DEVOLUCAO",
+                                    codigo: alm.codigo,
+                                    titulo: alm.titulo || it.titulo,
+                                    quantidade: it._devAgora,
+                                    saldo_anterior: saldoAnt,
+                                    saldo_novo: saldoNovo,
+                                    solicitante: t.funcionario_nome,
+                                    equipe: t.funcionario_equipe || "",
+                                    motivo: `Devolução de Ferramenta — Termo ${t.numero_termo || termoId}`,
+                                    usuario_operacao: usuarioLogado?.nome || "PCM Cepêra",
+                                    data_hora: agora
+                                });
+                            } catch (_) {}
+                        }
+                    }
+                }
+                fecharModalGp("modalDevolucao");
+                showToast(`Devolução de ${totalDevAgora} ferramenta(s) registrada!`, "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao registrar devolução.", "error");
+            }
+        };
+
+        // ================= ABA 4: FERRAMENTAS (CATÁLOGO CEPÊRA + FOTO + DISTRIBUÍDAS) =================
+        window.renderFerramentas = () => {
+            const grid = document.getElementById("gridFerramentas");
+            if (!grid) return;
+            const busca = normText(document.getElementById("filtroFerrBusca")?.value || "");
+            const cat = document.getElementById("filtroFerrCategoria")?.value || "";
+
+            const filtradas = ferramentas.filter(fr => {
+                if (cat && (fr.categoria || "Geral") !== cat) return false;
+                if (busca) {
+                    const dist = getDistribuicaoPorCodigo(fr.codigo);
+                    const detStr = dist.detentores.map(d => d.nome).join(" ");
+                    const hay = normText(`${fr.codigo} ${fr.titulo} ${fr.categoria || ""} ${fr.observacoes || ""} ${detStr}`);
+                    if (!hay.includes(busca)) return false;
+                }
+                return true;
+            }).sort((a, b) => String(a.titulo || "").localeCompare(String(b.titulo || "")));
+
+            if (!filtradas.length) {
+                grid.innerHTML = `<div class="col-span-full card-gp p-10 text-center text-sm font-bold text-slate-400">Nenhuma ferramenta cadastrada. Clique em <strong>Cadastrar Ferramenta</strong> e vincule pelo Código Cepêra / Sankhya.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtradas.map(fr => {
+                const alm = resolverItemAlmox(fr.codigo);
+                const sk = resolverItemSankhya(fr.codigo);
+                const dist = getDistribuicaoPorCodigo(fr.codigo);
+                const saldoAlm = alm ? Number(alm.quantidade || 0) : null;
+
+                return `
+                    <article class="card-gp overflow-hidden flex flex-col justify-between hover:border-violet-300 transition">
+                        <div>
+                            <div class="h-40 bg-slate-100 border-b border-slate-200 relative flex items-center justify-center overflow-hidden">
+                                ${fr.foto_b64
+                                    ? `<img src="${fr.foto_b64}" alt="${escapeHtml(fr.titulo)}" class="w-full h-full object-cover">`
+                                    : `<div class="flex flex-col items-center text-slate-300">
+                                        <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                        <span class="text-[10px] font-extrabold uppercase mt-1">Sem foto</span>
+                                    </div>`
+                                }
+                                <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-mono font-black bg-slate-900/85 text-white">Cód. ${escapeHtml(fr.codigo)}</span>
+                                <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[10px] font-extrabold ${alm ? "bg-emerald-600 text-white" : sk ? "bg-sky-600 text-white" : "bg-slate-600 text-white"}">
+                                    ${alm ? "Almoxarifado" : sk ? "Sankhya" : "Cód. Cepêra"}
+                                </span>
+                            </div>
+
+                            <div class="p-4 space-y-3">
+                                <div>
+                                    <span class="text-[10px] font-extrabold uppercase text-violet-700">${escapeHtml(fr.categoria || "Geral")}</span>
+                                    <h3 class="text-sm font-black text-slate-900 leading-snug mt-0.5">${escapeHtml(fr.titulo)}</h3>
+                                    ${alm?.endereco ? `<p class="text-[10px] font-bold text-slate-400 mt-0.5">Endereço Almox: ${escapeHtml(alm.endereco)}</p>` : ""}
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                                        <p class="text-[9px] font-extrabold uppercase text-emerald-700">Saldo Almoxarifado</p>
+                                        <p class="text-base font-black text-emerald-900">${saldoAlm !== null ? `${saldoAlm} ${escapeHtml(fr.unidade || "UN")}` : "N/C"}</p>
+                                    </div>
+                                    <div class="p-2.5 rounded-xl bg-violet-50 border border-violet-200">
+                                        <p class="text-[9px] font-extrabold uppercase text-violet-700">Qtd. Distribuída</p>
+                                        <p class="text-base font-black text-violet-900">${dist.totalDistribuido} ${escapeHtml(fr.unidade || "UN")}</p>
+                                    </div>
+                                </div>
+
+                                ${dist.detentores.length > 0 ? `
+                                    <div>
+                                        <p class="text-[10px] font-extrabold uppercase text-slate-400 mb-1">Em posse de:</p>
+                                        <div class="flex flex-wrap gap-1">
+                                            ${dist.detentores.map(d => `<button type="button" onclick="abrirFichaManutentor('${escapeHtml(d.id)}')" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 hover:bg-violet-100 text-slate-700 hover:text-violet-800 border border-slate-200">${escapeHtml(d.nome)} (${d.qtd})</button>`).join("")}
+                                        </div>
+                                    </div>
+                                ` : `<p class="text-[11px] font-semibold text-slate-400">Nenhuma unidade distribuída no momento.</p>`}
+                            </div>
+                        </div>
+
+                        <div class="px-4 py-3 border-t border-slate-100 flex items-center gap-2 bg-slate-50/70">
+                            <button type="button" onclick="abrirModalFerramenta('${escapeHtml(fr.codigo)}')" class="btn-gp flex-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px]">Editar / Foto</button>
+                            <button type="button" onclick="adicionarAoCarrinhoEntrega('${escapeHtml(fr.codigo)}', '${escapeHtml(fr.titulo)}', '${escapeHtml(fr.unidade || "UN")}'); mudarAbaGp('entrega');" class="btn-gp flex-1 bg-violet-700 hover:bg-violet-800 text-white text-[11px]">+ Carrinho</button>
+                        </div>
+                    </article>
+                `;
+            }).join("");
+        };
+
+        window.abrirModalFerramenta = (codigo = "") => {
+            const fr = codigo ? ferramentasByCod.get(limparCodigo(codigo)) : null;
+            document.getElementById("frEditOriginalCod").value = fr ? fr.codigo : "";
+            document.getElementById("modalFerrTitulo").textContent = fr ? `Editar Ferramenta — Cód. ${fr.codigo}` : "Cadastrar Ferramenta (Código Cepêra)";
+            document.getElementById("frCodigo").value = fr?.codigo || "";
+            document.getElementById("frCodigo").readOnly = Boolean(fr);
+            document.getElementById("frTitulo").value = fr?.titulo || "";
+            document.getElementById("frCategoria").value = fr?.categoria || "Elétrica";
+            document.getElementById("frUnidade").value = fr?.unidade || "UN";
+            document.getElementById("frObs").value = fr?.observacoes || "";
+            fotoFerramentaTempB64 = fr?.foto_b64 || "";
+            atualizarPreviewFotoFerramenta();
+            atualizarBadgeVinculoAlmFerr(fr?.codigo || "");
+            document.getElementById("sugestoesCodigoFerr").classList.add("hidden");
+            document.getElementById("modalFerramenta").classList.remove("hidden");
+        };
+
+        function atualizarPreviewFotoFerramenta() {
+            const box = document.getElementById("frFotoPreviewBox");
+            const btnRem = document.getElementById("btnRemoverFotoFerr");
+            if (fotoFerramentaTempB64) {
+                box.innerHTML = `<img src="${fotoFerramentaTempB64}" alt="" class="w-full h-full object-cover">`;
+                btnRem?.classList.remove("hidden");
+            } else {
+                box.innerHTML = `<svg class="w-7 h-7 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>`;
+                btnRem?.classList.add("hidden");
+            }
+        }
+
+        window.onUploadFotoFerramenta = async (ev) => {
+            const file = ev.target.files?.[0];
+            if (!file) return;
+            try {
+                fotoFerramentaTempB64 = await comprimirImagemDataUrl(file, 640, 0.78);
+                atualizarPreviewFotoFerramenta();
+            } catch (_) {
+                showToast("Não foi possível processar a imagem.", "error");
+            }
+        };
+
+        window.removerFotoFerramenta = () => {
+            fotoFerramentaTempB64 = "";
+            document.getElementById("frFotoInput").value = "";
+            atualizarPreviewFotoFerramenta();
+        };
+
+        function atualizarBadgeVinculoAlmFerr(cod) {
+            const box = document.getElementById("statusVinculoAlmFerr");
+            if (!box) return;
+            if (!cod) { box.classList.add("hidden"); return; }
+            const alm = resolverItemAlmox(cod);
+            const sk = resolverItemSankhya(cod);
+            box.classList.remove("hidden");
+            if (alm) {
+                box.className = "p-2.5 rounded-xl text-[11px] font-bold bg-emerald-50 border border-emerald-200 text-emerald-900";
+                box.textContent = `Conectada ao Almoxarifado! Saldo atual: ${Number(alm.quantidade || 0)} ${alm.unidade || "UN"}${alm.endereco ? ` • Endereço: ${alm.endereco}` : ""}`;
+            } else if (sk) {
+                box.className = "p-2.5 rounded-xl text-[11px] font-bold bg-sky-50 border border-sky-200 text-sky-900";
+                box.textContent = `Encontrada no Catálogo Sankhya (${sk.codigo} — ${sk.titulo}).`;
+            } else {
+                box.className = "p-2.5 rounded-xl text-[11px] font-bold bg-amber-50 border border-amber-200 text-amber-900";
+                box.textContent = "Código ainda não consta no saldo do Almoxarifado (será vinculado automaticamente assim que der entrada).";
+            }
+        }
+
+        window.onInputCodigoFerramenta = () => {
+            const val = document.getElementById("frCodigo")?.value.trim() || "";
+            const box = document.getElementById("sugestoesCodigoFerr");
+            atualizarBadgeVinculoAlmFerr(val);
+            if (!box || val.length < 2) {
+                box?.classList.add("hidden");
+                return;
+            }
+            const q = normText(val);
+            const sugs = [];
+            const seen = new Set();
+            for (const a of almEstoque) {
+                if (sugs.length >= 10) break;
+                const hay = normText(`${a.codigo} ${a.titulo}`);
+                if (hay.includes(q)) {
+                    sugs.push({ origem: "Almoxarifado", codigo: String(a.codigo), titulo: a.titulo || "", unidade: a.unidade || "UN", saldo: Number(a.quantidade || 0) });
+                    seen.add(limparCodigo(a.codigo));
+                }
+            }
+            for (const s of sankhyaList) {
+                if (sugs.length >= 18) break;
+                if (seen.has(limparCodigo(s.codigo))) continue;
+                const hay = normText(`${s.codigo} ${s.titulo}`);
+                if (hay.includes(q)) {
+                    sugs.push({ origem: "Sankhya", codigo: String(s.codigo), titulo: s.titulo || "", unidade: s.unidade || "UN", saldo: null });
+                    seen.add(limparCodigo(s.codigo));
+                }
+            }
+            if (!sugs.length) {
+                box.classList.add("hidden");
+                return;
+            }
+            box.classList.remove("hidden");
+            box.innerHTML = sugs.map(s => `
+                <button type="button" onclick="selecionarSugestaoFerr('${escapeHtml(s.codigo)}', '${escapeHtml(s.titulo)}', '${escapeHtml(s.unidade)}')" class="w-full text-left px-3 py-2 hover:bg-violet-50 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                        <span class="font-mono font-black text-violet-700">${escapeHtml(s.codigo)}</span>
+                        <span class="text-slate-800 font-bold ml-1.5">${escapeHtml(s.titulo)}</span>
+                    </div>
+                    <span class="text-[10px] font-extrabold shrink-0 ${s.origem === "Almoxarifado" ? "text-emerald-700" : "text-sky-700"}">${s.origem}${s.saldo !== null ? ` (${s.saldo})` : ""}</span>
+                </button>
+            `).join("");
+        };
+
+        window.selecionarSugestaoFerr = (cod, titulo, un) => {
+            document.getElementById("frCodigo").value = cod;
+            if (!document.getElementById("frTitulo").value.trim()) {
+                document.getElementById("frTitulo").value = titulo;
+            }
+            document.getElementById("frUnidade").value = un || "UN";
+            document.getElementById("sugestoesCodigoFerr").classList.add("hidden");
+            atualizarBadgeVinculoAlmFerr(cod);
+        };
+
+        window.salvarFerramentaGp = async (ev) => {
+            ev.preventDefault();
+            const codigo = document.getElementById("frCodigo").value.trim();
+            const titulo = document.getElementById("frTitulo").value.trim();
+            const categoria = document.getElementById("frCategoria").value;
+            const unidade = document.getElementById("frUnidade").value.trim().toUpperCase() || "UN";
+            const observacoes = document.getElementById("frObs").value.trim();
+            if (!codigo || !titulo) {
+                showToast("Código Cepêra e Descrição são obrigatórios.", "warn");
+                return;
+            }
+            const btn = document.getElementById("btnSalvarFerramenta");
+            btn.disabled = true;
+            try {
+                const agora = new Date().toISOString();
+                await setDoc(doc(db, "gp_ferramentas", codigo), {
+                    codigo,
+                    titulo,
+                    categoria,
+                    unidade,
+                    observacoes,
+                    foto_b64: fotoFerramentaTempB64 || "",
+                    atualizado_em: agora
+                }, { merge: true });
+                fecharModalGp("modalFerramenta");
+                showToast(`Ferramenta Cód. ${codigo} salva com sucesso!`, "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao salvar ferramenta. Verifique as Regras Firestore (gp_ferramentas).", "error");
+            } finally {
+                btn.disabled = false;
+            }
+        };
+
+        // ================= RENDER GLOBAL & BOOT =================
+        function renderTudoGp() {
+            renderKpis();
+            if (abaAtual === "manutentores") renderManutentores();
+            if (abaAtual === "entrega") {
+                popularSelectManutentoresEntrega();
+                renderResultadosBuscaEntrega();
+                renderCarrinhoEntrega();
+            }
+            if (abaAtual === "termos") renderTermos();
+            if (abaAtual === "ferramentas") renderFerramentas();
+        }
+
+        function atualizarBadgeSync(ok, txt) {
+            const b = document.getElementById("badgeSyncGp");
+            if (!b) return;
+            b.className = ok
+                ? "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                : "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-rose-50 text-rose-800 border border-rose-200";
+            b.innerHTML = `<span class="w-2 h-2 rounded-full ${ok ? "bg-emerald-500" : "bg-rose-500"}"></span><span>${escapeHtml(txt)}</span>`;
+        }
+
+        async function iniciarGestaoPessoas() {
+            detectarUsuarioLogado();
+            setTimeout(() => notificarPortalProntoGp("Gestão de Pessoas carregada"), 2800);
+
+            try {
+                await signInAnonymously(auth);
+            } catch (eAuth) {
+                console.warn("Auth anônima:", eAuth);
+            }
+
+            // Carrega Sankhya em segundo plano sem travar a tela
+            carregarSankhyaGp().then(() => {
+                if (abaAtual === "entrega") renderResultadosBuscaEntrega();
+                if (abaAtual === "ferramentas") renderFerramentas();
+            });
+
+            onSnapshot(colFunc, (snap) => {
+                funcionarios = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                atualizarBadgeSync(true, "Sincronizado");
+                notificarPortalProntoGp("Gestão de Pessoas sincronizada");
+                renderTudoGp();
+            }, (err) => {
+                console.error("Erro ir_funcionarios:", err);
+                atualizarBadgeSync(false, "Erro de permissão");
+                notificarPortalProntoGp("Gestão de Pessoas carregada");
+            });
+
+            onSnapshot(colFerramentas, (snap) => {
+                ferramentas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                ferramentasByCod.clear();
+                ferramentas.forEach(fr => {
+                    const c = String(fr.codigo || fr.id || "").trim();
+                    if (!c) return;
+                    ferramentasByCod.set(c, fr);
+                    ferramentasByCod.set(limparCodigo(c), fr);
+                });
+                renderTudoGp();
+            }, (err) => {
+                console.warn("Erro gp_ferramentas (verifique Regras Firestore):", err);
+            });
+
+            onSnapshot(colTermos, (snap) => {
+                termos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderTudoGp();
+            }, (err) => {
+                console.warn("Erro gp_termos (verifique Regras Firestore):", err);
+            });
+
+            onSnapshot(colAlmEstoque, (snap) => {
+                almEstoque = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                almEstoqueByCod.clear();
+                almEstoque.forEach(a => {
+                    const c = String(a.codigo || a.id || "").trim();
+                    if (!c) return;
+                    almEstoqueByCod.set(c, a);
+                    almEstoqueByCod.set(limparCodigo(c), a);
+                });
+                if (abaAtual === "ferramentas") renderFerramentas();
+                if (abaAtual === "entrega") renderResultadosBuscaEntrega();
+            }, () => {});
+        }
+
+        iniciarGestaoPessoas();
+    </script>
+</body>
+</html>
