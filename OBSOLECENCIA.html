@@ -977,7 +977,7 @@
                     </div>
                     <div>
                         <label class="block text-[10px] font-extrabold uppercase text-sky-700 mb-1">Código Sistema / ERP</label>
-                        <input type="text" id="fCodigoSistema" placeholder="Ex: 819203" class="input-clean py-2 text-xs font-mono font-bold">
+                        <input type="text" id="fCodigoSistema" placeholder="Ex: 819203" oninput="atualizarStatusAlmModalItemObs()" class="input-clean py-2 text-xs font-mono font-bold">
                     </div>
 
                     <div>
@@ -994,6 +994,28 @@
                         <label class="block text-[10px] font-extrabold uppercase text-rose-700 mb-1">Plano de Mitigação / Ação Proposta</label>
                         <input type="text" id="fAcaoProposta" placeholder="Ex: Realizar retrofit do painel" class="input-clean py-2 text-xs font-bold">
                     </div>
+                </div>
+
+                <!-- SEÇÃO 2B: INTEGRAÇÃO AO VIVO ALMOXARIFADO WMS + CATÁLOGO SANKHYA -->
+                <div class="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <svg class="w-4 h-4 text-emerald-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                            <h4 class="font-extrabold text-[11px] uppercase text-emerald-900">2B. Consulta ao Vivo — Almoxarifado WMS &amp; Catálogo Sankhya</h4>
+                        </div>
+                        <span id="modalItemAlmStatusBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-600">Digite o código ou busque abaixo</span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+                        <div class="md:col-span-7 relative">
+                            <input type="text" id="fBuscaAlmObs" oninput="buscarCatalogoAlmModalItemObs()" placeholder="Pesquisar no Almoxarifado (estoque) ou Sankhya ERP por código ou nome..." class="input-clean py-2 text-xs font-bold bg-white">
+                            <div id="fBuscaAlmObsResultados" hidden class="hidden mt-1.5 max-h-44 overflow-y-auto rounded-xl border border-emerald-200 bg-white divide-y divide-slate-100 shadow-lg"></div>
+                        </div>
+                        <label class="md:col-span-5 flex items-center gap-2 p-2.5 rounded-xl bg-white border border-emerald-200 cursor-pointer">
+                            <input type="checkbox" id="fAutoVincularAlmObs" class="w-4 h-4 accent-emerald-700">
+                            <span class="text-[11px] font-bold text-emerald-950 leading-tight">Cadastrar / Vincular como <strong>Sobressalente desta Máquina</strong> no Almoxarifado ao salvar</span>
+                        </label>
+                    </div>
+                    <div id="modalItemAlmDetalhe" class="text-[11px] font-semibold text-emerald-900/80 hidden"></div>
                 </div>
 
                 <!-- SEÇÃO 3: MATRIZ GUT (EXCLUSIVO OBSOLESCÊNCIA) -->
@@ -1135,6 +1157,77 @@
         </div>
     </div>
 
+    <!-- MODAL INTEGRAÇÃO 1-CLIQUE: BUSCAR / CADASTRAR / VINCULAR NO ALMOXARIFADO WMS -->
+    <div id="modalVincularAlmObs" role="dialog" aria-modal="true" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[55] hidden flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+        <div class="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto space-y-4">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700">Integração Direta • Almoxarifado WMS &amp; Sankhya</span>
+                    <h3 id="modalVincAlmTitulo" class="text-lg font-extrabold text-slate-900">Vincular / Cadastrar Peça Sobressalente</h3>
+                    <div id="modalVincAlmSub" class="text-xs font-semibold text-slate-500 mt-0.5"></div>
+                </div>
+                <button type="button" onclick="closeModal('modalVincularAlmObs')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center">✕</button>
+            </div>
+
+            <div class="space-y-3 text-xs">
+                <input type="hidden" id="vincAlmObsItemId">
+                <div class="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="text-[10px] font-extrabold uppercase text-emerald-900">Buscar no Almoxarifado (Estoque) ou Catálogo Sankhya ERP</label>
+                        <span id="vincAlmCatalogoCount" class="text-[10px] font-extrabold text-emerald-700"></span>
+                    </div>
+                    <input type="text" id="vincAlmBuscaInput" oninput="renderResultadosBuscaVincAlmObs()" placeholder="Digite código Cepêra, referência ou descrição da peça..." class="input-clean py-2 text-xs font-bold bg-white">
+                    <div id="vincAlmBuscaList" class="max-h-44 overflow-y-auto space-y-1.5"></div>
+                </div>
+
+                <form onsubmit="salvarVinculoAlmoxarifadoObs(event)" class="space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                        <div class="sm:col-span-4">
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Código Interno Cepêra *</label>
+                            <input type="text" id="vincAlmCodigo" required placeholder="Ex: 1500236" class="input-clean py-2 text-xs font-mono font-black">
+                        </div>
+                        <div class="sm:col-span-8">
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Descrição Oficial da Peça *</label>
+                            <input type="text" id="vincAlmTitulo" required placeholder="Descrição padronizada da peça" class="input-clean py-2 text-xs font-bold">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Tipo / Família</label>
+                            <select id="vincAlmTipo" class="input-clean py-2 text-xs font-extrabold">
+                                <option value="SOBRESSALENTE">SOBRESSALENTE</option>
+                                <option value="ELÉTRICA / AUTOMAÇÃO">ELÉTRICA / AUTOMAÇÃO</option>
+                                <option value="MECÂNICA">MECÂNICA</option>
+                                <option value="PNEUMÁTICA / HIDRÁULICA">PNEUMÁTICA / HIDRÁULICA</option>
+                                <option value="GERAL">GERAL</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Unidade</label>
+                            <input type="text" id="vincAlmUnidade" value="UN" class="input-clean py-2 text-xs font-mono font-bold uppercase">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Estoque Mín.</label>
+                            <input type="number" id="vincAlmMin" min="0" value="1" class="input-clean py-2 text-xs font-mono font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Estoque Máx.</label>
+                            <input type="number" id="vincAlmMax" min="0" value="3" class="input-clean py-2 text-xs font-mono font-bold">
+                        </div>
+                    </div>
+                    <div id="vincAlmInfoExistente" hidden class="hidden p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 font-semibold"></div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                        <a id="vincAlmLinkAbrir" href="ALMOXARIFADO.html" target="_blank" rel="noopener" class="text-xs font-extrabold text-emerald-700 hover:underline">Abrir no Almoxarifado WMS ↗</a>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="closeModal('modalVincularAlmObs')" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs">Cancelar</button>
+                            <button type="submit" id="btnSalvarVincAlmObs" class="btn-pill-dark !bg-emerald-700 hover:!bg-emerald-800 text-xs">Salvar e Vincular Sobressalente</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <div id="toastStack" aria-live="polite" class="fixed bottom-4 right-4 z-[9999] space-y-2 pointer-events-none"></div>
 
     <!-- Datalists Global -->
@@ -1143,7 +1236,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { initializeFirestore, collection, addDoc, onSnapshot, doc, deleteDoc, updateDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeFirestore, collection, addDoc, setDoc, onSnapshot, doc, deleteDoc, updateDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const memStore = {};
         const safeStorage = {
@@ -1160,6 +1253,8 @@
         const linhasColRef = collection(db, "ob_linhas");
         const docsColRef = collection(db, "docs_ativos");
         const docsArquivosPartesRef = collection(db, "docs_arquivos_partes");
+        const almEstoqueColRef = collection(db, "alm_estoque");
+        const almSankhyaChunksColRef = collection(db, "alm_catalogo_sankhya_chunks");
         const blobCacheDocsObs = new Map();
 
         let items = [];
@@ -1168,6 +1263,10 @@
         let ativosArvoreFlat = [];
         let impObsParsedRows = [];
         let docsAtivosObs = [];
+        let almEstoqueByCodeObs = new Map();
+        let almEstoqueListObs = [];
+        let almSankhyaByCodeObs = new Map();
+        let almSankhyaListObs = [];
         let usuarioLogado = null;
         let itemToDeleteId = null;
         let chartRankInstance = null;
@@ -1515,7 +1614,7 @@
 
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape') {
-                ['modalFiltroRelatorio', 'modalImportObs', 'modalItem', 'modalDelete', 'modalEspacoUsuario', 'modalAtalhos', 'modalDocsObs'].forEach(id => closeModal(id));
+                ['modalFiltroRelatorio', 'modalImportObs', 'modalItem', 'modalDelete', 'modalEspacoUsuario', 'modalAtalhos', 'modalDocsObs', 'modalVincularAlmObs'].forEach(id => closeModal(id));
                 return;
             }
             if ((e.ctrlKey || e.metaKey) && (e.key === '?' || e.key === '/')) {
@@ -1640,8 +1739,392 @@
                     renderAll();
                     marcarSyncPortal('docs', 'Documentos', snap);
                 }, () => marcarSyncPortal('docs', 'Documentos'));
+                onSnapshot(almEstoqueColRef, (snap) => {
+                    almEstoqueByCodeObs.clear();
+                    snap.forEach(d => {
+                        const obj = { codigo: d.id, ...d.data() };
+                        almEstoqueByCodeObs.set(String(obj.codigo).trim(), obj);
+                    });
+                    almEstoqueListObs = [...almEstoqueByCodeObs.values()];
+                    renderAll();
+                }, () => {});
+                carregarCatalogoSankhyaObs();
             } catch (err) { renderAll(); if (typeof notificarPortalPronto === 'function') notificarPortalPronto(); }
         }
+
+        // ================= INTEGRAÇÃO ALMOXARIFADO WMS + CATÁLOGO SANKHYA (FASE 4) =================
+        function lerSankhyaIdbCompartilhadoObs() {
+            return new Promise((resolve) => {
+                try {
+                    const req = indexedDB.open('cepera_almoxarifado_idb', 1);
+                    req.onupgradeneeded = (ev) => {
+                        const dbIdb = ev.target.result;
+                        if (!dbIdb.objectStoreNames.contains('kv')) dbIdb.createObjectStore('kv');
+                    };
+                    req.onsuccess = () => {
+                        try {
+                            const dbIdb = req.result;
+                            if (!dbIdb.objectStoreNames.contains('kv')) { resolve(null); return; }
+                            const tx = dbIdb.transaction('kv', 'readonly');
+                            const getReq = tx.objectStore('kv').get('sankhya_catalogo');
+                            getReq.onsuccess = () => resolve(getReq.result || null);
+                            getReq.onerror = () => resolve(null);
+                        } catch (_) { resolve(null); }
+                    };
+                    req.onerror = () => resolve(null);
+                } catch (_) { resolve(null); }
+            });
+        }
+
+        function indexarCatalogoSankhyaObs(lista) {
+            almSankhyaByCodeObs.clear();
+            almSankhyaListObs = [];
+            if (!Array.isArray(lista)) return;
+            lista.forEach(row => {
+                const cod = String(row.c ?? row.codigo ?? '').trim();
+                const tit = String(row.t ?? row.titulo ?? '').trim();
+                if (!cod && !tit) return;
+                const obj = { codigo: cod, titulo: tit, unidade: String(row.u ?? row.unidade ?? 'UN').trim() || 'UN', grupo: String(row.g ?? row.grupo ?? '').trim() };
+                if (cod) almSankhyaByCodeObs.set(cod, obj);
+                almSankhyaListObs.push(obj);
+            });
+        }
+
+        async function carregarCatalogoSankhyaObs() {
+            try {
+                const cached = await lerSankhyaIdbCompartilhadoObs();
+                if (cached && Array.isArray(cached.itens) && cached.itens.length) {
+                    indexarCatalogoSankhyaObs(cached.itens);
+                    renderAll();
+                    return;
+                }
+            } catch (_) {}
+            try {
+                const snap = await getDocs(almSankhyaChunksColRef);
+                const merged = [];
+                snap.forEach(d => {
+                    const arr = d.data()?.itens;
+                    if (Array.isArray(arr)) merged.push(...arr);
+                });
+                if (merged.length) {
+                    indexarCatalogoSankhyaObs(merged);
+                    renderAll();
+                }
+            } catch (_) {}
+        }
+
+        function limparCodigoPecaObs(raw) {
+            return String(raw || '').trim().replace(/^0+(?=\d)/, '');
+        }
+
+        function resolverStatusAlmObs(item) {
+            const rawCod = String(item?.codigoAlmoxarifado || item?.codigoSistema || '').trim();
+            const codClean = limparCodigoPecaObs(rawCod);
+            const tagMaq = [item?.area, item?.maquina].filter(Boolean).join(' › ').trim();
+
+            let est = rawCod ? (almEstoqueByCodeObs.get(rawCod) || almEstoqueByCodeObs.get(codClean)) : null;
+            if (est) {
+                const jaVinc = tagMaq ? (est.maquinas_vinculadas || []).some(m => normKeyObs(m) === normKeyObs(tagMaq) || normKeyObs(m).includes(normKeyObs(item?.maquina || ''))) : false;
+                return { status: 'NO_ALMOX', codigo: est.codigo, item: est, jaVinculada: jaVinc, tagMaq };
+            }
+            const sk = rawCod ? (almSankhyaByCodeObs.get(rawCod) || almSankhyaByCodeObs.get(codClean)) : null;
+            if (sk) {
+                return { status: 'NO_SANKHYA', codigo: sk.codigo, item: sk, jaVinculada: false, tagMaq };
+            }
+            return { status: 'SEM_CADASTRO', codigo: rawCod, item: null, jaVinculada: false, tagMaq };
+        }
+
+        function renderBadgeAlmObs(item) {
+            const st = resolverStatusAlmObs(item);
+            const idEsc = escapeHtmlObs(item.id);
+            if (st.status === 'NO_ALMOX') {
+                const qtd = Number(st.item.qtd_atual || 0);
+                const mn = Number(st.item.minimo || 0);
+                const crit = qtd <= 0 ? 'bg-rose-50 text-rose-700 border-rose-200' : (!st.item.sem_controle_minmax && mn > 0 && qtd <= mn ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200');
+                const loc = st.item.localizacao_fmt ? ` • ${escapeHtmlObs(st.item.localizacao_fmt)}` : '';
+                const linkUrl = `ALMOXARIFADO.html?tab=estoque&q=${encodeURIComponent(st.codigo)}`;
+                const btnVinc = st.jaVinculada
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-200">Sobressalente Vinculado</span>`
+                    : `<button type="button" onclick="vincularMaquinaRapidoAlmObs('${idEsc}', '${escapeHtmlObs(st.codigo)}')" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors" title="Vincular esta máquina como sobressalente no Almoxarifado">+ Vincular Máquina</button>`;
+                return `<a href="${linkUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${crit} hover:brightness-95" title="Abrir ficha no Almoxarifado WMS">
+                    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                    <span>Almox. ${escapeHtmlObs(st.codigo)}: Saldo ${qtd}${loc}</span>
+                </a>${btnVinc}`;
+            }
+            if (st.status === 'NO_SANKHYA') {
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200">Sankhya ${escapeHtmlObs(st.codigo)} (Fora do Estoque)</span>
+                <button type="button" onclick="abrirModalVincularAlmObs('${idEsc}')" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors">+ Cadastrar no Almox.</button>`;
+            }
+            return `<button type="button" onclick="abrirModalVincularAlmObs('${idEsc}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 border border-slate-200 hover:border-emerald-300 transition-colors" title="Buscar no Almoxarifado / Sankhya ou cadastrar como sobressalente">
+                <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <span>Sem Cadastro Almox. • Vincular</span>
+            </button>`;
+        }
+
+        function pesquisarEstoqueESankhyaObs(queryStr) {
+            const q = normKeyObs(queryStr);
+            if (!q || q.length < 2) return [];
+            const res = [];
+            const vistos = new Set();
+            for (const it of almEstoqueListObs) {
+                if (normKeyObs(`${it.codigo} ${it.titulo} ${it.localizacao_fmt}`).includes(q)) {
+                    res.push({ origem: 'ALMOX', codigo: it.codigo, titulo: it.titulo, unidade: it.unidade || 'UN', qtd: Number(it.qtd_atual || 0), loc: it.localizacao_fmt || 'SEM ENDEREÇO', minimo: Number(it.minimo || 0), maximo: Number(it.maximo || 0) });
+                    vistos.add(it.codigo);
+                    if (res.length >= 12) break;
+                }
+            }
+            if (res.length < 18) {
+                for (const sk of almSankhyaListObs) {
+                    if (vistos.has(sk.codigo)) continue;
+                    if (normKeyObs(`${sk.codigo} ${sk.titulo} ${sk.grupo}`).includes(q)) {
+                        res.push({ origem: 'SANKHYA', codigo: sk.codigo, titulo: sk.titulo, unidade: sk.unidade || 'UN', grupo: sk.grupo || '' });
+                        vistos.add(sk.codigo);
+                        if (res.length >= 20) break;
+                    }
+                }
+            }
+            return res;
+        }
+
+        window.atualizarStatusAlmModalItemObs = () => {
+            const cod = (document.getElementById('fCodigoSistema')?.value || '').trim();
+            const badge = document.getElementById('modalItemAlmStatusBadge');
+            const det = document.getElementById('modalItemAlmDetalhe');
+            if (!badge || !det) return;
+            if (!cod) {
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-600';
+                badge.textContent = `Almoxarifado: ${almEstoqueListObs.length} itens • Sankhya: ${almSankhyaListObs.length} itens`;
+                det.classList.add('hidden');
+                return;
+            }
+            const est = almEstoqueByCodeObs.get(cod) || almEstoqueByCodeObs.get(limparCodigoPecaObs(cod));
+            if (est) {
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white';
+                badge.textContent = `No Almoxarifado • Saldo ${est.qtd_atual} ${est.unidade || 'UN'}`;
+                det.classList.remove('hidden');
+                det.innerHTML = `<strong>${escapeHtmlObs(est.codigo)}</strong> — ${escapeHtmlObs(est.titulo)} • Endereço: <span class="font-mono font-bold">${escapeHtmlObs(est.localizacao_fmt || 'SEM ENDEREÇO')}</span> • Mín: ${est.minimo ?? 0} / Máx: ${est.maximo ?? 0}`;
+                return;
+            }
+            const sk = almSankhyaByCodeObs.get(cod) || almSankhyaByCodeObs.get(limparCodigoPecaObs(cod));
+            if (sk) {
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-600 text-white';
+                badge.textContent = 'Encontrado no Sankhya ERP (Não cadastrado no Estoque)';
+                det.classList.remove('hidden');
+                det.innerHTML = `<strong>${escapeHtmlObs(sk.codigo)}</strong> — ${escapeHtmlObs(sk.titulo)} (${escapeHtmlObs(sk.unidade)}) • Marque a caixa ao lado para cadastrar automaticamente no Almoxarifado ao salvar.`;
+                return;
+            }
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900';
+            badge.textContent = 'Código novo — Sem cadastro no Almoxarifado/Sankhya';
+            det.classList.remove('hidden');
+            det.textContent = 'Marque a opção ao lado para criar o cadastro de peça sobressalente no Almoxarifado WMS com este código interno.';
+        };
+
+        window.buscarCatalogoAlmModalItemObs = () => {
+            const inp = document.getElementById('fBuscaAlmObs');
+            const box = document.getElementById('fBuscaAlmObsResultados');
+            if (!inp || !box) return;
+            const res = pesquisarEstoqueESankhyaObs(inp.value);
+            if (!res.length) {
+                box.classList.add('hidden'); box.hidden = true; box.innerHTML = '';
+                return;
+            }
+            box.classList.remove('hidden'); box.hidden = false;
+            box.innerHTML = res.map(r => `
+                <button type="button" onclick="selecionarCatalogoAlmModalItemObs('${escapeHtmlObs(r.codigo)}', '${escapeHtmlObs(r.titulo.replace(/'/g, "\\'"))}')" class="w-full text-left px-3 py-2 hover:bg-emerald-50 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                        <div class="font-mono font-black text-slate-900">${escapeHtmlObs(r.codigo)} <span class="font-sans font-bold text-slate-700">${escapeHtmlObs(r.titulo)}</span></div>
+                        <div class="text-[10px] font-semibold text-slate-500">${r.origem === 'ALMOX' ? `Saldo: ${r.qtd} ${escapeHtmlObs(r.unidade)} • ${escapeHtmlObs(r.loc)}` : `Catálogo Sankhya ERP • ${escapeHtmlObs(r.grupo || r.unidade)}`}</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold shrink-0 ${r.origem === 'ALMOX' ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'}">${r.origem === 'ALMOX' ? 'ESTOQUE' : 'SANKHYA'}</span>
+                </button>`).join('');
+        };
+
+        window.selecionarCatalogoAlmModalItemObs = (codigo, titulo) => {
+            const fCod = document.getElementById('fCodigoSistema');
+            const fComp = document.getElementById('fComponente');
+            const box = document.getElementById('fBuscaAlmObsResultados');
+            if (fCod) fCod.value = codigo;
+            if (fComp && !fComp.value.trim()) fComp.value = titulo;
+            const chk = document.getElementById('fAutoVincularAlmObs');
+            if (chk) chk.checked = true;
+            if (box) { box.classList.add('hidden'); box.hidden = true; }
+            window.atualizarStatusAlmModalItemObs();
+        };
+
+        async function garantirPecaNoAlmoxarifadoObs({ codigo, titulo, tipoPeca = 'SOBRESSALENTE', unidade = 'UN', minimo = 1, maximo = 3, tagMaquina = '' }) {
+            const cod = String(codigo || '').trim();
+            if (!cod) return null;
+            const existente = almEstoqueByCodeObs.get(cod) || almEstoqueByCodeObs.get(limparCodigoPecaObs(cod));
+            const agora = new Date().toISOString();
+            const isAdmin = String(usuarioLogado?.role || '').toLowerCase() === 'admin' || String(usuarioLogado?.role || '').toLowerCase() === 'gerente' || Boolean(usuarioLogado?.isMaster);
+
+            if (existente) {
+                const maqs = Array.isArray(existente.maquinas_vinculadas) ? [...existente.maquinas_vinculadas] : [];
+                if (tagMaquina && !maqs.some(m => normKeyObs(m) === normKeyObs(tagMaquina))) maqs.push(tagMaquina);
+                existente.maquinas_vinculadas = maqs;
+                if (isFirebaseConnected) {
+                    await updateDoc(doc(db, 'alm_estoque', existente.codigo), { maquinas_vinculadas: maqs, atualizado_em: agora });
+                }
+                return { criado: false, codigo: existente.codigo };
+            }
+
+            const payload = {
+                codigo: cod,
+                titulo: String(titulo || 'PEÇA SOBRESSALENTE OBSOLESCÊNCIA').trim().toUpperCase(),
+                tipo_peca: String(tipoPeca || 'SOBRESSALENTE').trim().toUpperCase(),
+                unidade: String(unidade || 'UN').trim().toUpperCase(),
+                qtd_atual: 0,
+                minimo: Math.max(0, Number(minimo) || 0),
+                maximo: Math.max(0, Number(maximo) || 0),
+                sem_controle_minmax: (Number(minimo) || 0) <= 0 && (Number(maximo) || 0) <= 0,
+                area: 'GERAL',
+                rua: 'SEM ENDEREÇO',
+                predio: '',
+                nivel: '',
+                apartamento: '',
+                localizacao_fmt: 'SEM ENDEREÇO',
+                maquinas_vinculadas: tagMaquina ? [tagMaquina] : [],
+                status_cadastro: isAdmin ? 'APROVADO' : 'PENDENTE_VALIDACAO_PCM',
+                origem_cadastro: 'OBSOLESCENCIA',
+                criado_por: usuarioLogado?.nome || 'PCM',
+                criado_em: agora,
+                atualizado_em: agora
+            };
+            almEstoqueByCodeObs.set(cod, payload);
+            almEstoqueListObs = [...almEstoqueByCodeObs.values()];
+            if (isFirebaseConnected) {
+                await setDoc(doc(db, 'alm_estoque', cod), payload, { merge: true });
+            }
+            return { criado: true, codigo: cod };
+        }
+
+        window.vincularMaquinaRapidoAlmObs = async (obsItemId, codigoAlm) => {
+            const it = items.find(x => x.id === obsItemId);
+            if (!it) return;
+            const tagMaq = [it.area, it.maquina].filter(Boolean).join(' › ').trim();
+            try {
+                await garantirPecaNoAlmoxarifadoObs({ codigo: codigoAlm, titulo: it.componente, tagMaquina: tagMaq });
+                if (isFirebaseConnected) {
+                    await updateDoc(doc(db, 'ob_equipamentos', it.id), { codigoSistema: codigoAlm, codigoAlmoxarifado: codigoAlm });
+                }
+                renderAll();
+                showToast(`Peça ${codigoAlm} vinculada como sobressalente de ${tagMaq}!`);
+            } catch (err) {
+                console.error(err);
+                showToast('Erro ao vincular peça no Almoxarifado.', 'error');
+            }
+        };
+
+        window.abrirModalVincularAlmObs = (obsItemId) => {
+            const it = items.find(x => x.id === obsItemId);
+            if (!it) return;
+            const tagMaq = [it.area, it.maquina].filter(Boolean).join(' › ').trim();
+            document.getElementById('vincAlmObsItemId').value = it.id;
+            document.getElementById('modalVincAlmTitulo').textContent = `Almoxarifado — ${it.componente || 'Componente'}`;
+            document.getElementById('modalVincAlmSub').textContent = `${tagMaq}${it.equipamento ? ' › ' + it.equipamento : ''} • Ref: ${it.fabricante || '-'}`;
+            document.getElementById('vincAlmCatalogoCount').textContent = `${almEstoqueListObs.length} no estoque • ${almSankhyaListObs.length} no Sankhya`;
+
+            const codInicial = String(it.codigoAlmoxarifado || it.codigoSistema || '').trim();
+            const sk = codInicial ? (almSankhyaByCodeObs.get(codInicial) || almSankhyaByCodeObs.get(limparCodigoPecaObs(codInicial))) : null;
+            const est = codInicial ? (almEstoqueByCodeObs.get(codInicial) || almEstoqueByCodeObs.get(limparCodigoPecaObs(codInicial))) : null;
+
+            document.getElementById('vincAlmCodigo').value = est?.codigo || sk?.codigo || codInicial;
+            document.getElementById('vincAlmTitulo').value = est?.titulo || sk?.titulo || it.componente || '';
+            document.getElementById('vincAlmUnidade').value = est?.unidade || sk?.unidade || 'UN';
+            document.getElementById('vincAlmMin').value = est ? Number(est.minimo || 0) : 1;
+            document.getElementById('vincAlmMax').value = est ? Number(est.maximo || 0) : 3;
+
+            const infoEl = document.getElementById('vincAlmInfoExistente');
+            if (est) {
+                infoEl.classList.remove('hidden'); infoEl.hidden = false;
+                infoEl.innerHTML = `Peça <strong>${escapeHtmlObs(est.codigo)}</strong> já existe no Almoxarifado (Saldo: <strong>${est.qtd_atual}</strong> • Endereço: <span class="font-mono">${escapeHtmlObs(est.localizacao_fmt || 'SEM ENDEREÇO')}</span>). Ao salvar, a máquina <strong>${escapeHtmlObs(tagMaq)}</strong> será vinculada como sobressalente.`;
+            } else if (sk) {
+                infoEl.classList.remove('hidden'); infoEl.hidden = false;
+                infoEl.innerHTML = `Encontrada no <strong>Catálogo Sankhya ERP (${escapeHtmlObs(sk.codigo)})</strong>! Ao salvar, ela será cadastrada no Almoxarifado WMS e vinculada à máquina <strong>${escapeHtmlObs(tagMaq)}</strong>.`;
+            } else {
+                infoEl.classList.add('hidden'); infoEl.hidden = true;
+            }
+
+            const linkEl = document.getElementById('vincAlmLinkAbrir');
+            if (linkEl) linkEl.href = codInicial ? `ALMOXARIFADO.html?tab=estoque&q=${encodeURIComponent(codInicial)}` : 'ALMOXARIFADO.html?tab=estoque';
+
+            const inpBusca = document.getElementById('vincAlmBuscaInput');
+            if (inpBusca) inpBusca.value = codInicial || (it.componente || '').split(' ').slice(0, 2).join(' ');
+            window.renderResultadosBuscaVincAlmObs();
+            document.getElementById('modalVincularAlmObs')?.classList.remove('hidden');
+        };
+
+        window.renderResultadosBuscaVincAlmObs = () => {
+            const q = document.getElementById('vincAlmBuscaInput')?.value || '';
+            const listEl = document.getElementById('vincAlmBuscaList');
+            if (!listEl) return;
+            const res = pesquisarEstoqueESankhyaObs(q);
+            if (!res.length) {
+                listEl.innerHTML = `<div class="text-[11px] font-semibold text-slate-400 py-2">Nenhum item correspondente encontrado. Você pode cadastrar um código interno Cepêra manualmente abaixo.</div>`;
+                return;
+            }
+            listEl.innerHTML = res.map(r => `
+                <button type="button" onclick="selecionarResultadoVincAlmObs('${escapeHtmlObs(r.codigo)}', '${escapeHtmlObs(r.titulo.replace(/'/g, "\\'"))}', '${escapeHtmlObs(r.unidade)}')" class="w-full text-left p-2 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 flex items-center justify-between gap-2 transition-colors">
+                    <div class="min-w-0">
+                        <div class="font-mono font-black text-slate-900">${escapeHtmlObs(r.codigo)} <span class="font-sans font-bold text-slate-700">${escapeHtmlObs(r.titulo)}</span></div>
+                        <div class="text-[10px] font-semibold text-slate-500">${r.origem === 'ALMOX' ? `Saldo: ${r.qtd} ${escapeHtmlObs(r.unidade)} • ${escapeHtmlObs(r.loc)}` : `Catálogo Sankhya ERP • ${escapeHtmlObs(r.grupo || r.unidade)}`}</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold shrink-0 ${r.origem === 'ALMOX' ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'}">${r.origem === 'ALMOX' ? 'NO ESTOQUE' : 'SANKHYA'}</span>
+                </button>`).join('');
+        };
+
+        window.selecionarResultadoVincAlmObs = (codigo, titulo, unidade) => {
+            document.getElementById('vincAlmCodigo').value = codigo;
+            document.getElementById('vincAlmTitulo').value = titulo;
+            document.getElementById('vincAlmUnidade').value = unidade || 'UN';
+            const est = almEstoqueByCodeObs.get(codigo);
+            const infoEl = document.getElementById('vincAlmInfoExistente');
+            if (est && infoEl) {
+                document.getElementById('vincAlmMin').value = Number(est.minimo || 0);
+                document.getElementById('vincAlmMax').value = Number(est.maximo || 0);
+                infoEl.classList.remove('hidden'); infoEl.hidden = false;
+                infoEl.innerHTML = `Peça <strong>${escapeHtmlObs(est.codigo)}</strong> selecionada do Almoxarifado (Saldo: <strong>${est.qtd_atual}</strong> • Endereço: <span class="font-mono">${escapeHtmlObs(est.localizacao_fmt || 'SEM ENDEREÇO')}</span>).`;
+            } else if (infoEl) {
+                infoEl.classList.remove('hidden'); infoEl.hidden = false;
+                infoEl.innerHTML = `Item <strong>${escapeHtmlObs(codigo)}</strong> selecionado do Catálogo Sankhya — será cadastrado no Almoxarifado ao salvar.`;
+            }
+            const linkEl = document.getElementById('vincAlmLinkAbrir');
+            if (linkEl) linkEl.href = `ALMOXARIFADO.html?tab=estoque&q=${encodeURIComponent(codigo)}`;
+        };
+
+        window.salvarVinculoAlmoxarifadoObs = async (e) => {
+            e.preventDefault();
+            const obsId = document.getElementById('vincAlmObsItemId').value;
+            const it = items.find(x => x.id === obsId);
+            if (!it) return;
+            const codigo = document.getElementById('vincAlmCodigo').value.trim();
+            const titulo = document.getElementById('vincAlmTitulo').value.trim();
+            const tipoPeca = document.getElementById('vincAlmTipo').value;
+            const unidade = document.getElementById('vincAlmUnidade').value.trim() || 'UN';
+            const minimo = Number(document.getElementById('vincAlmMin').value) || 0;
+            const maximo = Number(document.getElementById('vincAlmMax').value) || 0;
+            if (!codigo || !titulo) { showToast('Informe o Código Cepêra e a Descrição da peça.', 'error'); return; }
+
+            const tagMaq = [it.area, it.maquina].filter(Boolean).join(' › ').trim();
+            const btn = document.getElementById('btnSalvarVincAlmObs');
+            if (btn) { btn.disabled = true; btn.textContent = 'Salvando...'; }
+            try {
+                const res = await garantirPecaNoAlmoxarifadoObs({ codigo, titulo, tipoPeca, unidade, minimo, maximo, tagMaquina: tagMaq });
+                it.codigoSistema = codigo;
+                it.codigoAlmoxarifado = codigo;
+                if (isFirebaseConnected) {
+                    await updateDoc(doc(db, 'ob_equipamentos', it.id), { codigoSistema: codigo, codigoAlmoxarifado: codigo });
+                }
+                closeModal('modalVincularAlmObs');
+                renderAll();
+                showToast(res?.criado ? `Peça ${codigo} cadastrada no Almoxarifado e vinculada a ${tagMaq}!` : `Peça ${codigo} vinculada como sobressalente de ${tagMaq}!`);
+            } catch (err) {
+                console.error(err);
+                showToast('Erro ao salvar vínculo com o Almoxarifado.', 'error');
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = 'Salvar e Vincular Sobressalente'; }
+            }
+        };
 
         function normKeyObs(val) {
             return String(val || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
@@ -2446,6 +2929,7 @@
                                             <span class="font-extrabold text-sm text-slate-900">${escapeHtmlObs(item.componente || 'Componente sem nome')}</span>
                                             ${pillSub}${pillErp}${pillCiclo}
                                         </div>
+                                        <div class="flex flex-wrap items-center gap-1.5 pt-0.5">${renderBadgeAlmObs(item)}</div>
                                         <div class="text-[11px] font-semibold text-slate-500">
                                             <span>Ref: <strong class="text-slate-700">${escapeHtmlObs(item.fabricante || '-')}</strong></span>
                                             ${item.acaoProposta ? ` • <span>Ação: <strong class="text-slate-700">${escapeHtmlObs(item.acaoProposta)}</strong></span>` : ''}
@@ -2526,6 +3010,7 @@
                     <td class="py-3 px-4">
                         <div class="font-extrabold text-slate-900">${escapeHtmlObs(i.componente || '-')}</div>
                         <div class="text-[10px] text-slate-500 font-semibold mt-0.5">${i.codigoSistema ? `<span class="font-mono text-sky-700 font-bold">ERP ${escapeHtmlObs(i.codigoSistema)}</span> • ` : ''}${escapeHtmlObs(i.fabricante || '-')} ${i.statusCicloVida && i.statusCicloVida !== '-' ? `• ${escapeHtmlObs(i.statusCicloVida)}` : ''}</div>
+                        <div class="flex flex-wrap items-center gap-1 mt-1">${renderBadgeAlmObs(i)}</div>
                     </td>
                     <td class="py-3 px-4 text-slate-600 font-semibold max-w-xs">${i.acaoProposta ? escapeHtmlObs(i.acaoProposta) : '<span class="text-slate-300 italic">Não definida</span>'}</td>
                     <td class="py-3 px-4 text-right font-extrabold text-amber-700 whitespace-nowrap">${formatBrlObs(i.custoEstimado)}</td>
@@ -2577,6 +3062,19 @@
                 const u = parseInt(document.getElementById('sliderU').value, 10) || 3;
                 const t = parseInt(document.getElementById('sliderT').value, 10) || 3;
 
+                const codSist = document.getElementById('fCodigoSistema').value.trim();
+                const autoVincAlm = Boolean(document.getElementById('fAutoVincularAlmObs')?.checked);
+                let vincAlmMsg = '';
+                if (autoVincAlm && codSist) {
+                    const tagMaq = [vinc.area, vinc.maquina].filter(Boolean).join(' › ').trim();
+                    const resAlm = await garantirPecaNoAlmoxarifadoObs({
+                        codigo: codSist,
+                        titulo: padronizarTexto(document.getElementById('fComponente').value),
+                        tagMaquina: tagMaq
+                    });
+                    if (resAlm) vincAlmMsg = resAlm.criado ? ` + Cadastrada no Almoxarifado (${resAlm.codigo})!` : ` + Vinculada ao Almoxarifado (${resAlm.codigo})!`;
+                }
+
                 const data = {
                     area: vinc.area,
                     maquina: vinc.maquina,
@@ -2587,7 +3085,8 @@
                     tipoPeca: 'Obsolescencia',
                     componente: padronizarTexto(document.getElementById('fComponente').value),
                     fabricante: document.getElementById('fFabricante').value.trim(),
-                    codigoSistema: document.getElementById('fCodigoSistema').value.trim(),
+                    codigoSistema: codSist,
+                    codigoAlmoxarifado: codSist,
                     custoEstimado: Number(document.getElementById('fCusto').value) || 0,
                     gravidade: g,
                     urgencia: u,
@@ -2601,11 +3100,11 @@
 
                 if (id) {
                     if (isFirebaseConnected) await updateDoc(doc(db, "ob_equipamentos", id), data);
-                    showToast(vinc.criadoNaArvore ? "Risco atualizado e novo nó criado na Árvore Oficial!" : "Risco atualizado!");
+                    showToast((vinc.criadoNaArvore ? "Risco atualizado e novo nó criado na Árvore Oficial!" : "Risco atualizado!") + vincAlmMsg);
                 } else {
                     if (isFirebaseConnected) await addDoc(colRef, data);
                     obsSelectedMachineKey = getMachineKeyObs(vinc.area, vinc.maquina);
-                    showToast(vinc.criadoNaArvore ? "Risco salvo e novo nó criado automaticamente na Árvore Oficial!" : "Risco vinculado à Árvore Oficial!");
+                    showToast((vinc.criadoNaArvore ? "Risco salvo e novo nó criado automaticamente na Árvore Oficial!" : "Risco vinculado à Árvore Oficial!") + vincAlmMsg);
                 }
                 closeModal('modalItem');
             } catch (err) {
@@ -2630,15 +3129,22 @@
             });
             document.getElementById('fComponente').value = i.componente || '';
             document.getElementById('fFabricante').value = i.fabricante || '';
-            document.getElementById('fCodigoSistema').value = i.codigoSistema || '';
+            document.getElementById('fCodigoSistema').value = i.codigoSistema || i.codigoAlmoxarifado || '';
             document.getElementById('fCusto').value = i.custoEstimado || '';
             document.getElementById('fStatusCiclo').value = i.statusCicloVida || '';
             document.getElementById('fAcaoProposta').value = i.acaoProposta || '';
             document.getElementById('sliderG').value = i.gravidade || 5;
             document.getElementById('sliderU').value = i.urgencia || 5;
             document.getElementById('sliderT').value = i.tendencia || 5;
+            const inpBuscaAlm = document.getElementById('fBuscaAlmObs');
+            if (inpBuscaAlm) inpBuscaAlm.value = '';
+            const resAlm = document.getElementById('fBuscaAlmObsResultados');
+            if (resAlm) { resAlm.classList.add('hidden'); resAlm.hidden = true; }
+            const chkAlm = document.getElementById('fAutoVincularAlmObs');
+            if (chkAlm) chkAlm.checked = false;
             updateGutCalc();
             openModal('modalItem', null, true);
+            window.atualizarStatusAlmModalItemObs();
         };
 
         window.setAcoesFilter = (campo, val) => {

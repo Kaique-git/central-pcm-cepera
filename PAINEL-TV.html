@@ -983,7 +983,7 @@
                         <button type="button" onclick="irSlideAnterior()" class="tv-btn" aria-label="Tela anterior" title="Tela anterior (←)">
                             <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
                         </button>
-                        <span id="slideCounterBadge" class="slide-counter mono">1 / 7</span>
+                        <span id="slideCounterBadge" class="slide-counter mono">1 / 8</span>
                         <button type="button" onclick="irProximoSlide()" class="tv-btn" aria-label="Próxima tela" title="Próxima tela (→)">
                             <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
                         </button>
@@ -1299,6 +1299,9 @@
             obEquipamentos: [],
             obLinhas: [],
             mpProducao: [],
+            almEstoque: [],
+            almPedidos: [],
+            almScs: [],
             lastSyncAt: null
         };
 
@@ -1308,12 +1311,12 @@
             "Multipet 3": 3268 * 20.1
         };
 
-        // ================= CATÁLOGO DOS 7 MÓDULOS =================
+        // ================= CATÁLOGO DOS 8 MÓDULOS =================
         const SLIDES_DEF = [
             {
                 id: "visao_geral", name: "Visão Geral", title: "Visão Geral da Planta", subtitle: "Consolidado PCM Cepêra em tempo real",
                 icon: '<svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zM14 12a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1v-7z"/></svg>',
-                defaultKpis: [{ type: "kpi_prev_sem" }, { type: "kpi_rotas_pct" }, { type: "kpi_aqf_total" }, { type: "kpi_obs_crit" }, { type: "kpi_mp_eff" }],
+                defaultKpis: [{ type: "kpi_prev_sem" }, { type: "kpi_rotas_pct" }, { type: "kpi_aqf_total" }, { type: "kpi_obs_crit" }, { type: "kpi_alm_fila" }],
                 defaultPanels: [{ type: "panel_saude_pilares" }, { type: "panel_radar_alertas" }]
             },
             {
@@ -1351,10 +1354,16 @@
                 icon: '<svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>',
                 defaultKpis: [{ type: "kpi_mp_eff" }, { type: "kpi_mp_1" }, { type: "kpi_mp_2" }, { type: "kpi_mp_3" }],
                 defaultPanels: [{ type: "panel_mp_7dias" }, { type: "panel_mp_cap" }]
+            },
+            {
+                id: "almoxarifado", name: "Almoxarifado", title: "Almoxarifado WMS — Tempo Real", subtitle: "Fila de separação do balcão, rupturas, saldos negativos e S.C.s",
+                icon: '<svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>',
+                defaultKpis: [{ type: "kpi_alm_fila" }, { type: "kpi_alm_criticos" }, { type: "kpi_alm_negativos" }, { type: "kpi_alm_scs" }],
+                defaultPanels: [{ type: "panel_alm_fila_viva" }, { type: "panel_alm_criticos" }]
             }
         ];
 
-        // ================= BIBLIOTECA DE KPIs (26 OPÇÕES: 25 AO VIVO + MANUAL) =================
+        // ================= BIBLIOTECA DE KPIs (31 OPÇÕES: 30 AO VIVO + MANUAL) =================
         const KPI_CATALOG = [
             { id: "kpi_custom", group: "Personalizado", name: "Indicador Manual / Livre (digite seu valor)", module: null },
             { id: "kpi_prev_sem", group: "Preventivas", name: "Preventivas — Aderência da Semana (%)", module: "preventivas" },
@@ -1381,10 +1390,15 @@
             { id: "kpi_mp_1", group: "Multipets", name: "Multipet 1 — Eficiência (%)", module: "multipet" },
             { id: "kpi_mp_2", group: "Multipets", name: "Multipet 2/5 — Eficiência (%)", module: "multipet" },
             { id: "kpi_mp_3", group: "Multipets", name: "Multipet 3 — Eficiência (%)", module: "multipet" },
+            { id: "kpi_alm_fila", group: "Almoxarifado WMS", name: "Almoxarifado — Pedidos na Fila Viva", module: "almoxarifado" },
+            { id: "kpi_alm_criticos", group: "Almoxarifado WMS", name: "Almoxarifado — Abaixo do Mín. / Zerados", module: "almoxarifado" },
+            { id: "kpi_alm_negativos", group: "Almoxarifado WMS", name: "Almoxarifado — Saldos Negativos", module: "almoxarifado" },
+            { id: "kpi_alm_scs", group: "Almoxarifado WMS", name: "Almoxarifado — S.C.s em Aberto / Atrasadas", module: "almoxarifado" },
+            { id: "kpi_alm_saude", group: "Almoxarifado WMS", name: "Almoxarifado — Disponibilidade de Estoque (%)", module: "almoxarifado" },
             { id: "kpi_ativos_total", group: "Gestão de Ativos", name: "Ativos na Árvore Oficial", module: null }
         ];
 
-        // ================= BIBLIOTECA DE QUADROS (15 OPÇÕES: 14 AO VIVO + NOTA LIVRE) =================
+        // ================= BIBLIOTECA DE QUADROS (18 OPÇÕES: 17 AO VIVO + NOTA LIVRE) =================
         const PANEL_CATALOG = [
             { id: "panel_saude_pilares", name: "Saúde Operacional por Pilar", desc: "Barras horizontais dos módulos ativos" },
             { id: "panel_radar_alertas", name: "Radar de Atenção Imediata", desc: "Lista rolante com alertas críticos da planta" },
@@ -1400,6 +1414,9 @@
             { id: "panel_obs_top", name: "Top 10 Componentes Críticos GUT", desc: "Lista rolante dos maiores riscos GUT" },
             { id: "panel_mp_7dias", name: "Gráfico Produção Multipets (7 Dias)", desc: "Evolução diária consolidada em barras" },
             { id: "panel_mp_cap", name: "Eficiência × Capacidade Multipets", desc: "Comparativo das 3 linhas (20,1h/dia)" },
+            { id: "panel_alm_fila_viva", name: "Almoxarifado — Fila Viva de Separação", desc: "Pedidos aguardando separação ou prontos no balcão" },
+            { id: "panel_alm_criticos", name: "Almoxarifado — Peças Críticas & Negativos", desc: "Itens negativos, zerados e abaixo do estoque mínimo" },
+            { id: "panel_alm_scs_abertas", name: "Almoxarifado — S.C.s em Aberto / Atrasadas", desc: "Solicitações de compra pendentes de entrega" },
             { id: "panel_nota_livre", name: "Quadro de Recado / Meta Livre", desc: "Texto personalizado para avisos ou metas na TV" }
         ];
 
@@ -1410,6 +1427,7 @@
             enabledSlides: SLIDES_DEF.map(s => s.id),
             avisoRodape: "",
             customLayouts: {},
+            almSlideAutoAdded: true,
             updatedAt: 0
         };
 
@@ -1420,12 +1438,16 @@
             if (Array.isArray(saved.enabledSlides) && saved.enabledSlides.length) {
                 const valid = new Set(SLIDES_DEF.map(s => s.id));
                 const filt = saved.enabledSlides.filter(id => valid.has(id));
-                if (filt.length) tvCfg.enabledSlides = filt;
+                if (filt.length) {
+                    if (!saved.almSlideAutoAdded && !filt.includes("almoxarifado")) filt.push("almoxarifado");
+                    tvCfg.enabledSlides = filt;
+                }
             }
             if (typeof saved.avisoRodape === "string") tvCfg.avisoRodape = saved.avisoRodape;
             if (saved.customLayouts && typeof saved.customLayouts === "object") {
                 tvCfg.customLayouts = JSON.parse(JSON.stringify(saved.customLayouts));
             }
+            tvCfg.almSlideAutoAdded = true;
             if (saved.updatedAt) tvCfg.updatedAt = Number(saved.updatedAt) || 0;
         }
 
@@ -1629,6 +1651,36 @@
             });
             const mpUltimosDias = [...mpPorDia.values()].sort((a, b) => a.dt.localeCompare(b.dt)).slice(-7);
 
+            // Almoxarifado WMS em tempo real
+            const almEstoque = state.almEstoque;
+            const almFilaAtiva = state.almPedidos
+                .filter(p => ["SOLICITADO", "EM_SEPARACAO", "PRONTO_RETIRADA"].includes(String(p.status || "").toUpperCase()))
+                .sort((a, b) => String(a.criado_em || "").localeCompare(String(b.criado_em || "")));
+            const almProntosRetirada = almFilaAtiva.filter(p => String(p.status || "").toUpperCase() === "PRONTO_RETIRADA");
+            const almNegativos = almEstoque.filter(it => Number(it.qtd_atual || 0) < 0);
+            const almZerados = almEstoque.filter(it => Number(it.qtd_atual || 0) === 0 && !it.sem_controle_minmax);
+            const almAbaixoMin = almEstoque.filter(it => {
+                const q = Number(it.qtd_atual || 0);
+                const mn = Number(it.minimo || 0);
+                return !it.sem_controle_minmax && mn > 0 && q > 0 && q <= mn;
+            });
+            const almMonitorados = almEstoque.filter(it => !it.sem_controle_minmax && Number(it.minimo || 0) > 0);
+            const almCriticos = [...almNegativos, ...almZerados, ...almAbaixoMin]
+                .sort((a, b) => Number(a.qtd_atual || 0) - Number(b.qtd_atual || 0));
+            const almDispPct = almMonitorados.length
+                ? Math.max(0, Math.round(((almMonitorados.length - almCriticos.filter(x => !x.sem_controle_minmax && Number(x.minimo || 0) > 0).length) / almMonitorados.length) * 100))
+                : 100;
+            const almScsAbertas = state.almScs.filter(s => {
+                const st = String(s.status || "").toUpperCase();
+                return st !== "RECEBIDA_TOTAL" && st !== "CANCELADA";
+            });
+            const almScsAtrasadas = almScsAbertas.filter(s => {
+                const prev = String(s.previsao_entrega || "").slice(0, 10);
+                if (prev && prev < hoje) return true;
+                const cr = s.criado_em ? new Date(s.criado_em).getTime() : 0;
+                return cr > 0 && ((Date.now() - cr) / 86400000) > 15;
+            });
+
             return {
                 hoje, semAtual, anoAtual,
                 recados, planosPrev, ordensAgenda, ordensHoje, ordensHojeConc, ordensSem, ordensSemConc,
@@ -1638,6 +1690,7 @@
                 estudos, estInfo, estPendentes, estCheckFinal, estAprovados, quebrasOms, topOfensores,
                 obs, obsCrit, obsAlto, obsMedio, obsBaixo, obsTop, getGut,
                 mpResumo, mpEffGeral, mpTotalGeral, mpUltimosDias,
+                almEstoque, almFilaAtiva, almProntosRetirada, almNegativos, almZerados, almAbaixoMin, almCriticos, almDispPct, almScsAbertas, almScsAtrasadas,
                 totalAtivos: state.obLinhas.length
             };
         }
@@ -1680,6 +1733,11 @@
                 case "kpi_mp_1": { const x = mpByName("Multipet 1"); base = { label: "Multipet 1", value: `${x.effMedia}%`, foot: x.ultimoDia ? `${fmtDataBr(x.ultimoDia.data)}: ${fmtNum(x.ultimoDia.prod)} un` : "Sem apontamentos", cls: pctClass(x.effMedia) }; break; }
                 case "kpi_mp_2": { const x = mpByName("Multipet 2/5"); base = { label: "Multipet 2/5", value: `${x.effMedia}%`, foot: x.ultimoDia ? `${fmtDataBr(x.ultimoDia.data)}: ${fmtNum(x.ultimoDia.prod)} un` : "Sem apontamentos", cls: pctClass(x.effMedia) }; break; }
                 case "kpi_mp_3": { const x = mpByName("Multipet 3"); base = { label: "Multipet 3", value: `${x.effMedia}%`, foot: x.ultimoDia ? `${fmtDataBr(x.ultimoDia.data)}: ${fmtNum(x.ultimoDia.prod)} un` : "Sem apontamentos", cls: pctClass(x.effMedia) }; break; }
+                case "kpi_alm_fila": base = { label: "Fila Balcão", value: fmtNum(m.almFilaAtiva.length), foot: `${m.almProntosRetirada.length} pronto(s) p/ retirada`, cls: m.almFilaAtiva.length ? "accent" : "ok" }; break;
+                case "kpi_alm_criticos": base = { label: "Abaixo Mín. / Zero", value: fmtNum(m.almAbaixoMin.length + m.almZerados.length), foot: `${m.almZerados.length} zerado(s) • ${m.almAbaixoMin.length} baixo(s)`, cls: (m.almAbaixoMin.length + m.almZerados.length) ? "warn" : "ok" }; break;
+                case "kpi_alm_negativos": base = { label: "Saldos Negativos", value: fmtNum(m.almNegativos.length), foot: "Regularização / Inventário", cls: m.almNegativos.length ? "danger" : "ok" }; break;
+                case "kpi_alm_scs": base = { label: "S.C.s em Aberto", value: fmtNum(m.almScsAbertas.length), foot: `${m.almScsAtrasadas.length} atrasada(s)`, cls: m.almScsAtrasadas.length ? "danger" : (m.almScsAbertas.length ? "warn" : "ok") }; break;
+                case "kpi_alm_saude": base = { label: "Disponib. Estoque", value: `${m.almDispPct}%`, foot: `${fmtNum(m.almEstoque.length)} SKUs cadastrados`, cls: pctClass(m.almDispPct) }; break;
                 case "kpi_ativos_total": base = { label: "Ativos na Árvore", value: fmtNum(m.totalAtivos), foot: "Cadastro oficial PCM", cls: "accent" }; break;
                 case "kpi_custom": base = { label: "Indicador Custom", value: "100%", foot: "Editável no Painel TV", cls: "accent" }; break;
             }
@@ -1784,7 +1842,8 @@
                     { mod: "preventivas", nome: "Preventivas — Cumprimento", pct: m.prevPctSem, det: `${m.prevSemConc.length}/${m.prevSem.length}` },
                     { mod: "rotas_anomalias", nome: "Inspeção de Rota — Aderência", pct: m.rotasPct, det: `${m.rotasConcBase.length}/${m.rotasBase.length}` },
                     { mod: "auditoria_aqf", nome: "Estudos AQF — Aprovação", pct: aqfPct, det: `${m.estAprovados.length}/${m.estudos.length}` },
-                    { mod: "multipet", nome: "Multipets — Eficiência Média", pct: Math.min(100, Math.round(m.mpEffGeral)), det: `${m.mpEffGeral}%` }
+                    { mod: "multipet", nome: "Multipets — Eficiência Média", pct: Math.min(100, Math.round(m.mpEffGeral)), det: `${m.mpEffGeral}%` },
+                    { mod: "almoxarifado", nome: "Almoxarifado — Disponibilidade", pct: m.almDispPct, det: `${m.almCriticos.length} crítico(s)` }
                 ].filter(p => moduloAtivo(p.mod));
                 return `${head("Saúde Operacional por Pilar", "Meta ≥ 85%")}
                     <div class="hbar-list">
@@ -1802,6 +1861,8 @@
 
             if (t === "panel_radar_alertas") {
                 const alertas = [
+                    ...(moduloAtivo("almoxarifado") ? m.almFilaAtiva.slice(0, 4).map(p => ({ tag: p.status === "PRONTO_RETIRADA" ? "Balcão Pronto" : "Separação", tagCls: p.status === "PRONTO_RETIRADA" ? "ok" : "accent", titulo: `Almox. Pedido — ${p.retirante_nome || "Técnico"}${p.os_numero ? " (O.S. " + p.os_numero + ")" : ""}`, meta: `${(p.itens || []).length} item(ns) • ${[p.setor, p.maquina].filter(Boolean).join(" › ") || "Planta"}` })) : []),
+                    ...(moduloAtivo("almoxarifado") ? m.almScsAtrasadas.slice(0, 3).map(s => ({ tag: "S.C. Atrasada", tagCls: "danger", titulo: `S.C. #${s.sc_sankhya || "—"} • ${s.codigo || ""} ${s.titulo || ""}`, meta: `${s.fornecedor || "Fornecedor"} • Restante: ${Number(s.qtd_restante ?? s.qtd_solicitada ?? 0)} un` })) : []),
                     ...(moduloAtivo("auditoria_aqf") ? m.estCheckFinal.map(x => ({ tag: "Check Final", tagCls: "accent", titulo: `AQF — ${x.est.ativo || "Ativo"}`, meta: `Equipe aprovou (${x.aprov}/${x.total}) • Aguardando Gerente` })) : []),
                     ...(moduloAtivo("rotas_anomalias") ? m.anomsAlta.slice(0, 6).map(a => ({ tag: "Anomalia Alta", tagCls: "danger", titulo: `${a.maquina || a.area || "Equipamento"}${a.equipamento ? " › " + a.equipamento : ""}`, meta: a.descricao || a.item || "Anomalia aberta na rota" })) : []),
                     ...(moduloAtivo("preventivas") ? m.prevAtrasadas.slice(0, 6).map(p => ({ tag: "Atrasada", tagCls: "warn", titulo: p.titulo || p.equipamento || "Preventiva", meta: `${p.setor || "Planta"} • ${fmtDataBr(p.data)}` })) : []),
@@ -1963,6 +2024,67 @@
                     </div>`;
             }
 
+            if (t === "panel_alm_fila_viva") {
+                const stMap = {
+                    SOLICITADO: { lbl: "Aguardando", cls: "warn" },
+                    EM_SEPARACAO: { lbl: "Separando", cls: "accent" },
+                    PRONTO_RETIRADA: { lbl: "Pronto Balcão", cls: "ok" }
+                };
+                return `${head("Fila Viva de Separação (Balcão)", `${m.almFilaAtiva.length} pedido(s)`)}
+                    <div class="autoscroll-box">
+                        ${m.almFilaAtiva.slice(0, 20).map(p => {
+                            const info = stMap[String(p.status || "").toUpperCase()] || { lbl: p.status || "Ativo", cls: "accent" };
+                            const itensResumo = (p.itens || []).slice(0, 2).map(it => `${it.qtd_pedida || it.quantidade || 1}x ${it.titulo || it.codigo || "Peça"}`).join(" • ");
+                            const extra = (p.itens || []).length > 2 ? ` (+${p.itens.length - 2})` : "";
+                            const localAtivo = [p.setor, p.maquina].filter(Boolean).join(" › ") || "Manutenção";
+                            return `<div class="tv-list-row">
+                                <div class="tv-row-main">
+                                    <div class="tv-row-title">${escapeHtml(p.retirante_nome || "Técnico")}${p.os_numero ? ` • O.S. ${escapeHtml(p.os_numero)}` : ""}</div>
+                                    <div class="tv-row-meta">${escapeHtml(localAtivo)}${itensResumo ? ` • ${escapeHtml(itensResumo + extra)}` : ""}</div>
+                                </div>
+                                <span class="status-tag ${info.cls}">${escapeHtml(info.lbl)}</span>
+                            </div>`;
+                        }).join("") || `<div class="empty-state">Nenhum pedido pendente na fila de separação do balcão.</div>`}
+                    </div>`;
+            }
+
+            if (t === "panel_alm_criticos") {
+                return `${head("Peças em Ruptura / Críticas (Mín. & Negativos)", `${m.almCriticos.length} SKU(s)`)}
+                    <div class="autoscroll-box">
+                        ${m.almCriticos.slice(0, 24).map(it => {
+                            const q = Number(it.qtd_atual || 0);
+                            const mn = Number(it.minimo || 0);
+                            const cls = q < 0 ? "danger" : (q === 0 ? "danger" : "warn");
+                            const tag = q < 0 ? `Saldo ${q}` : (q === 0 ? "ZERADO" : `${q} / Mín ${mn}`);
+                            return `<div class="tv-list-row">
+                                <div class="tv-row-main">
+                                    <div class="tv-row-title"><span class="mono" style="opacity:0.75;margin-right:6px;">${escapeHtml(it.codigo || "")}</span>${escapeHtml(it.titulo || "Peça")}</div>
+                                    <div class="tv-row-meta">${escapeHtml(it.localizacao_fmt || "SEM ENDEREÇO")}${it.area ? ` • ${escapeHtml(it.area)}` : ""}</div>
+                                </div>
+                                <span class="status-tag ${cls} mono">${escapeHtml(tag)}</span>
+                            </div>`;
+                        }).join("") || `<div class="empty-state">Nenhuma peça zerada, negativa ou abaixo do estoque mínimo.</div>`}
+                    </div>`;
+            }
+
+            if (t === "panel_alm_scs_abertas") {
+                return `${head("Solicitações de Compra (S.C.) em Aberto", `${m.almScsAbertas.length} S.C.(s)`)}
+                    <div class="autoscroll-box">
+                        ${m.almScsAbertas.slice(0, 20).map(s => {
+                            const prev = String(s.previsao_entrega || "").slice(0, 10);
+                            const atrasada = m.almScsAtrasadas.includes(s);
+                            const rest = Number(s.qtd_restante ?? s.qtd_solicitada ?? 0);
+                            return `<div class="tv-list-row">
+                                <div class="tv-row-main">
+                                    <div class="tv-row-title">S.C. #${escapeHtml(s.sc_sankhya || "—")} • ${escapeHtml(s.codigo || "")} ${escapeHtml(s.titulo || "Item")}</div>
+                                    <div class="tv-row-meta">${escapeHtml(s.fornecedor || "Fornecedor")} • Restante: ${rest} un${prev ? ` • Prev: ${fmtDataBr(prev)}` : ""}</div>
+                                </div>
+                                <span class="status-tag ${atrasada ? "danger" : "warn"}">${atrasada ? "Atrasada" : "Em Aberto"}</span>
+                            </div>`;
+                        }).join("") || `<div class="empty-state">Nenhuma Solicitação de Compra pendente no momento.</div>`}
+                    </div>`;
+            }
+
             // panel_nota_livre
             return `${head("Recado / Meta do Turno", "Personalizado")}
                 <div class="nota-livre-body">${escapeHtml(panelCfg?.notaTexto || "Clique no ícone de lápis no Modo Personalizar para escrever metas, avisos ou prioridades deste turno.")}</div>`;
@@ -2028,7 +2150,8 @@
                 rotas_anomalias: { txt: String(m.anomsAbertas.length), cls: m.anomsAlta.length ? "alert" : "" },
                 auditoria_aqf: { txt: String(m.estPendentes.length), cls: m.estCheckFinal.length ? "alert" : "" },
                 obsolescencia: { txt: String(m.obsCrit.length), cls: m.obsCrit.length ? "alert" : "ok" },
-                multipet: { txt: `${m.mpEffGeral}%`, cls: "" }
+                multipet: { txt: `${m.mpEffGeral}%`, cls: "" },
+                almoxarifado: { txt: String(m.almFilaAtiva.length), cls: (m.almNegativos.length || m.almScsAtrasadas.length) ? "alert" : (m.almFilaAtiva.length ? "" : "ok") }
             };
 
             nav.innerHTML = SLIDES_DEF.map(s => {
@@ -2057,6 +2180,11 @@
             if (moduloAtivo("rotas_anomalias")) items.push({ cor: "var(--accent)", txt: `Rotas de Inspeção: ${m.rotasPct}%` });
             if (moduloAtivo("obsolescencia")) items.push({ cor: "var(--danger)", txt: `Obsolescência Crítica: ${m.obsCrit.length} item(ns) GUT ≥ 80` });
             if (moduloAtivo("multipet")) items.push({ cor: "var(--ok)", txt: `Multipets: ${m.mpEffGeral}% eficiência média` });
+            if (moduloAtivo("almoxarifado")) {
+                if (m.almFilaAtiva.length) items.push({ cor: "var(--accent)", txt: `Almoxarifado Balcão: ${m.almFilaAtiva.length} pedido(s) na fila de separação` });
+                if (m.almNegativos.length) items.push({ cor: "var(--danger)", txt: `Almoxarifado: ${m.almNegativos.length} peça(s) com saldo negativo p/ regularização` });
+                items.push({ cor: m.almScsAtrasadas.length ? "var(--danger)" : "var(--warn)", txt: `Almoxarifado S.C.s: ${m.almScsAbertas.length} em aberto (${m.almScsAtrasadas.length} atrasada(s))` });
+            }
             if (!items.length) items.push({ cor: "var(--accent)", txt: "Central PCM Cepêra • Gestão à Vista em tempo real" });
 
             const htmlOnce = items.map(i => `<span class="ticker-item"><span class="ticker-dot" style="background:${i.cor}"></span>${escapeHtml(i.txt)}</span>`).join("");
@@ -2538,6 +2666,9 @@
             bind("ob_equipamentos", arr => { state.obEquipamentos = arr; });
             bind("ob_linhas", arr => { state.obLinhas = arr; });
             bind("mp_producao", arr => { state.mpProducao = arr; });
+            bind("alm_estoque", arr => { state.almEstoque = arr; });
+            bind("alm_pedidos", arr => { state.almPedidos = arr; });
+            bind("alm_solicitacoes_compra", arr => { state.almScs = arr; });
         }
 
         // ================= BOOT =================
