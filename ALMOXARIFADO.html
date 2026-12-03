@@ -882,9 +882,13 @@
                 <!-- Estúdio Arquitetônico de Construção (visível quando Modo Editor ativo) -->
                 <div id="barraEditorLayout3d" hidden class="hidden p-3.5 rounded-2xl bg-indigo-50/90 border border-indigo-200 space-y-2.5 text-xs">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <span class="font-black text-indigo-950 uppercase text-[11px] tracking-wider">Estúdio Arquitetônico 3D Ativo</span>
-                            <span class="text-[11px] font-semibold text-indigo-900/80 ml-2">Clique em qualquer item para selecionar e <strong>arraste direto no mapa</strong> para reposicionar (grade 0.5m).</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-black text-indigo-950 uppercase text-[11px] tracking-wider">Ferramenta:</span>
+                            <div class="inline-flex items-center rounded-xl bg-white p-0.5 border border-indigo-200 shadow-2xs">
+                                <button type="button" id="btnTool3d_ORBIT" onclick="setToolMode3d('ORBIT')" class="px-3 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-600 text-white">Orbitar / Selecionar</button>
+                                <button type="button" id="btnTool3d_MOVE" onclick="setToolMode3d('MOVE')" class="px-3 py-1 rounded-lg text-[11px] font-extrabold text-slate-600 hover:text-indigo-900">Mover Objeto</button>
+                            </div>
+                            <button type="button" onclick="desselecionarMapa3d()" class="btn-touch bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] py-1 px-2.5" title="Limpar seleção atual (Esc)">Limpar Seleção</button>
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5">
                             <button type="button" onclick="desfazerEdicao3d()" class="btn-touch bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[11px] py-1.5 px-2.5" title="Desfazer última ação (Ctrl+Z)">Desfazer</button>
@@ -2256,6 +2260,7 @@
         let layout3dEstruturas = [];
         let layout3dCarregadoCloud = false;
         let mapa3dEditorAtivo = false;
+        let mapa3dToolMode = "ORBIT"; // "ORBIT" | "MOVE"
         let mapa3dModoCalor = "PADRAO";
         let mapa3dAndarFiltro = "TODOS"; // "TODOS" | "0" | "1"
         let mapa3dRotulosModo = "AUTO"; // "AUTO" | "TODOS" | "MINIMO"
@@ -4080,37 +4085,58 @@
             atualizarBadgesGlobais();
         }
 
-        async function carregarCatalogoSankhyaInteligente() {
+        async function carregarCatalogoSankhyaInteligente(forcarNuvem = false) {
             const cached = await idbAlmGet("sankhya_catalogo");
-            if (cached?.itens?.length) {
+            if (cached?.itens?.length && !sankhyaCatalogo.length) {
                 sankhyaCatalogo = cached.itens;
                 sankhyaMeta = cached.meta || { versao: "", total: cached.itens.length };
                 popularFiltroFamiliasSankhya();
                 atualizarBadgesGlobais();
+                if (currentTab === "sankhya") renderTabelaSankhya();
             }
             try {
-                const snapMeta = await getDoc(refCatalogoMeta);
-                if (!snapMeta.exists()) return;
-                const metaCloud = snapMeta.data();
-                if (!metaCloud?.versao || (cached?.meta?.versao === metaCloud.versao && sankhyaCatalogo.length === metaCloud.total)) return;
+                let metaCloud = null;
+                try {
+                    const snapMeta = await getDoc(refCatalogoMeta);
+                    if (snapMeta.exists()) metaCloud = snapMeta.data();
+                } catch (_) {}
+
+                const jaAtualizado = !forcarNuvem && metaCloud?.versao && cached?.meta?.versao === metaCloud.versao && sankhyaCatalogo.length >= Number(metaCloud.total || 1);
+                if (jaAtualizado) return;
+
+                // Se ainda não tem nada local ou existe versão mais nova na nuvem, baixa os chunks do Firestore
+                if (!sankhyaCatalogo.length) {
+                    const infoEl = document.getElementById("sankhyaMetaInfo");
+                    if (infoEl) infoEl.textContent = "Baixando catálogo geral Sankhya da nuvem (primeira carga)...";
+                }
 
                 const snapChunks = await getDocs(colSankhyaChunks);
+                if (!snapChunks.docs.length) return;
                 const docsOrd = snapChunks.docs.map(d => d.data()).sort((a, b) => Number(a.indice || 0) - Number(b.indice || 0));
                 const loaded = [];
                 docsOrd.forEach(d => {
-                    (d.itens_compact || []).forEach(arr => {
-                        loaded.push({ codigo: String(arr[0] || ""), titulo: String(arr[1] || ""), tipo_peca: String(arr[2] || "") });
-                    });
+                    if (Array.isArray(d.itens_compact)) {
+                        d.itens_compact.forEach(arr => {
+                            loaded.push({ codigo: String(arr[0] || ""), titulo: String(arr[1] || ""), tipo_peca: String(arr[2] || "") });
+                        });
+                    } else if (Array.isArray(d.itens)) {
+                        d.itens.forEach(it => {
+                            loaded.push({ codigo: String(it.codigo || it.c || ""), titulo: String(it.titulo || it.t || ""), tipo_peca: String(it.tipo_peca || it.g || "") });
+                        });
+                    }
                 });
                 if (loaded.length) {
+                    const metaFinal = metaCloud || { versao: `cloud_${loaded.length}`, total: loaded.length, atualizado_em: new Date().toISOString() };
                     sankhyaCatalogo = loaded;
-                    sankhyaMeta = metaCloud;
-                    await idbAlmSet("sankhya_catalogo", { meta: metaCloud, itens: loaded });
+                    sankhyaMeta = metaFinal;
+                    await idbAlmSet("sankhya_catalogo", { meta: metaFinal, itens: loaded });
                     popularFiltroFamiliasSankhya();
                     atualizarBadgesGlobais();
                     if (currentTab === "sankhya") renderTabelaSankhya();
                 }
-            } catch (_) {}
+            } catch (err) {
+                console.warn("Aviso ao carregar catálogo Sankhya da nuvem:", err);
+            }
         }
 
         window.prepararSyncSankhyaCsv = async (event) => {
@@ -4965,7 +4991,9 @@ match /alm_solicitacoes_compra/{document=**} { allow read, write: if true; }
 match /alm_aprovacoes/{document=**} { allow read, write: if true; }
 match /alm_inventarios/{document=**} { allow read, write: if true; }
 match /alm_catalogo_sankhya_chunks/{document=**} { allow read, write: if true; }
-match /alm_config/{document=**} { allow read, write: if true; }`;
+match /alm_config/{document=**} { allow read, write: if true; }
+match /gp_ferramentas/{document=**} { allow read, write: if true; }
+match /gp_termos/{document=**} { allow read, write: if true; }`;
             try {
                 await navigator.clipboard.writeText(snippet);
                 showToast("Regras Firestore (alm_*) copiadas! Cole em Firestore → Regras.", "success");
@@ -6795,8 +6823,7 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
                 ctx.fillText(String(s.label || "ZONA").toUpperCase(), centerP.x, centerP.y);
 
                 if (mapa3dEditorAtivo) {
-                    const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
-                    mapa3dHitBoxes.push({ id: s.id, kind: "estrutura", minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) });
+                    mapa3dHitBoxes.push({ id: s.id, kind: "estrutura", prio: 1, minX: centerP.x - 56, maxX: centerP.x + 56, minY: centerP.y - 14, maxY: centerP.y + 10 });
                 }
             });
 
@@ -6865,9 +6892,14 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
 
                     if (bb) {
                         if (mapa3dEditorAtivo || s.type === "DESK" || s.type === "CABINET") {
-                            mapa3dHitBoxes.push({ id: s.id, kind: "estrutura", minX: bb.minX, maxX: bb.maxX, minY: bb.minY, maxY: bb.maxY });
+                            if (s.type === "MEZZANINE") {
+                                mapa3dHitBoxes.push({ id: s.id, kind: "estrutura", prio: 1, minX: bb.topCenter.x - 58, maxX: bb.topCenter.x + 58, minY: bb.topCenter.y - 24, maxY: bb.topCenter.y + 8 });
+                            } else {
+                                const prio = s.type === "WALL" ? 2 : 3;
+                                mapa3dHitBoxes.push({ id: s.id, kind: "estrutura", prio, minX: bb.minX, maxX: bb.maxX, minY: bb.minY, maxY: bb.maxY });
+                            }
                         }
-                        if ((s.type === "DESK" || s.type === "STAIRS" || s.type === "DOOR" || s.type === "CABINET" || isSel) && s.label) {
+                        if ((s.type === "DESK" || s.type === "STAIRS" || s.type === "DOOR" || s.type === "CABINET" || s.type === "MEZZANINE" || isSel) && s.label) {
                             labelsParaDesenhar.push({
                                 x: bb.topCenter.x, y: bb.topCenter.y - 12,
                                 text: s.label, sub: "", bg: isSel ? "#0284c7" : "rgba(15,23,42,0.78)",
@@ -7049,9 +7081,13 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
         }
 
         function findHitAt3d(mx, my) {
-            for (let i = mapa3dHitBoxes.length - 1; i >= 0; i--) {
-                const hb = mapa3dHitBoxes[i];
-                if (mx >= hb.minX && mx <= hb.maxX && my >= hb.minY && my <= hb.maxY) return hb;
+            for (const targetPrio of [3, 2, 1]) {
+                for (let i = mapa3dHitBoxes.length - 1; i >= 0; i--) {
+                    const hb = mapa3dHitBoxes[i];
+                    const p = hb.prio || 3;
+                    if (p !== targetPrio) continue;
+                    if (mx >= hb.minX && mx <= hb.maxX && my >= hb.minY && my <= hb.maxY) return hb;
+                }
             }
             return null;
         }
@@ -7063,6 +7099,45 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
             }
             return layout3dEstantes.find(e => e.id === mapa3dSelecionadaId) || null;
         }
+
+        window.setToolMode3d = (mode) => {
+            mapa3dToolMode = mode === "MOVE" ? "MOVE" : "ORBIT";
+            ["ORBIT", "MOVE"].forEach(k => {
+                const btn = document.getElementById(`btnTool3d_${k}`);
+                if (!btn) return;
+                btn.className = k === mapa3dToolMode
+                    ? "px-3 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-600 text-white"
+                    : "px-3 py-1 rounded-lg text-[11px] font-extrabold text-slate-600 hover:text-indigo-900";
+            });
+            const canvas = document.getElementById("canvasMapa3d");
+            if (canvas) {
+                canvas.style.cursor = (mapa3dEditorAtivo && mapa3dToolMode === "MOVE") ? "move" : "grab";
+            }
+            const dica = document.getElementById("hudDicaMapa3d");
+            if (dica && mapa3dEditorAtivo) {
+                dica.textContent = mapa3dToolMode === "MOVE"
+                    ? "MODO MOVER: Arraste um objeto p/ reposicionar (0.5m) • Fundo = Orbitar • Clique no fundo/Esc = Limpar seleção"
+                    : "MODO ORBITAR: Arraste em qualquer lugar p/ girar 3D • Clique = Selecionar • Clique no fundo/Esc = Desselecionar";
+            }
+        };
+
+        window.desselecionarMapa3d = () => {
+            if (!mapa3dSelecionadaId) return;
+            mapa3dSelecionadaId = "";
+            if (mapa3dEditorAtivo) renderInspetorEditor3d();
+            renderMapa3dFrame(performance.now());
+        };
+
+        window.selecionarElementoDropdown3d = (val) => {
+            if (!val) { window.desselecionarMapa3d(); return; }
+            const [kind, ...rest] = String(val).split(":");
+            const id = rest.join(":");
+            mapa3dSelectedKind = kind === "estrutura" ? "estrutura" : "estante";
+            mapa3dSelecionadaId = id;
+            if (mapa3dSelectedKind === "estante") renderDrawerEstante3d(id);
+            renderInspetorEditor3d();
+            renderMapa3dFrame(performance.now());
+        };
 
         function bindEventosCanvasMapa3d() {
             if (mapa3dCanvasBound) return;
@@ -7084,7 +7159,7 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
 
                 if (e.button === 2 || e.shiftKey) {
                     dragMode = "PAN";
-                } else if (mapa3dEditorAtivo) {
+                } else if (mapa3dEditorAtivo && mapa3dToolMode === "MOVE") {
                     const hit = findHitAt3d(mx, my);
                     if (hit) {
                         mapa3dSelecionadaId = hit.id;
@@ -7110,6 +7185,7 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
                         dragMode = "ORBIT";
                     }
                 } else {
+                    // Em modo visualização OU ferramenta "Orbitar / Selecionar": arrastar SEMPRE orbita sem mexer nada!
                     dragMode = "ORBIT";
                 }
                 canvas.setPointerCapture?.(e.pointerId);
@@ -7118,7 +7194,7 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
             canvas.addEventListener("pointermove", (e) => {
                 if (!dragMode) return;
                 const dx = e.clientX - lastX, dy = e.clientY - lastY;
-                if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
+                if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
                 lastX = e.clientX; lastY = e.clientY;
 
                 if (dragMode === "MOVE_ITEM" && moveItemRef) {
@@ -7160,6 +7236,9 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
                         if (hit.kind === "estante") renderDrawerEstante3d(hit.id);
                         if (mapa3dEditorAtivo) renderInspetorEditor3d();
                         renderMapa3dFrame(performance.now());
+                    } else if (mapa3dSelecionadaId) {
+                        // Clique no fundo vazio SEMPRE limpa a seleção!
+                        window.desselecionarMapa3d();
                     }
                 }
             });
@@ -7169,10 +7248,16 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
                 window.zoomMapa3d(e.deltaY < 0 ? 1.09 : 0.92);
             }, { passive: false });
 
-            // Atalhos de teclado no Estúdio 3D (Ctrl+Z, Delete)
+            // Atalhos de teclado no Estúdio 3D (Esc, Ctrl+Z, Ctrl+D, Delete)
             document.addEventListener("keydown", (e) => {
-                if (currentTab !== "mapa3d" || !mapa3dEditorAtivo) return;
+                if (currentTab !== "mapa3d") return;
                 if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+                if (e.key === "Escape" && mapa3dSelecionadaId) {
+                    e.preventDefault();
+                    window.desselecionarMapa3d();
+                    return;
+                }
+                if (!mapa3dEditorAtivo) return;
                 if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
                     e.preventDefault();
                     window.desfazerEdicao3d();
@@ -7208,16 +7293,30 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
                 return;
             }
             card.classList.remove("hidden"); card.removeAttribute("hidden");
+            const selVal = mapa3dSelecionadaId ? `${mapa3dSelectedKind}:${mapa3dSelecionadaId}` : "";
+            const pickerHtml = `
+                <div class="pb-2 border-b border-indigo-100">
+                    <label class="text-[10px] font-extrabold uppercase text-indigo-700 block mb-0.5">Selecionar Elemento da Planta</label>
+                    <select onchange="selecionarElementoDropdown3d(this.value)" class="input-clean py-1.5 text-xs font-bold bg-white">
+                        <option value="">— Nenhum selecionado (clique no mapa ou escolha) —</option>
+                        <optgroup label="Estantes / Ruas (${layout3dEstantes.length})">
+                            ${layout3dEstantes.map(e => `<option value="estante:${escapeHtml(e.id)}" ${selVal === `estante:${e.id}` ? "selected" : ""}>${escapeHtml(e.label || e.rua)} (${Number(e.andar || 0) === 1 ? "Mez" : "Térreo"})</option>`).join("")}
+                        </optgroup>
+                        <optgroup label="Estruturas (${layout3dEstruturas.length})">
+                            ${layout3dEstruturas.map(s => `<option value="estrutura:${escapeHtml(s.id)}" ${selVal === `estrutura:${s.id}` ? "selected" : ""}>[${escapeHtml(s.type)}] ${escapeHtml(s.label || s.id)}</option>`).join("")}
+                        </optgroup>
+                    </select>
+                </div>`;
             const obj = getObjetoSelecionado3d();
             if (!obj) {
-                if (tit) tit.textContent = "Clique em um item no mapa";
-                body.innerHTML = `<div class="p-3 rounded-xl bg-white border border-dashed border-indigo-200 text-slate-500 font-semibold">Clique em qualquer estante, parede, mezanino, escada, mesa ou zona no mapa para ajustar dimensões, andar, cor ou arrastar com o mouse.</div>`;
+                if (tit) tit.textContent = "Nenhum item selecionado";
+                body.innerHTML = `${pickerHtml}<div class="p-3 rounded-xl bg-white border border-dashed border-indigo-200 text-slate-500 font-semibold">Use <strong>Orbitar / Selecionar</strong> para girar livremente a câmera, ou ative <strong>Mover Objeto</strong> para arrastar qualquer item na grade 0,5 m.</div>`;
                 return;
             }
 
             if (mapa3dSelectedKind === "estante") {
                 if (tit) tit.textContent = `Estante: ${obj.label || obj.rua}`;
-                body.innerHTML = `
+                body.innerHTML = `${pickerHtml}
                     <div>
                         <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-0.5">Rótulo Visual</label>
                         <input value="${escapeHtml(obj.label || "")}" oninput="atualizarCampoInspetor3d('label', this.value)" class="input-clean py-1.5 text-xs font-bold bg-white">
@@ -7263,7 +7362,7 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
                 const tiposNomes = { WALL: "Parede", MEZZANINE: "Mezanino", STAIRS: "Escada", DESK: "Mesa / Balcão", DOOR: "Porta", CABINET: "Armário", ZONE: "Zona no Piso" };
                 if (tit) tit.textContent = `${tiposNomes[obj.type] || "Estrutura"}: ${obj.label || ""}`;
                 const coresPaleta = ["#475569", "#64748b", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899"];
-                body.innerHTML = `
+                body.innerHTML = `${pickerHtml}
                     <div>
                         <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-0.5">Nome / Rótulo</label>
                         <input value="${escapeHtml(obj.label || "")}" oninput="atualizarCampoInspetor3d('label', this.value)" class="input-clean py-1.5 text-xs font-bold bg-white">
@@ -7570,11 +7669,12 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
             if (bar) { bar.classList.toggle("hidden", !mapa3dEditorAtivo); bar.toggleAttribute("hidden", !mapa3dEditorAtivo); }
             const btn = document.getElementById("btnToggleEditor3d");
             if (btn) btn.textContent = mapa3dEditorAtivo ? "Fechar Estúdio Planta" : "Construir / Editar Planta";
-            const dica = document.getElementById("hudDicaMapa3d");
-            if (dica) {
-                dica.textContent = mapa3dEditorAtivo
-                    ? "MODO EDITOR: Clique e arraste qualquer item p/ mover (snap 0.5m) • Fundo = Orbitar • Botão Dir. = Pan • Del = Excluir"
-                    : "Arrastar = Orbitar 3D • Botão Dir./Shift = Mover • Scroll = Zoom • Clique = Inspecionar";
+            if (mapa3dEditorAtivo) {
+                window.setToolMode3d("ORBIT");
+            } else {
+                const dica = document.getElementById("hudDicaMapa3d");
+                if (dica) dica.textContent = "Arrastar = Orbitar 3D • Botão Dir./Shift = Mover • Scroll = Zoom • Clique = Inspecionar";
+                if (mapa3dCanvas) mapa3dCanvas.style.cursor = "grab";
             }
             renderInspetorEditor3d();
             renderMapa3dFrame(performance.now());
@@ -8378,11 +8478,35 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
                 window.switchAlmTab("pedido");
             }
 
-            await carregarCatalogoSankhyaInteligente();
+            let portalReadyAlmEnviado = false;
+            function notificarPortalProntoAlm(statusTxt = "Almoxarifado sincronizado!") {
+                if (portalReadyAlmEnviado) return;
+                portalReadyAlmEnviado = true;
+                try {
+                    if (window.parent && window.parent !== window) {
+                        window.parent.postMessage({ type: "CEPERA_APP_SYNC_STATUS", loaded: 1, total: 1, text: statusTxt }, "*");
+                        window.parent.postMessage({ type: "CEPERA_APP_READY", appId: "almoxarifado" }, "*");
+                    }
+                } catch (_) {}
+            }
+            // Fallback de segurança para nunca travar em 92% mesmo em rede lenta/offline
+            setTimeout(() => notificarPortalProntoAlm("Almoxarifado pronto!"), 3500);
 
             try { await signInAnonymously(auth); } catch (_) {}
 
+            // Carrega Catálogo Sankhya em segundo plano (NÃO bloqueia a abertura da tela e roda após auth!)
+            carregarCatalogoSankhyaInteligente();
+
             try {
+                onSnapshot(refCatalogoMeta, snap => {
+                    if (snap.exists()) {
+                        const metaCloud = snap.data();
+                        if (metaCloud?.versao && (sankhyaMeta?.versao !== metaCloud.versao || !sankhyaCatalogo.length)) {
+                            carregarCatalogoSankhyaInteligente(true);
+                        }
+                    }
+                }, () => {});
+
                 onSnapshot(refMasterCfg, snap => {
                     if (snap.exists() && snap.data()?.hash) customMasterHash = String(snap.data().hash);
                 }, () => {});
@@ -8477,7 +8601,8 @@ match /alm_config/{document=**} { allow read, write: if true; }`;
                     } else {
                         renderAbaAtual();
                     }
-                }, () => setSyncBadge(false));
+                    notificarPortalProntoAlm("Almoxarifado sincronizado!");
+                }, () => { setSyncBadge(false); notificarPortalProntoAlm("Modo offline"); });
 
                 onSnapshot(colPedidos, snap => {
                     pedidosList = snap.docs.map(d => ({ id: d.id, ...d.data() }))

@@ -1482,9 +1482,12 @@
                     <select id="fRole" required class="input-clean py-2.5 text-sm font-bold">
                         <option value="Mecânica">Técnico Mecânica</option>
                         <option value="Elétrica">Técnico Elétrica</option>
+                        <option value="Utilidades">Técnico Utilidades</option>
+                        <option value="Predial / Civil">Técnico Predial / Civil</option>
                         <option value="Produção">Produção / Operação</option>
                         <option value="Supervisor Mecânica">Supervisor Mecânica</option>
                         <option value="Supervisor Elétrica">Supervisor Elétrica</option>
+                        <option value="Supervisor Utilidades / Predial">Supervisor Utilidades / Predial</option>
                         <option value="Gerente">Gerente</option>
                         <option value="Admin">Administrador (PCM)</option>
                     </select>
@@ -3823,7 +3826,7 @@
         }
 
         function isPerfilSupervisor(role) {
-            return role === 'Supervisor Mecânica' || role === 'Supervisor Elétrica';
+            return role === 'Supervisor Mecânica' || role === 'Supervisor Elétrica' || role === 'Supervisor Utilidades / Predial';
         }
 
         function isPerfilGestor(role) {
@@ -7699,7 +7702,26 @@
             if (!usuarioLogado) return null;
             if (usuarioLogado.role === 'Supervisor Mecânica') return 'Mecânica';
             if (usuarioLogado.role === 'Supervisor Elétrica') return 'Elétrica';
+            if (usuarioLogado.role === 'Supervisor Utilidades / Predial') return 'Utilidades / Predial';
             return null; // Admin e Gerente veem todas
+        }
+
+        function supervisorCorrespondeEquipe(espSup, equipeStr) {
+            if (!espSup) return true;
+            const norm = String(equipeStr || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+            if (espSup === 'Utilidades / Predial') {
+                return norm.includes('utilidade') || norm.includes('predial') || norm.includes('civil');
+            }
+            if (espSup === 'Elétrica') {
+                if (norm.includes('utilidade') || norm.includes('predial') || norm.includes('civil')) return false;
+                return norm.includes('eletric') || norm.includes('automac');
+            }
+            if (espSup === 'Mecânica') {
+                if (norm.includes('utilidade') || norm.includes('predial') || norm.includes('civil')) return false;
+                return norm.includes('mecanic') || !norm;
+            }
+            const normEsp = String(espSup).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+            return norm.includes(normEsp);
         }
 
         window.renderSupervisaoView = () => {
@@ -7710,14 +7732,16 @@
                 a.status === 'Concluído' && a.status_supervisao !== 'Aprovada'
             );
             if (espSup) {
-                fichasPendentes = fichasPendentes.filter(a => (a.role_tecnico || 'Mecânica') === espSup);
+                fichasPendentes = fichasPendentes.filter(a =>
+                    supervisorCorrespondeEquipe(espSup, a.equipe_responsavel || a.role_tecnico || 'Mecânica')
+                );
             }
 
             // 2. Anomalias Diretas aguardando aprovação do supervisor
             let diretasPendentes = listaAnomalias.filter(a => a.status_aprovacao === 'Pendente Aprovação');
             if (espSup) {
                 diretasPendentes = diretasPendentes.filter(a =>
-                    (a.equipe_responsavel || a.especialidade || 'Mecânica').includes(espSup)
+                    supervisorCorrespondeEquipe(espSup, a.equipe_responsavel || a.especialidade || 'Mecânica')
                 );
             }
             diretasPendentes.sort((a, b) => {
@@ -7729,7 +7753,7 @@
             let reparosPendentes = getAnomaliasOficiais().filter(a => a.status === 'Aguardando Validação');
             if (espSup) {
                 reparosPendentes = reparosPendentes.filter(a =>
-                    (a.equipe_responsavel || a.especialidade || 'Mecânica').includes(espSup)
+                    supervisorCorrespondeEquipe(espSup, a.equipe_responsavel || a.especialidade || 'Mecânica')
                 );
             }
 
@@ -9249,7 +9273,7 @@
 
             let pendentesGestao = listaAnomalias.filter(a => a.status_aprovacao === 'Pendente Aprovação');
             if (espSup) {
-                pendentesGestao = pendentesGestao.filter(a => (a.equipe_responsavel || a.especialidade || 'Mecânica').includes(espSup));
+                pendentesGestao = pendentesGestao.filter(a => supervisorCorrespondeEquipe(espSup, a.equipe_responsavel || a.especialidade || 'Mecânica'));
             }
 
             const minhasTriagens = listaAnomalias.filter(a =>
@@ -9484,7 +9508,7 @@
             const espSup = getEspecialidadeSupervisorLogado();
 
             if (espSup) {
-                filtradas = filtradas.filter(x => (x.equipe_responsavel || x.especialidade || 'Mecânica').includes(espSup));
+                filtradas = filtradas.filter(x => supervisorCorrespondeEquipe(espSup, x.equipe_responsavel || x.especialidade || 'Mecânica'));
             } else if (usuarioLogado && !isPerfilAdmin(usuarioLogado.role)) {
                 filtradas = filtradas.filter(x =>
                     x.relator === usuarioLogado.nome ||
@@ -11600,6 +11624,7 @@
             { id: 'Gerente', label: 'Gerente (Manutenção / Industrial)', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
             { id: 'Supervisor Mecânica', label: 'Supervisor Mecânica', badge: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
             { id: 'Supervisor Elétrica', label: 'Supervisor Elétrica', badge: 'bg-amber-100 text-amber-800 border-amber-200' },
+            { id: 'Supervisor Utilidades / Predial', label: 'Supervisor Utilidades / Predial', badge: 'bg-teal-100 text-teal-800 border-teal-200' },
             { id: 'Supervisor Geral', label: 'Supervisor Geral / Produção', badge: 'bg-violet-100 text-violet-800 border-violet-200' }
         ];
 
@@ -11614,7 +11639,7 @@
                 intervaloDias: 2,
                 enviarTudoCerto: true,
                 msgTudoCerto: 'Tudo certo! Nenhuma aprovação pendente de inspeção de rota no momento.',
-                cargosAlvo: ['PCM', 'Supervisor Mecânica', 'Supervisor Elétrica'],
+                cargosAlvo: ['PCM', 'Supervisor Mecânica', 'Supervisor Elétrica', 'Supervisor Utilidades / Predial'],
                 destinatariosIds: [],
                 emailsExtras: '',
                 ultimoDisparoEm: 0,
@@ -11630,7 +11655,7 @@
                 intervaloDias: 3,
                 enviarTudoCerto: true,
                 msgTudoCerto: 'Tudo certo! Nenhuma anomalia aberta ou crítica pendente na Inspeção de Rota.',
-                cargosAlvo: ['PCM', 'Gerente', 'Supervisor Mecânica', 'Supervisor Elétrica'],
+                cargosAlvo: ['PCM', 'Gerente', 'Supervisor Mecânica', 'Supervisor Elétrica', 'Supervisor Utilidades / Predial'],
                 destinatariosIds: [],
                 emailsExtras: '',
                 ultimoDisparoEm: 0,
@@ -11646,7 +11671,7 @@
                 intervaloDias: 7,
                 enviarTudoCerto: true,
                 msgTudoCerto: 'Relatório executivo periódico de Inspeção de Rota consolidado com sucesso.',
-                cargosAlvo: ['PCM', 'Gerente', 'Supervisor Mecânica', 'Supervisor Elétrica'],
+                cargosAlvo: ['PCM', 'Gerente', 'Supervisor Mecânica', 'Supervisor Elétrica', 'Supervisor Utilidades / Predial'],
                 destinatariosIds: [],
                 emailsExtras: '',
                 ultimoDisparoEm: 0,
@@ -11662,7 +11687,7 @@
                 intervaloDias: 2,
                 enviarTudoCerto: true,
                 msgTudoCerto: 'Tudo certo! 100% das rotas programadas para a semana vigente já foram concluídas.',
-                cargosAlvo: ['PCM', 'Supervisor Mecânica', 'Supervisor Elétrica'],
+                cargosAlvo: ['PCM', 'Supervisor Mecânica', 'Supervisor Elétrica', 'Supervisor Utilidades / Predial'],
                 destinatariosIds: [],
                 emailsExtras: '',
                 ultimoDisparoEm: 0,
@@ -11678,7 +11703,7 @@
                 intervaloDias: 3,
                 enviarTudoCerto: true,
                 msgTudoCerto: 'Tudo certo! Todos os reparos delegados de inspeção de rota estão em dia.',
-                cargosAlvo: ['PCM', 'Supervisor Mecânica', 'Supervisor Elétrica'],
+                cargosAlvo: ['PCM', 'Supervisor Mecânica', 'Supervisor Elétrica', 'Supervisor Utilidades / Predial'],
                 destinatariosIds: [],
                 emailsExtras: '',
                 ultimoDisparoEm: 0,
@@ -12379,16 +12404,16 @@
             (listaFunc || []).forEach(f => {
                 if (!f || !f.nome || (f.user || '').toLowerCase() === 'master') return;
                 const role = String(f.role || '');
-                if (!['Admin', 'Gerente', 'Supervisor Mecânica', 'Supervisor Elétrica'].includes(role) && !f.email) return;
+                if (!['Admin', 'Gerente', 'Supervisor Mecânica', 'Supervisor Elétrica', 'Supervisor Utilidades / Predial'].includes(role) && !f.email) return;
                 if (existentes.has(f.nome.toLowerCase().trim())) return;
-                const cargoSug = role === 'Admin' ? 'PCM' : (role === 'Gerente' ? 'Gerente' : (role.includes('Elétrica') ? 'Supervisor Elétrica' : (role.includes('Mecânica') ? 'Supervisor Mecânica' : 'Supervisor Geral')));
+                const cargoSug = role === 'Admin' ? 'PCM' : (role === 'Gerente' ? 'Gerente' : (role.includes('Utilidades') || role.includes('Predial') ? 'Supervisor Utilidades / Predial' : (role.includes('Elétrica') ? 'Supervisor Elétrica' : (role.includes('Mecânica') ? 'Supervisor Mecânica' : 'Supervisor Geral'))));
                 const emailSug = normalizarEmailsSemicolonNotif(f.email || '') || `${String(f.user || f.nome.split(' ')[0]).toLowerCase().replace(/[^a-z0-9._-]/g, '')}@cepera.com.br`;
                 centralNotifState.destinatarios.push({
                     id: 'dest_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
                     nome: f.nome,
                     email: emailSug,
                     cargo: cargoSug,
-                    disciplina: role.includes('Elétrica') ? 'Elétrica' : (role.includes('Mecânica') ? 'Mecânica' : 'Todas'),
+                    disciplina: (role.includes('Utilidades') || role.includes('Predial')) ? 'Utilidades / Predial' : (role.includes('Elétrica') ? 'Elétrica' : (role.includes('Mecânica') ? 'Mecânica' : 'Todas')),
                     ativo: true
                 });
                 existentes.add(f.nome.toLowerCase().trim());
