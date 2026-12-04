@@ -872,14 +872,18 @@
                             <span class="text-[10px] font-extrabold uppercase text-slate-500">Imagem de Cabeçalho (Anexo)</span>
                             <button type="button" id="btnRemoverCabecalhoImgTermo" onclick="removerImagemCabecalhoTermo()" class="hidden text-[10px] font-extrabold text-rose-600 hover:underline">Remover</button>
                         </div>
-                        <div class="flex items-center gap-2">
-                            <label class="flex-1 cursor-pointer px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold text-center border border-slate-300">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <label class="flex-1 min-w-[100px] cursor-pointer px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold text-center border border-slate-300">
                                 <span>Anexar Imagem</span>
                                 <input type="file" id="edTermoCabecalhoImgInput" accept="image/*" onchange="carregarImagemCabecalhoTermo(event)" class="hidden">
                             </label>
                             <div class="flex rounded-lg border border-slate-300 overflow-hidden text-[10px] font-extrabold shrink-0">
                                 <button type="button" id="btnPosImgAcima" onclick="setPosicaoImagemCabecalhoTermo('acima')" class="px-2 py-1.5 bg-violet-700 text-white">Acima</button>
                                 <button type="button" id="btnPosImgAbaixo" onclick="setPosicaoImagemCabecalhoTermo('abaixo')" class="px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100">Abaixo</button>
+                            </div>
+                            <div class="flex rounded-lg border border-slate-300 overflow-hidden text-[10px] font-extrabold shrink-0">
+                                <button type="button" id="btnFitImgContain" onclick="setAjusteImagemCabecalhoTermo('contain')" class="px-2 py-1.5 bg-violet-700 text-white">Padrão</button>
+                                <button type="button" id="btnFitImgFill" onclick="setAjusteImagemCabecalhoTermo('fill')" class="px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100">Estender</button>
                             </div>
                         </div>
                         <img id="edTermoCabecalhoImgPreview" src="" alt="Prévia Cabeçalho" class="hidden max-h-14 w-full object-contain rounded-lg border border-slate-200 bg-slate-50 p-1">
@@ -1015,7 +1019,12 @@
                     <span class="font-bold text-amber-950">Modo Master Ativo: você pode excluir Termos de Responsabilidade emitidos por engano ou teste.</span>
                     <input type="text" id="filtroMasterTermosGp" oninput="renderListaMasterTermosGp()" placeholder="Filtrar termo ou manutentor..." class="input-gp w-auto min-w-[210px] py-1.5 text-xs">
                 </div>
-                <div id="listaMasterTermosGp" class="space-y-2 max-h-[42vh] overflow-y-auto pr-1"></div>
+                <div id="listaMasterTermosGp" class="space-y-2 max-h-[32vh] overflow-y-auto pr-1"></div>
+                <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs mt-2">
+                    <span class="font-bold text-rose-950">Excluir Ferramentas Controladas (Ferramentas &amp; Sankhya):</span>
+                    <input type="text" id="filtroMasterFerrGp" oninput="renderListaMasterFerrGp()" placeholder="Filtrar código ou nome da ferramenta..." class="input-gp w-auto min-w-[210px] py-1.5 text-xs">
+                </div>
+                <div id="listaMasterFerrGp" class="space-y-2 max-h-[32vh] overflow-y-auto pr-1"></div>
             </div>
         </div>
     </div>
@@ -1918,6 +1927,45 @@
             } catch (err) {
                 console.error(err);
                 showToast("Erro ao excluir termo. Verifique as Regras Firestore (gp_termos).", "error");
+            }
+        };
+
+        window.renderListaMasterFerrGp = () => {
+            const cont = document.getElementById("listaMasterFerrGp");
+            if (!cont) return;
+            const q = (document.getElementById("filtroMasterFerrGp")?.value || "").trim();
+            const lista = (ferramentas || []).filter(f => !q || matchTermosBusca(`${f.codigo || ""} ${f.titulo || ""}`, q)).slice(0, 80);
+            if (!lista.length) {
+                cont.innerHTML = `<div class="p-4 text-center text-xs font-bold text-slate-400">Nenhuma ferramenta encontrada.</div>`;
+                return;
+            }
+            cont.innerHTML = lista.map(f => `
+                <div class="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0">
+                        <span class="font-mono font-black text-slate-700">${escapeHtml(f.codigo || f.id)}</span>
+                        <span class="font-bold text-slate-900 ml-1.5">${escapeHtml(f.titulo || "-")}</span>
+                        <span class="text-[10px] font-bold text-slate-500 ml-1.5">(Qtd PCM: ${Number(f.qtd_total || 0)})</span>
+                    </div>
+                    <button type="button" onclick="excluirFerramentaMasterGp('${escapeHtml(f.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold shrink-0">Excluir</button>
+                </div>
+            `).join("");
+        };
+
+        window.excluirFerramentaMasterGp = async (ferrId) => {
+            if (!isMasterAtivoGp()) return;
+            const f = ferramentas.find(x => x.id === ferrId);
+            if (!f) return;
+            try {
+                await deleteDoc(doc(colFerramentas, ferrId));
+                ferramentas = ferramentas.filter(x => x.id !== ferrId);
+                ferramentasByCod.delete(String(f.codigo || f.id || "").trim());
+                ferramentasByCod.delete(limparCodigo(String(f.codigo || f.id || "").trim()));
+                renderListaMasterFerrGp();
+                if (typeof renderFerramentas === "function") renderFerramentas();
+                showToast(`Ferramenta ${f.codigo || f.titulo} excluída pelo Menu Master!`, "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao excluir ferramenta.", "error");
             }
         };
 
@@ -3380,7 +3428,8 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 texto_declaracao: document.getElementById("edTermoDeclaracao")?.value ?? DECLARACAO_PADRAO_TERMO,
                 observacoes_padrao: document.getElementById("edTermoObs")?.value ?? "",
                 cabecalho_img_data: termoAtualEditando?.cabecalho_img_data || "",
-                cabecalho_img_pos: termoAtualEditando?.cabecalho_img_pos || "acima"
+                cabecalho_img_pos: termoAtualEditando?.cabecalho_img_pos || "acima",
+                cabecalho_img_fit: termoAtualEditando?.cabecalho_img_fit || "contain"
             };
             try {
                 localStorage.setItem("cepera_termo_perfil_padrao_v1", JSON.stringify(perfil));
@@ -3393,10 +3442,13 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
         function atualizarUiImagemCabecalhoTermo() {
             const imgData = termoAtualEditando?.cabecalho_img_data || "";
             const pos = termoAtualEditando?.cabecalho_img_pos || "acima";
+            const fit = termoAtualEditando?.cabecalho_img_fit || "contain";
             const prev = document.getElementById("edTermoCabecalhoImgPreview");
             const btnRem = document.getElementById("btnRemoverCabecalhoImgTermo");
             const btnAcima = document.getElementById("btnPosImgAcima");
             const btnAbaixo = document.getElementById("btnPosImgAbaixo");
+            const btnContain = document.getElementById("btnFitImgContain");
+            const btnFill = document.getElementById("btnFitImgFill");
             if (prev) {
                 prev.src = imgData || "";
                 prev.classList.toggle("hidden", !imgData);
@@ -3405,6 +3457,10 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             if (btnAcima && btnAbaixo) {
                 btnAcima.className = pos === "acima" ? "px-2 py-1.5 bg-violet-700 text-white" : "px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
                 btnAbaixo.className = pos === "abaixo" ? "px-2 py-1.5 bg-violet-700 text-white" : "px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
+            }
+            if (btnContain && btnFill) {
+                btnContain.className = fit === "contain" ? "px-2 py-1.5 bg-violet-700 text-white" : "px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
+                btnFill.className = fit === "fill" ? "px-2 py-1.5 bg-violet-700 text-white" : "px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
             }
         }
 
@@ -3443,6 +3499,13 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
         window.setPosicaoImagemCabecalhoTermo = (pos) => {
             if (!termoAtualEditando) return;
             termoAtualEditando.cabecalho_img_pos = pos === "abaixo" ? "abaixo" : "acima";
+            atualizarUiImagemCabecalhoTermo();
+            atualizarPreviewTermoEmTempoReal();
+        };
+
+        window.setAjusteImagemCabecalhoTermo = (fit) => {
+            if (!termoAtualEditando) return;
+            termoAtualEditando.cabecalho_img_fit = fit === "fill" ? "fill" : "contain";
             atualizarUiImagemCabecalhoTermo();
             atualizarPreviewTermoEmTempoReal();
         };
@@ -3523,8 +3586,9 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             const respNome = t.entregue_por || usuarioLogado?.nome || "Responsável não informado";
             const respCargo = t.entregue_por_cargo || "Responsável pela Entrega";
             const modalRecipiente = t.tipo_recipiente || `${nomeRecipientePorEquipe(t.funcionario_equipe)} de Uso Diário`;
+            const imgFit = t.cabecalho_img_fit === "fill" ? "width:100%; height:110px; object-fit:fill;" : "max-height:95px; width:100%; object-fit:contain;";
             const imgCabecalhoHtml = t.cabecalho_img_data
-                ? `<div style="margin-bottom:12px; text-align:center;"><img src="${t.cabecalho_img_data}" alt="Cabeçalho" style="max-height:95px; width:100%; object-fit:contain;"></div>`
+                ? `<div style="margin-bottom:12px; text-align:center;"><img src="${t.cabecalho_img_data}" alt="Cabeçalho" style="${imgFit}"></div>`
                 : "";
             const imgPos = t.cabecalho_img_pos || "acima";
 
@@ -3605,6 +3669,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             termoAtualEditando.exibir_logo = t.exibir_logo ?? perfil.exibir_logo ?? true;
             termoAtualEditando.cabecalho_img_data = t.cabecalho_img_data ?? perfil.cabecalho_img_data ?? "";
             termoAtualEditando.cabecalho_img_pos = t.cabecalho_img_pos ?? perfil.cabecalho_img_pos ?? "acima";
+            termoAtualEditando.cabecalho_img_fit = t.cabecalho_img_fit ?? perfil.cabecalho_img_fit ?? "contain";
 
             document.getElementById("modalTermoTitulo").textContent = `Termo ${t.numero_termo || t.id} — ${t.funcionario_nome}`;
             const btnCaixa = document.getElementById("btnVerCaixa3dNoTermo");
