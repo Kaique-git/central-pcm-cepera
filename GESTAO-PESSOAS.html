@@ -1016,6 +1016,14 @@
             return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
         }
 
+        function matchTermosBusca(hay, termos) {
+            if (!termos || !termos.length) return true;
+            for (let i = 0; i < termos.length; i++) {
+                if (!hay.includes(termos[i])) return false;
+            }
+            return true;
+        }
+
         function limparCodigo(cod) {
             return String(cod || "").trim().replace(/^0+(?=\d)/, "");
         }
@@ -2878,6 +2886,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             const lbl = document.getElementById("lblQtdResultadosEntrega");
             if (!box) return;
             const q = normText(document.getElementById("buscaFerramentaEntrega")?.value || "");
+            const termosBusca = q ? q.split(/\s+/).filter(Boolean) : [];
 
             const resultados = [];
             const seen = new Set();
@@ -2886,7 +2895,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             ferramentas.forEach(fr => {
                 const cod = String(fr.codigo || "").trim();
                 const hay = normText(`${cod} ${fr.titulo} ${fr.categoria || ""}`);
-                if (!q || hay.includes(q)) {
+                if (matchTermosBusca(hay, termosBusca)) {
                     const alm = resolverItemAlmox(cod);
                     const dist = getDistribuicaoPorCodigo(cod);
                     resultados.push({
@@ -2910,7 +2919,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     const cod = String(item.codigo || "").trim();
                     if (!cod || seen.has(limparCodigo(cod))) continue;
                     const hay = normText(`${cod} ${item.titulo || ""} ${item.localizacao_fmt || ""} ${item.area || ""}`);
-                    if (!q || hay.includes(q)) {
+                    if (matchTermosBusca(hay, termosBusca)) {
                         const dist = getDistribuicaoPorCodigo(cod);
                         resultados.push({
                             origem: "ALMOXARIFADO",
@@ -2927,14 +2936,14 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 }
             }
 
-            // 3. Banco Completo Sankhya (usa _searchNorm pré-indexado para 0 travamento)
+            // 3. Banco Completo Sankhya (usa _searchNorm pré-indexado + busca multi-termos em qualquer ordem)
             if (sankhyaList.length > 0) {
                 for (let i = 0; i < sankhyaList.length; i++) {
                     if (resultados.length >= 65) break;
                     const sk = sankhyaList[i];
                     const cod = sk.codigo;
                     if (!cod || seen.has(limparCodigo(cod))) continue;
-                    if (!q || (sk._searchNorm && sk._searchNorm.includes(q))) {
+                    if (!termosBusca.length || (sk._searchNorm && matchTermosBusca(sk._searchNorm, termosBusca))) {
                         resultados.push({
                             origem: "SANKHYA",
                             codigo: cod,
@@ -3792,11 +3801,13 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
         // ================= ABA 4B: TODO O BANCO SANKHYA ERP =================
         function getFiltradosSankhyaGp() {
             const q = normText(document.getElementById("buscaBancoSankhyaGp")?.value || "");
+            const termosBusca = q ? q.split(/\s+/).filter(Boolean) : [];
             const fam = document.getElementById("filtroFamiliaSankhyaGp")?.value || "";
             return sankhyaList.filter(it => {
                 if (fam && String(it.tipo_peca || "GERAL") !== fam) return false;
-                if (!q) return true;
-                return it._searchNorm ? it._searchNorm.includes(q) : normText(`${it.codigo} ${it.titulo} ${it.tipo_peca || ""}`).includes(q);
+                if (!termosBusca.length) return true;
+                const hay = it._searchNorm || normText(`${it.codigo} ${it.titulo} ${it.tipo_peca || ""}`);
+                return matchTermosBusca(hay, termosBusca);
             });
         }
 
