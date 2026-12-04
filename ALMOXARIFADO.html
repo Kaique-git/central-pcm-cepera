@@ -847,8 +847,9 @@
                         <p class="text-xs font-semibold text-slate-500">Monte paredes, mezanino, escada, quartinho de lubrificantes, balcão e estantes — e guie PCM e almoxarifes direto até cada peça.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <!-- Filtro de Pavimento (Térreo / Mezanino) -->
-                        <div class="inline-flex items-center rounded-xl bg-slate-100 p-0.5 border border-slate-200">
+                        <!-- Filtro de Pavimento / Nível (Térreo / Mezanino) -->
+                        <div class="inline-flex items-center gap-1 rounded-xl bg-slate-100 p-0.5 pl-2 border border-slate-200">
+                            <span class="text-[10px] font-black uppercase text-slate-500 mr-0.5">Nível:</span>
                             <button type="button" id="btnAndar3d_TODOS" onclick="setFiltroAndar3d('TODOS')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-slate-900 text-white">Todos</button>
                             <button type="button" id="btnAndar3d_0" onclick="setFiltroAndar3d('0')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-slate-600 hover:text-slate-900">Térreo</button>
                             <button type="button" id="btnAndar3d_1" onclick="setFiltroAndar3d('1')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-slate-600 hover:text-slate-900">Mezanino</button>
@@ -887,6 +888,12 @@
                             <div class="inline-flex items-center rounded-xl bg-white p-0.5 border border-indigo-200 shadow-2xs">
                                 <button type="button" id="btnTool3d_ORBIT" onclick="setToolMode3d('ORBIT')" class="px-3 py-1 rounded-lg text-[11px] font-extrabold bg-indigo-600 text-white">Orbitar / Selecionar</button>
                                 <button type="button" id="btnTool3d_MOVE" onclick="setToolMode3d('MOVE')" class="px-3 py-1 rounded-lg text-[11px] font-extrabold text-slate-600 hover:text-indigo-900">Mover Objeto</button>
+                            </div>
+                            <div class="inline-flex items-center gap-1 rounded-xl bg-white p-0.5 pl-2 border border-indigo-200 shadow-2xs">
+                                <span class="text-[10px] font-black uppercase text-indigo-700 mr-0.5">Nível:</span>
+                                <button type="button" id="btnEdAndar3d_TODOS" onclick="setFiltroAndar3d('TODOS')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-slate-900 text-white">Todos</button>
+                                <button type="button" id="btnEdAndar3d_0" onclick="setFiltroAndar3d('0')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-slate-600 hover:text-slate-900">Térreo</button>
+                                <button type="button" id="btnEdAndar3d_1" onclick="setFiltroAndar3d('1')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-slate-600 hover:text-slate-900">Mezanino (Só Superior)</button>
                             </div>
                             <button type="button" onclick="desselecionarMapa3d()" class="btn-touch bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] py-1 px-2.5" title="Limpar seleção atual (Esc)">Limpar Seleção</button>
                         </div>
@@ -6652,19 +6659,21 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             const col = s.color || "#0ea5e9";
             const pillarCol = { base: "#475569", top: "#94a3b8", side: "#334155" };
 
-            // 4 pilares metálicos nos cantos até o chão
-            const offsets = [
-                [-sx / 2 + 0.25, -sz / 2 + 0.25],
-                [sx / 2 - 0.25, -sz / 2 + 0.25],
-                [sx / 2 - 0.25, sz / 2 - 0.25],
-                [-sx / 2 + 0.25, sz / 2 - 0.25]
-            ];
-            offsets.forEach(([ox, oz]) => {
-                desenharCaixa3D(ctx, cx + ox, yLaje / 2, cz + oz, 0.24, yLaje, 0.24, pillarCol, w, h, camM, "rgba(15,23,42,0.5)", xrayMode ? 0.45 : 0.92);
-            });
+            // 4 pilares metálicos nos cantos até o chão (ocultos no filtro "Mezanino" para exibir só a parte superior)
+            if (mapa3dAndarFiltro !== "1") {
+                const offsets = [
+                    [-sx / 2 + 0.25, -sz / 2 + 0.25],
+                    [sx / 2 - 0.25, -sz / 2 + 0.25],
+                    [sx / 2 - 0.25, sz / 2 - 0.25],
+                    [-sx / 2 + 0.25, sz / 2 - 0.25]
+                ];
+                offsets.forEach(([ox, oz]) => {
+                    desenharCaixa3D(ctx, cx + ox, yLaje / 2, cz + oz, 0.24, yLaje, 0.24, pillarCol, w, h, camM, "rgba(15,23,42,0.5)", xrayMode ? 0.45 : 0.92);
+                });
+            }
 
-            // Laje do Mezanino (em modo X-Ray fica translúcida para ver perfeitamente embaixo!)
-            const alphaLaje = xrayMode ? 0.20 : 0.62;
+            // Laje do Mezanino (em modo X-Ray fica translúcida para ver perfeitamente embaixo; em só Mezanino fica sólida)
+            const alphaLaje = xrayMode ? 0.20 : (mapa3dAndarFiltro === "1" ? 0.88 : 0.62);
             const coresLaje = {
                 base: shadeHex3d(col, 0.72),
                 top: shadeHex3d(col, 1.05),
@@ -6889,7 +6898,8 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             layout3dEstruturas.forEach(s => {
                 if (s.type === "ZONE") return;
                 const andarS = Number(s.andar || 0);
-                if (s.type !== "MEZZANINE" && s.type !== "STAIRS" && mapa3dAndarFiltro !== "TODOS" && String(andarS) !== mapa3dAndarFiltro) return;
+                if (mapa3dAndarFiltro === "1" && s.type !== "MEZZANINE" && String(andarS) !== "1") return;
+                if (mapa3dAndarFiltro === "0" && s.type !== "MEZZANINE" && s.type !== "STAIRS" && String(andarS) !== "0") return;
                 const yRef = s.type === "MEZZANINE" ? ALTURA_MEZANINO_3D : (andarS === 1 ? ALTURA_MEZANINO_3D + 1.0 : 1.0);
                 const layer = s.type === "MEZZANINE" ? 1 : (andarS === 1 ? 2 : 0);
                 const cp = project3DPoint(Number(s.x || 0), yRef, Number(s.z || 0), w, h, camM);
@@ -7597,12 +7607,15 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
         window.setFiltroAndar3d = (andar) => {
             mapa3dAndarFiltro = (andar === "0" || andar === "1") ? andar : "TODOS";
             ["TODOS", "0", "1"].forEach(k => {
-                const btn = document.getElementById(`btnAndar3d_${k}`);
-                if (!btn) return;
-                btn.className = k === mapa3dAndarFiltro
+                const cls = k === mapa3dAndarFiltro
                     ? "px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-slate-900 text-white"
                     : "px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-slate-600 hover:text-slate-900";
+                const btn = document.getElementById(`btnAndar3d_${k}`);
+                if (btn) btn.className = cls;
+                const btnEd = document.getElementById(`btnEdAndar3d_${k}`);
+                if (btnEd) btnEd.className = cls;
             });
+            mapa3dCam.targetY = mapa3dAndarFiltro === "1" ? ALTURA_MEZANINO_3D * 0.72 : 0;
             renderMapa3dFrame(performance.now());
         };
 
