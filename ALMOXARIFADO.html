@@ -4071,13 +4071,37 @@
             window.abrirModalEditarPeca("", s);
         };
 
-        async function salvarCatalogoSankhyaEmChunks(itens, onProgress = null, strictCloud = false) {
+        async function salvarCatalogoSankhyaEmChunks(itens, onProgress = null, strictCloud = false, forcarTodosChunks = false) {
             const CHUNK_SIZE = 1000;
             const totalChunks = Math.ceil(itens.length / CHUNK_SIZE);
             const versao = `v_${Date.now().toString(36)}_${itens.length}`;
+            const prevChunksCount = Math.ceil((sankhyaCatalogo?.length || 0) / CHUNK_SIZE);
             let cloudError = null;
+            let chunksGravados = 0;
+
             for (let i = 0; i < totalChunks; i++) {
-                const slice = itens.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE).map(x => [
+                const start = i * CHUNK_SIZE;
+                const end = Math.min(itens.length, start + CHUNK_SIZE);
+                const sliceArr = itens.slice(start, end);
+                let precisaGravar = forcarTodosChunks || i >= prevChunksCount - 1;
+                if (!precisaGravar && Array.isArray(sankhyaCatalogo) && sankhyaCatalogo.length >= end) {
+                    for (let j = 0; j < sliceArr.length; j++) {
+                        const a = sliceArr[j];
+                        const b = sankhyaCatalogo[start + j];
+                        if (!b || a.codigo !== b.codigo || a.titulo !== b.titulo || a.tipo_peca !== b.tipo_peca || a.unidade !== b.unidade) {
+                            precisaGravar = true;
+                            break;
+                        }
+                    }
+                } else {
+                    precisaGravar = true;
+                }
+                if (!precisaGravar) {
+                    if (onProgress) onProgress(Math.round(((i + 1) / totalChunks) * 100), `Bloco ${i + 1}/${totalChunks} sem alterações (economizado)...`);
+                    continue;
+                }
+
+                const slice = sliceArr.map(x => [
                     String(x.codigo || ""),
                     String(x.titulo || ""),
                     String(x.tipo_peca || ""),
@@ -4092,6 +4116,7 @@
                         total_chunk: slice.length,
                         itens_json: JSON.stringify(slice)
                     });
+                    chunksGravados++;
                 } catch (err) {
                     cloudError = err;
                     console.error("Erro ao gravar chunk Sankhya no Firestore:", err);
@@ -4157,22 +4182,46 @@
                     if (snapMeta.exists()) metaCloud = snapMeta.data();
                 } catch (_) {}
 
+                // Checa versão ANTES de ler os chunks (1 leitura só em vez de 15!)
+                const jaAtualizado = !forcarNuvem && metaCloud?.versao && cached?.meta?.versao === metaCloud.versao && sankhyaCatalogo.length >= Number(metaCloud.total || 1);
+                if (jaAtualizado) return;
+
+                if (!sankhyaCatalogo.length && !forcarNuvem) {
+                    try {
+                        const resp = await fetch("sankhya_catalogo.json", { cache: "no-cache" });
+                        if (resp.ok) {
+                            const j = await resp.json();
+                            const arr = Array.isArray(j) ? j : (Array.isArray(j?.itens) ? j.itens : []);
+                            const parsed = [];
+                            arr.forEach(r => {
+                                if (Array.isArray(r) && r[0]) parsed.push({ codigo: String(r[0]), titulo: String(r[1] || ""), tipo_peca: String(r[2] || ""), unidade: String(r[3] || "UN") });
+                                else if (r && r.codigo) parsed.push({ codigo: String(r.codigo), titulo: String(r.titulo || ""), tipo_peca: String(r.tipo_peca || ""), unidade: String(r.unidade || "UN") });
+                            });
+                            if (parsed.length) {
+                                sankhyaCatalogo = parsed;
+                                sankhyaMeta = { versao: j?.versao || `json_${parsed.length}`, total: parsed.length };
+                                await idbAlmSet("sankhya_catalogo", { meta: sankhyaMeta, itens: parsed });
+                                popularFiltroFamiliasSankhya();
+                                atualizarBadgesGlobais();
+                                if (currentTab === "sankhya") renderTabelaSankhya();
+                            }
+                        }
+                    } catch (_) {}
+                }
+
                 const snapChunks = await getDocs(colSankhyaChunks);
 
                 // Auto-reparo: se este navegador já possui o catálogo Sankhya em cache local mas a coleção na nuvem estava vazia (bug antigo de nested array), publica automaticamente na nuvem para todos os usuários!
                 if (!snapChunks.docs.length) {
                     if (cached?.itens?.length) {
                         console.info("[Sankhya Auto-Heal] Publicando catálogo local do IndexedDB para alm_catalogo_sankhya_chunks na nuvem...");
-                        await salvarCatalogoSankhyaEmChunks(cached.itens);
-                    } else {
+                        await salvarCatalogoSankhyaEmChunks(cached.itens, null, false, true);
+                    } else if (!sankhyaCatalogo.length) {
                         const infoEl = document.getElementById("sankhyaMetaInfo");
                         if (infoEl) infoEl.textContent = "Catálogo Sankhya ainda não sincronizado na nuvem. Clique em 'Sincronizar CSV Sankhya' para enviar.";
                     }
                     return;
                 }
-
-                const jaAtualizado = !forcarNuvem && metaCloud?.versao && cached?.meta?.versao === metaCloud.versao && sankhyaCatalogo.length >= Number(metaCloud.total || 1);
-                if (jaAtualizado) return;
 
                 if (!sankhyaCatalogo.length) {
                     const infoEl = document.getElementById("sankhyaMetaInfo");
