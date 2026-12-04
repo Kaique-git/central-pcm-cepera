@@ -4068,23 +4068,70 @@
             const CHUNK_SIZE = 1000;
             const totalChunks = Math.ceil(itens.length / CHUNK_SIZE);
             const versao = `v_${Date.now().toString(36)}_${itens.length}`;
+            let cloudError = null;
             for (let i = 0; i < totalChunks; i++) {
-                const slice = itens.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE).map(x => [x.codigo, x.titulo, x.tipo_peca || ""]);
+                const slice = itens.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE).map(x => [
+                    String(x.codigo || ""),
+                    String(x.titulo || ""),
+                    String(x.tipo_peca || ""),
+                    String(x.unidade || "UN")
+                ]);
                 const docId = `chunk_${String(i).padStart(2, "0")}`;
                 try {
-                    await setDoc(doc(colSankhyaChunks, docId), { indice: i, versao, itens_compact: slice });
+                    // Firestore não permite arrays aninhados ([[...]]), por isso serializamos cada bloco em JSON compacto (~60 KB/bloco)
+                    await setDoc(doc(colSankhyaChunks, docId), {
+                        indice: i,
+                        versao,
+                        total_chunk: slice.length,
+                        itens_json: JSON.stringify(slice)
+                    });
                 } catch (err) {
+                    cloudError = err;
+                    console.error("Erro ao gravar chunk Sankhya no Firestore:", err);
                     if (strictCloud) throw err;
                 }
                 if (onProgress) onProgress(Math.round(((i + 1) / totalChunks) * 100), `Gravando bloco ${i + 1}/${totalChunks} do Catálogo Sankhya...`);
             }
             const meta = { versao, total: itens.length, chunks: totalChunks, atualizado_em: new Date().toISOString(), atualizado_por: usuarioLogado?.nome || "Admin" };
-            try { await setDoc(refCatalogoMeta, meta); } catch (err) { if (strictCloud) throw err; }
+            if (!cloudError) {
+                try { await setDoc(refCatalogoMeta, meta); } catch (err) { cloudError = err; if (strictCloud) throw err; }
+            }
             sankhyaCatalogo = itens;
             sankhyaMeta = meta;
             await idbAlmSet("sankhya_catalogo", { meta, itens });
             popularFiltroFamiliasSankhya();
             atualizarBadgesGlobais();
+            if (cloudError) {
+                showToast("Aviso: Catálogo salvo neste navegador, mas falhou na nuvem. Verifique as Regras Firestore (alm_catalogo_sankhya_chunks).", "error");
+            }
+        }
+
+        function extrairItensDeChunkSankhya(d) {
+            const out = [];
+            if (!d) return out;
+            if (typeof d.itens_json === "string" && d.itens_json) {
+                try {
+                    const parsed = JSON.parse(d.itens_json);
+                    if (Array.isArray(parsed)) {
+                        parsed.forEach(arr => {
+                            if (Array.isArray(arr) && arr[0]) {
+                                out.push({ codigo: String(arr[0] || ""), titulo: String(arr[1] || ""), tipo_peca: String(arr[2] || ""), unidade: String(arr[3] || "UN") });
+                            }
+                        });
+                    }
+                } catch (_) {}
+            } else if (Array.isArray(d.itens_compact)) {
+                d.itens_compact.forEach(arr => {
+                    if (Array.isArray(arr) && arr[0]) {
+                        out.push({ codigo: String(arr[0] || ""), titulo: String(arr[1] || ""), tipo_peca: String(arr[2] || ""), unidade: String(arr[3] || "UN") });
+                    }
+                });
+            } else if (Array.isArray(d.itens)) {
+                d.itens.forEach(it => {
+                    out.push({ codigo: String(it.codigo || it.c || ""), titulo: String(it.titulo || it.t || ""), tipo_peca: String(it.tipo_peca || it.g || ""), unidade: String(it.unidade || "UN") });
+                });
+            }
+            return out;
         }
 
         async function carregarCatalogoSankhyaInteligente(forcarNuvem = false) {
@@ -4103,30 +4150,32 @@
                     if (snapMeta.exists()) metaCloud = snapMeta.data();
                 } catch (_) {}
 
+                const snapChunks = await getDocs(colSankhyaChunks);
+
+                // Auto-reparo: se este navegador já possui o catálogo Sankhya em cache local mas a coleção na nuvem estava vazia (bug antigo de nested array), publica automaticamente na nuvem para todos os usuários!
+                if (!snapChunks.docs.length) {
+                    if (cached?.itens?.length) {
+                        console.info("[Sankhya Auto-Heal] Publicando catálogo local do IndexedDB para alm_catalogo_sankhya_chunks na nuvem...");
+                        await salvarCatalogoSankhyaEmChunks(cached.itens);
+                    } else {
+                        const infoEl = document.getElementById("sankhyaMetaInfo");
+                        if (infoEl) infoEl.textContent = "Catálogo Sankhya ainda não sincronizado na nuvem. Clique em 'Sincronizar CSV Sankhya' para enviar.";
+                    }
+                    return;
+                }
+
                 const jaAtualizado = !forcarNuvem && metaCloud?.versao && cached?.meta?.versao === metaCloud.versao && sankhyaCatalogo.length >= Number(metaCloud.total || 1);
                 if (jaAtualizado) return;
 
-                // Se ainda não tem nada local ou existe versão mais nova na nuvem, baixa os chunks do Firestore
                 if (!sankhyaCatalogo.length) {
                     const infoEl = document.getElementById("sankhyaMetaInfo");
-                    if (infoEl) infoEl.textContent = "Baixando catálogo geral Sankhya da nuvem (primeira carga)...";
+                    if (infoEl) infoEl.textContent = "Baixando catálogo geral Sankhya da nuvem...";
                 }
 
-                const snapChunks = await getDocs(colSankhyaChunks);
-                if (!snapChunks.docs.length) return;
                 const docsOrd = snapChunks.docs.map(d => d.data()).sort((a, b) => Number(a.indice || 0) - Number(b.indice || 0));
                 const loaded = [];
-                docsOrd.forEach(d => {
-                    if (Array.isArray(d.itens_compact)) {
-                        d.itens_compact.forEach(arr => {
-                            loaded.push({ codigo: String(arr[0] || ""), titulo: String(arr[1] || ""), tipo_peca: String(arr[2] || "") });
-                        });
-                    } else if (Array.isArray(d.itens)) {
-                        d.itens.forEach(it => {
-                            loaded.push({ codigo: String(it.codigo || it.c || ""), titulo: String(it.titulo || it.t || ""), tipo_peca: String(it.tipo_peca || it.g || "") });
-                        });
-                    }
-                });
+                docsOrd.forEach(d => loaded.push(...extrairItensDeChunkSankhya(d)));
+
                 if (loaded.length) {
                     const metaFinal = metaCloud || { versao: `cloud_${loaded.length}`, total: loaded.length, atualizado_em: new Date().toISOString() };
                     sankhyaCatalogo = loaded;
@@ -4138,6 +4187,10 @@
                 }
             } catch (err) {
                 console.warn("Aviso ao carregar catálogo Sankhya da nuvem:", err);
+                const infoEl = document.getElementById("sankhyaMetaInfo");
+                if (infoEl && !sankhyaCatalogo.length) {
+                    infoEl.textContent = "Sem permissão para ler alm_catalogo_sankhya_chunks. Copie e atualize as Regras Firestore na aba Admin Master.";
+                }
             }
         }
 
