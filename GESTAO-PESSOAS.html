@@ -804,6 +804,7 @@
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkTermoDotacao" checked onchange="atualizarPreviewTermoEmTempoReal()"><span>Dotação / Recip.</span></label>
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkTermoHorario" checked onchange="atualizarPreviewTermoEmTempoReal()"><span>Horário / Turno</span></label>
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkTermoColCaixa" checked onchange="atualizarPreviewTermoEmTempoReal()"><span>Col. Nº Caixa</span></label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkTermoLogo" checked onchange="atualizarPreviewTermoEmTempoReal()"><span>Logo Cepêra</span></label>
                         </div>
                     </div>
                     <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
@@ -3309,6 +3310,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 exibir_dotacao: Boolean(document.getElementById("chkTermoDotacao")?.checked),
                 exibir_horario: Boolean(document.getElementById("chkTermoHorario")?.checked),
                 exibir_col_caixa: Boolean(document.getElementById("chkTermoColCaixa")?.checked),
+                exibir_logo: Boolean(document.getElementById("chkTermoLogo")?.checked),
                 titulo_relatorio: document.getElementById("edTermoTitulo")?.value ?? TITULO_PADRAO_TERMO,
                 subtitulo_relatorio: document.getElementById("edTermoSubtitulo")?.value ?? SUBTITULO_PADRAO_TERMO,
                 texto_declaracao: document.getElementById("edTermoDeclaracao")?.value ?? DECLARACAO_PADRAO_TERMO,
@@ -3386,6 +3388,8 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             const showDotacao = t.exibir_dotacao !== false;
             const showHorario = t.exibir_horario !== false;
             const showColCaixa = t.exibir_col_caixa !== false;
+            const showLogo = t.exibir_logo !== false;
+            const isSubtermo = t.tipo_termo === "SUBTERMO_SUBSTITUICAO";
 
             const itensRows = (t.itens || []).map((it, i) => `
                 <tr>
@@ -3465,7 +3469,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     ${imgPos === "acima" ? imgCabecalhoHtml : ""}
                     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0f172a; padding-bottom:14px; margin-bottom:16px;">
                         <div style="display:flex; align-items:center; gap:14px;">
-                            <img src="${LOGO_CEPERA_URL}" onerror="this.src='${LOGO_CEPERA_FALLBACK}'" alt="Cepêra" style="height:40px; object-fit:contain;">
+                            ${showLogo ? `<img src="${LOGO_CEPERA_URL}" onerror="this.src='${LOGO_CEPERA_FALLBACK}'" alt="Cepêra" style="height:40px; object-fit:contain;">` : ""}
                             <div>
                                 <div style="font-size:13.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.25px;">${escapeHtml(tituloDoc)}</div>
                                 <div style="font-size:11px; color:#475569; font-weight:600;">${escapeHtml(subtituloDoc)}</div>
@@ -3473,7 +3477,8 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                         </div>
                         <div style="text-align:right; flex-shrink:0;">
                             <div style="font-size:13px; font-weight:900; font-family:monospace; color:#4c1d95;">${escapeHtml(t.numero_termo || t.id)}</div>
-                            <div style="font-size:10.5px; font-weight:800; color:#0f172a;">USO INDIVIDUAL DIÁRIO</div>
+                            <div style="font-size:10.5px; font-weight:800; color:#0f172a;">${isSubtermo ? "SUB-TERMO • SUBSTITUIÇÃO" : "USO INDIVIDUAL DIÁRIO"}</div>
+                            ${isSubtermo && t.termo_principal_numero ? `<div style="font-size:10px; font-weight:800; color:#b45309;">Ref. Termo Principal: ${escapeHtml(t.termo_principal_numero)}</div>` : ""}
                             ${showEmitido ? `<div style="font-size:10.5px; color:#475569; font-weight:600;">Emitido em: ${formatDataHora(t.criado_em)}</div>` : ""}
                         </div>
                     </div>
@@ -3533,6 +3538,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             termoAtualEditando.exibir_dotacao = t.exibir_dotacao ?? perfil.exibir_dotacao ?? true;
             termoAtualEditando.exibir_horario = t.exibir_horario ?? perfil.exibir_horario ?? true;
             termoAtualEditando.exibir_col_caixa = t.exibir_col_caixa ?? perfil.exibir_col_caixa ?? true;
+            termoAtualEditando.exibir_logo = t.exibir_logo ?? perfil.exibir_logo ?? true;
             termoAtualEditando.cabecalho_img_data = t.cabecalho_img_data ?? perfil.cabecalho_img_data ?? "";
             termoAtualEditando.cabecalho_img_pos = t.cabecalho_img_pos ?? perfil.cabecalho_img_pos ?? "acima";
 
@@ -3544,6 +3550,8 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             document.getElementById("chkTermoDotacao").checked = termoAtualEditando.exibir_dotacao !== false;
             document.getElementById("chkTermoHorario").checked = termoAtualEditando.exibir_horario !== false;
             document.getElementById("chkTermoColCaixa").checked = termoAtualEditando.exibir_col_caixa !== false;
+            const chkLogoEl = document.getElementById("chkTermoLogo");
+            if (chkLogoEl) chkLogoEl.checked = termoAtualEditando.exibir_logo !== false;
 
             document.getElementById("edTermoTitulo").value = t.titulo_relatorio || perfil.titulo_relatorio || TITULO_PADRAO_TERMO;
             document.getElementById("edTermoSubtitulo").value = t.subtitulo_relatorio || perfil.subtitulo_relatorio || SUBTITULO_PADRAO_TERMO;
@@ -3566,6 +3574,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             termoAtualEditando.exibir_dotacao = Boolean(document.getElementById("chkTermoDotacao")?.checked);
             termoAtualEditando.exibir_horario = Boolean(document.getElementById("chkTermoHorario")?.checked);
             termoAtualEditando.exibir_col_caixa = Boolean(document.getElementById("chkTermoColCaixa")?.checked);
+            termoAtualEditando.exibir_logo = Boolean(document.getElementById("chkTermoLogo")?.checked);
             termoAtualEditando.titulo_relatorio = document.getElementById("edTermoTitulo").value;
             termoAtualEditando.subtitulo_relatorio = document.getElementById("edTermoSubtitulo").value;
             termoAtualEditando.entregue_por = document.getElementById("edTermoRespNome").value;
@@ -3836,16 +3845,25 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     <div class="text-xs font-black">${escapeHtml(it.titulo)}</div>
                 </div>
                 <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-                    ${hist.length === 0 ? `<p class="text-xs text-slate-500 font-semibold text-center py-4">Nenhuma substituição registrada ainda.</p>` : hist.map((h, i) => `
-                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                    ${hist.length === 0 ? `<p class="text-xs text-slate-500 font-semibold text-center py-4">Nenhuma substituição registrada ainda.</p>` : hist.map((h, i) => {
+                        const subExistente = (h.subtermo_id && termos.find(x => x.id === h.subtermo_id))
+                            || termos.find(x => x.tipo_termo === "SUBTERMO_SUBSTITUICAO" && x.termo_principal_id === t.id && x.sub_item_codigo === it.codigo && Number(x.sub_idx) === i);
+                        return `
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">Substituição #${i + 1} • ${escapeHtml(h.motivo)}</span>
                                 <span class="text-[10px] font-mono font-bold text-slate-500">${formatDataHora(h.data)}</span>
                             </div>
                             <p class="text-xs font-semibold text-slate-800">${escapeHtml(h.justificativa || "-")}</p>
-                            <p class="text-[10px] text-slate-500">Registrado por: <strong>${escapeHtml(h.responsavel || "PCM")}</strong></p>
+                            <div class="flex items-center justify-between gap-2 pt-1">
+                                <p class="text-[10px] text-slate-500">Registrado por: <strong>${escapeHtml(h.responsavel || "PCM")}</strong></p>
+                                <button type="button" onclick="gerarOuAbrirSubtermoSubstituicao('${escapeHtml(t.id)}', ${itemIdx}, ${i})" class="px-2.5 py-1 rounded-lg ${subExistente ? "bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300" : "bg-violet-600 hover:bg-violet-700 text-white"} text-[10px] font-extrabold">
+                                    ${subExistente ? `Abrir Sub-Termo (${escapeHtml(subExistente.numero_termo || "A4")})` : "Gerar Termo de Substituição"}
+                                </button>
+                            </div>
                         </div>
-                    `).join("")}
+                    `;
+                    }).join("")}
                 </div>
                 <div class="flex justify-between items-center gap-2 pt-2 border-t border-slate-100">
                     <button type="button" onclick="abrirModalSubstituirItem('${escapeHtml(t.id)}', ${itemIdx})" class="btn-gp bg-amber-600 hover:bg-amber-700 text-white text-xs">+ Nova Substituição</button>
@@ -3853,6 +3871,87 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 </div>
             `;
             document.getElementById("modalDevolucao").classList.remove("hidden");
+        };
+
+        window.gerarOuAbrirSubtermoSubstituicao = async (termoId, itemIdx, subIdx) => {
+            const t = termos.find(x => x.id === termoId);
+            const it = t?.itens?.[itemIdx];
+            const h = it?.substituicoes?.[subIdx];
+            if (!t || !it || !h) return;
+
+            const subExistente = (h.subtermo_id && termos.find(x => x.id === h.subtermo_id))
+                || termos.find(x => x.tipo_termo === "SUBTERMO_SUBSTITUICAO" && x.termo_principal_id === t.id && x.sub_item_codigo === it.codigo && Number(x.sub_idx) === subIdx);
+
+            if (subExistente) {
+                fecharModalGp("modalDevolucao");
+                abrirPreviewTermoObj(subExistente);
+                return;
+            }
+
+            const perfil = lerPerfilPadraoTermo();
+            const numPrincipal = t.numero_termo || t.id;
+            const numSub = `${numPrincipal}-SUB-${subIdx + 1}`;
+            const agora = new Date().toISOString();
+            const novoSub = {
+                numero_termo: numSub,
+                tipo_termo: "SUBTERMO_SUBSTITUICAO",
+                termo_principal_id: t.id,
+                termo_principal_numero: numPrincipal,
+                sub_item_codigo: it.codigo,
+                sub_idx: subIdx,
+                funcionario_id: t.funcionario_id || "",
+                funcionario_nome: t.funcionario_nome || "",
+                funcionario_funcao: t.funcionario_funcao || "",
+                funcionario_equipe: t.funcionario_equipe || "",
+                funcionario_horario: t.funcionario_horario || "",
+                tipo_recipiente: t.tipo_recipiente || "",
+                entregue_por: h.responsavel || usuarioLogado?.nome || t.entregue_por || "PCM",
+                entregue_por_cargo: t.entregue_por_cargo || "Responsável pela Entrega",
+                titulo_relatorio: "SUB-TERMO DE SUBSTITUIÇÃO DE FERRAMENTA",
+                subtitulo_relatorio: `Referente ao Termo Principal ${numPrincipal}`,
+                texto_declaracao: `Pelo presente Sub-Termo, vinculado ao Termo Principal ${numPrincipal}, declaro ter recebido a substituição da ferramenta abaixo descrita (Motivo: ${h.motivo || "Substituição"}${h.justificativa ? ` — ${h.justificativa}` : ""}), mantendo as mesmas responsabilidades de guarda e conservação do termo principal.`,
+                observacoes: perfil.observacoes_padrao || "",
+                exibir_emitido_em: perfil.exibir_emitido_em ?? true,
+                exibir_dotacao: perfil.exibir_dotacao ?? true,
+                exibir_horario: perfil.exibir_horario ?? true,
+                exibir_col_caixa: perfil.exibir_col_caixa ?? true,
+                exibir_logo: perfil.exibir_logo ?? true,
+                cabecalho_img_data: perfil.cabecalho_img_data || "",
+                cabecalho_img_pos: perfil.cabecalho_img_pos || "acima",
+                itens: [{
+                    codigo: it.codigo,
+                    titulo: it.titulo,
+                    quantidade: h.quantidade || it.quantidade || 1,
+                    unidade: it.unidade || "UN",
+                    patrimonio: it.patrimonio || "-",
+                    substituicoes: [h]
+                }],
+                status: "ATIVO",
+                criado_em: agora
+            };
+
+            try {
+                const docRef = await addDoc(colTermos, novoSub);
+                const subSalvo = { id: docRef.id, ...novoSub };
+                termos = [subSalvo, ...termos];
+
+                // Vincula o subtermo_id na substituição do termo principal
+                const novosItens = (t.itens || []).map((x, idx) => {
+                    if (idx !== itemIdx) return x;
+                    const subs = (x.substituicoes || []).map((s, sIdx) => sIdx === subIdx ? { ...s, subtermo_id: docRef.id, subtermo_numero: numSub } : s);
+                    return { ...x, substituicoes: subs };
+                });
+                t.itens = novosItens;
+                await updateDoc(doc(colTermos, t.id), { itens: novosItens });
+
+                fecharModalGp("modalDevolucao");
+                renderTermos();
+                abrirPreviewTermoObj(subSalvo);
+                showToast(`Sub-Termo ${numSub} gerado e vinculado ao Termo ${numPrincipal}!`, "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao gerar Sub-Termo de Substituição.", "error");
+            }
         };
 
         window.abrirModalSubstituirItem = (termoId, itemIdx) => {
