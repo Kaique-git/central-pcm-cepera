@@ -6225,13 +6225,60 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                             ${a.motivo_reprovacao ? ` • Motivo: <strong class="text-rose-700">${escapeHtml(a.motivo_reprovacao)}</strong>` : ""}
                         </div>
                     </div>
-                    ${a.status === "PENDENTE" && isAdm ? `
-                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                        ${a.status === "PENDENTE" && isAdm ? `
                             <button type="button" onclick="decidirAprovacaoAlm('${escapeHtml(a.id)}', true)" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-xs py-2 px-4 shadow-2xs">Aprovar / Validar PCM</button>
                             <button type="button" onclick="decidirAprovacaoAlm('${escapeHtml(a.id)}', false)" class="btn-touch bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs py-2 px-3">Reprovar</button>
-                        </div>` : (a.status === "PENDENTE" ? `<span class="text-[11px] font-bold text-indigo-700 shrink-0">Aguardando validação do PCM</span>` : "")}
+                        ` : (a.status === "PENDENTE" ? `
+                            <span class="text-[11px] font-bold text-indigo-700 mr-1">Aguardando PCM</span>
+                            <button type="button" onclick="cancelarPropostaAprovacaoAlm('${escapeHtml(a.id)}')" class="btn-touch bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs py-1.5 px-3">Cancelar Proposta</button>
+                        ` : "")}
+                        ${usuarioLogado?.isMaster ? `<button type="button" onclick="excluirAprovacaoMasterAlm('${escapeHtml(a.id)}')" class="btn-touch bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 text-xs py-1.5 px-3">Excluir</button>` : ""}
+                    </div>
                 </div>`;
             }).join("");
+        };
+
+        async function removerOuCancelarPendenciaAprovacao(ap, motivoMsg) {
+            if (ap.tipo === "NOVO_CADASTRO") {
+                const it = estoqueByCode.get(ap.codigo);
+                if (it) {
+                    it.status_cadastro = "ARQUIVADO";
+                    try { await updateDoc(doc(colEstoque, it.codigo), { status_cadastro: "ARQUIVADO" }); } catch (_) {}
+                }
+            } else if (ap.tipo === "VALIDACAO_SC") {
+                const sc = scsList.find(s => s.id === ap.sc_id);
+                if (sc) {
+                    const agora = new Date().toISOString();
+                    sc.status = "CANCELADA";
+                    sc.observacao = `${sc.observacao ? sc.observacao + " | " : ""}${motivoMsg}`;
+                    sc.atualizado_em = agora;
+                    try { await updateDoc(doc(colScs, sc.id), { status: "CANCELADA", observacao: sc.observacao, atualizado_em: agora }); } catch (_) {}
+                }
+            } else if (ap.tipo === "ALTERACAO_MINMAX") {
+                aprovacoesList = aprovacoesList.filter(x => x.id !== ap.id);
+                try { await deleteDoc(doc(colAprovacoes, ap.id)); } catch (_) {}
+            }
+            atualizarBadgesGlobais();
+            renderAbaAtual();
+        }
+
+        window.cancelarPropostaAprovacaoAlm = async (apId) => {
+            const ap = getPendenciasAprovacaoUnificadas().find(x => x.id === apId);
+            if (!ap || ap.status !== "PENDENTE") return;
+            await removerOuCancelarPendenciaAprovacao(ap, `Proposta cancelada por ${usuarioLogado?.nome || "Almoxarife"}`);
+            showToast("Proposta de alteração cancelada!", "success");
+        };
+
+        window.excluirAprovacaoMasterAlm = async (apId) => {
+            if (!usuarioLogado?.isMaster) {
+                showToast("Apenas o usuário Master pode excluir itens da Central de Aprovações.", "error");
+                return;
+            }
+            const ap = getPendenciasAprovacaoUnificadas().find(x => x.id === apId);
+            if (!ap) return;
+            await removerOuCancelarPendenciaAprovacao(ap, `Excluído pelo Master (${usuarioLogado?.nome || "Master"})`);
+            showToast("Item removido da Central de Aprovações!", "success");
         };
 
         let pendingReprovacaoApId = null;
