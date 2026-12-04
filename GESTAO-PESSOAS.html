@@ -1148,7 +1148,7 @@
         const colFunc = collection(db, "ir_funcionarios");
         const colFerramentas = collection(db, "gp_ferramentas");
         const colTermos = collection(db, "gp_termos");
-        const colSolicitacoesFerramentas = collection(db, "gp_solicitacoes_ferramentas");
+        const colSolicitacoesFerramentas = colFerramentas;
         const colAlmEstoque = collection(db, "alm_estoque");
         const colAlmMovs = collection(db, "alm_movimentacoes");
         const colSankhyaChunks = collection(db, "alm_catalogo_sankhya_chunks");
@@ -4841,7 +4841,8 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             });
 
             onSnapshot(colFerramentas, (snap) => {
-                ferramentas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                const todos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                ferramentas = todos.filter(x => x.tipo_doc !== "SOLICITACAO_COMPRA");
                 ferramentasByCod.clear();
                 ferramentas.forEach(fr => {
                     const c = String(fr.codigo || fr.id || "").trim();
@@ -4849,6 +4850,11 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     ferramentasByCod.set(c, fr);
                     ferramentasByCod.set(limparCodigo(c), fr);
                 });
+                solicitacoesFerramentas = todos
+                    .filter(x => x.tipo_doc === "SOLICITACAO_COMPRA")
+                    .sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
+                atualizarBadgeSolicitacoesFerr();
+                if (abaAtual === "solicitacoes") renderSolicitacoesFerramentas();
                 marcarStreamGpPronto("ferramentas");
                 agendarRenderTudoGp();
             }, (err) => { console.warn("Erro gp_ferramentas:", err); marcarStreamGpPronto("ferramentas"); });
@@ -4877,11 +4883,11 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 const cod = String(codigo || "").trim();
                 if (!cod) return "";
                 const fr = ferramentasByCod.get(cod) || ferramentasByCod.get(limparCodigo(cod));
-                if (fr?.foto) return fr.foto;
+                if (fr?.foto_url || fr?.foto) return fr.foto_url || fr.foto;
                 const alm = typeof resolverItemAlmox === "function" ? resolverItemAlmox(cod) : null;
-                if (alm?.foto) return alm.foto;
+                if (alm?.foto_url || alm?.foto) return alm.foto_url || alm.foto;
                 const alm2 = typeof almEstoqueByCod !== "undefined" ? (almEstoqueByCod.get(cod) || almEstoqueByCod.get(limparCodigo(cod))) : null;
-                return alm2?.foto || "";
+                return alm2?.foto_url || alm2?.foto || "";
             }
 
             window.abrirModalNovaSolicitacaoFerr = () => {
@@ -5124,6 +5130,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 try {
                     for (const item of solCarrinhoItens) {
                         const novaSol = {
+                            tipo_doc: "SOLICITACAO_COMPRA",
                             codigo: item.codigo || "",
                             titulo: item.titulo,
                             foto: item.foto || "",
