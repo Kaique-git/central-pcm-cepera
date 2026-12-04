@@ -1192,7 +1192,8 @@
                             unidade: String(it.unidade || "UN"),
                             em_posse: emPosse,
                             patrimonio: it.patrimonio || "",
-                            obs: it.obs || ""
+                            obs: it.obs || "",
+                            substituicoes: Array.isArray(it.substituicoes) ? it.substituicoes : []
                         });
                     }
                 });
@@ -2734,9 +2735,10 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                                 </span>
                                 <button type="button" id="btnToggleTampa3d" onclick="toggleAbrirTampaCaixa3d()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-extrabold text-white">Fechar Tampa 3D</button>
                                 <button type="button" onclick="resetarCameraCaixa3d()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-extrabold text-slate-200">Resetar 3D</button>
+                                <button type="button" id="btnOcultarCaixa3d" onclick="toggleVisibilidadeCaixa3d()" class="px-2 py-1 rounded-lg bg-slate-800/70 hover:bg-slate-700 text-[10px] font-bold text-slate-300" title="Ocultar ou mostrar visualização 3D">Ocultar 3D</button>
                             </div>
                         </div>
-                        <div class="grid grid-cols-1 lg:grid-cols-12">
+                        <div id="wrapCanvasCaixa3d" class="grid grid-cols-1 lg:grid-cols-12">
                             <div class="lg:col-span-8 relative bg-slate-950">
                                 <canvas id="canvasCaixa3d" class="w-full h-[310px] block cursor-grab"></canvas>
                                 <div class="absolute left-3 bottom-2.5 px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-700/80 text-[10px] font-bold text-slate-300 pointer-events-none">
@@ -2763,16 +2765,19 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                                             <th class="px-3 py-2.5">Cód. Cepêra</th>
                                             <th class="px-3 py-2.5 text-center">Qtd</th>
                                             <th class="px-3 py-2.5">Termo / Data</th>
-                                            <th class="px-3 py-2.5">Assinatura</th>
-                                            <th class="px-3 py-2.5 text-right">Ação</th>
+                                            <th class="px-3 py-2.5">Status / Hist.</th>
+                                            <th class="px-3 py-2.5 text-right">Ações</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-100">
                                         ${ferrs.map((it, idx) => {
                                             const frCad = ferramentasByCod.get(limparCodigo(it.codigo));
                                             const stLbl = it.termo_status === "CONCLUIDO"
-                                                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">Assinado</span>`
+                                                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">Em uso</span>`
                                                 : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">Aguard. Assinatura</span>`;
+                                            const qtdSubs = (it.substituicoes || []).length;
+                                            const subTitle = qtdSubs ? it.substituicoes.map(s => `${formatDataCurta(s.data)}: ${s.motivo}${s.justificativa ? ` (${s.justificativa})` : ""}`).join(" | ") : "";
+                                            const subBadge = qtdSubs ? `<span title="${escapeHtml(subTitle)}" class="ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-sky-100 text-sky-800 cursor-help">Subst. ${qtdSubs}x</span>` : "";
                                             return `
                                                 <tr data-ficha-row="${idx}" onclick="selecionarItemCaixa3d(${idx})" class="hover:bg-violet-50/60 cursor-pointer ${idx === 0 ? "bg-violet-50" : ""}">
                                                     <td class="px-3 py-2.5 font-mono font-black text-slate-400">${idx + 1}</td>
@@ -2791,9 +2796,13 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                                                         <p class="font-bold text-slate-800">${escapeHtml(it.numero_termo)}</p>
                                                         <p class="text-[10px] text-slate-400">${formatDataCurta(it.criado_em)}</p>
                                                     </td>
-                                                    <td class="px-3 py-2.5">${stLbl}</td>
-                                                    <td class="px-3 py-2.5 text-right">
-                                                        <button type="button" onclick="event.stopPropagation(); fecharModalGp('modalFichaManutentor'); abrirModalDevolucao('${escapeHtml(it.termo_id)}')" class="text-[11px] font-extrabold text-sky-700 hover:underline">Substituir / Baixa</button>
+                                                    <td class="px-3 py-2.5 whitespace-nowrap">${stLbl}${subBadge}</td>
+                                                    <td class="px-3 py-2.5 text-right whitespace-nowrap">
+                                                        <div class="inline-flex items-center gap-2">
+                                                            <button type="button" onclick="event.stopPropagation(); fecharModalGp('modalFichaManutentor'); abrirModalSubstituirItem('${escapeHtml(it.termo_id)}', ${it.item_idx})" class="text-[11px] font-extrabold text-amber-700 hover:underline">Substituir</button>
+                                                            <span class="text-slate-300">|</span>
+                                                            <button type="button" onclick="event.stopPropagation(); fecharModalGp('modalFichaManutentor'); abrirModalDevolucao('${escapeHtml(it.termo_id)}')" class="text-[11px] font-extrabold text-sky-700 hover:underline">Baixa</button>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             `;
@@ -3662,7 +3671,101 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             document.getElementById("modalAnexoAssinado").classList.remove("hidden");
         };
 
-        // ================= BAIXA / SUBSTITUIÇÃO / RECOLHIMENTO DA CAIXA =================
+        window.toggleVisibilidadeCaixa3d = () => {
+            const wrap = document.getElementById("wrapCanvasCaixa3d");
+            const btn = document.getElementById("btnOcultarCaixa3d");
+            if (!wrap) return;
+            const oculto = wrap.classList.toggle("hidden");
+            if (btn) btn.textContent = oculto ? "Mostrar 3D" : "Ocultar 3D";
+            if (!oculto) agendarRenderCaixa3d();
+            else pararAnimacaoCaixa3d();
+        };
+
+        window.abrirModalSubstituirItem = (termoId, itemIdx) => {
+            const t = termos.find(x => x.id === termoId);
+            const it = t?.itens?.[itemIdx];
+            if (!t || !it) return;
+            const hist = Array.isArray(it.substituicoes) ? it.substituicoes : [];
+            document.getElementById("modalDevTitulo").textContent = `Substituir Ferramenta — ${it.codigo} (${t.funcionario_nome})`;
+            const body = document.getElementById("devolucaoBody");
+            body.innerHTML = `
+                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-1">
+                    <p class="font-black text-amber-950">${escapeHtml(it.titulo)}</p>
+                    <p class="text-[11px] font-semibold text-amber-800">Substituição mantém o item em uso na caixa/bolsa e registra no histórico (substituído ${hist.length}x até agora).</p>
+                </div>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Motivo da Substituição *</label>
+                        <select id="subMotivoGp" class="input-gp text-xs font-bold">
+                            <option value="Quebrada / Avariada">Quebrada / Avariada</option>
+                            <option value="Desgaste Natural">Desgaste Natural</option>
+                            <option value="Extraviada / Perdida">Extraviada / Perdida</option>
+                            <option value="Calibração / Troca Preventiva">Calibração / Troca Preventiva</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Justificativa / Observação *</label>
+                        <textarea id="subJustificativaGp" rows="2" required class="input-gp text-xs" placeholder="Descreva o ocorrido (ex: ponta quebrada na manutenção da linha 3)..."></textarea>
+                    </div>
+                    <label class="flex items-center gap-2 p-2.5 rounded-xl bg-violet-50 border border-violet-200 text-[11px] font-bold text-violet-900 cursor-pointer">
+                        <input type="checkbox" id="chkAbaterSaldoSubGp" checked>
+                        <span>Abater 1 unidade nova do estoque PCM (<code class="font-mono">gp_ferramentas</code>).</span>
+                    </label>
+                </div>
+                ${hist.length ? `
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 max-h-36 overflow-y-auto">
+                        <div class="text-[10px] font-extrabold uppercase text-slate-500">Histórico de Substituições (${hist.length}x)</div>
+                        ${hist.map((h, i) => `<div class="text-[11px] text-slate-700"><strong>#${i + 1}</strong> ${formatDataCurta(h.data)} — <strong>${escapeHtml(h.motivo)}</strong>: ${escapeHtml(h.justificativa)}</div>`).join("")}
+                    </div>
+                ` : ""}
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="fecharModalGp('modalDevolucao')" class="btn-gp bg-slate-100 hover:bg-slate-200 text-slate-700">Cancelar</button>
+                    <button type="button" onclick="confirmarSubstituicaoItem('${escapeHtml(t.id)}', ${itemIdx})" class="btn-gp bg-amber-600 hover:bg-amber-700 text-white">Registrar Substituição</button>
+                </div>
+            `;
+            document.getElementById("modalDevolucao").classList.remove("hidden");
+        };
+
+        window.confirmarSubstituicaoItem = async (termoId, itemIdx) => {
+            const t = termos.find(x => x.id === termoId);
+            const it = t?.itens?.[itemIdx];
+            if (!t || !it) return;
+            const motivo = document.getElementById("subMotivoGp")?.value || "Quebrada / Avariada";
+            const justificativa = (document.getElementById("subJustificativaGp")?.value || "").trim();
+            if (!justificativa) {
+                showToast("Informe a justificativa da substituição.", "warn");
+                document.getElementById("subJustificativaGp")?.focus();
+                return;
+            }
+            const abater = Boolean(document.getElementById("chkAbaterSaldoSubGp")?.checked);
+            const agora = new Date().toISOString();
+            const novosItens = (t.itens || []).map((x, idx) => {
+                if (idx !== itemIdx) return x;
+                const hist = Array.isArray(x.substituicoes) ? [...x.substituicoes] : [];
+                hist.push({ data: agora, motivo, justificativa, responsavel: usuarioLogado?.nome || "PCM" });
+                return { ...x, substituicoes: hist };
+            });
+
+            try {
+                await updateDoc(doc(db, "gp_termos", termoId), { itens: novosItens, atualizado_em: agora });
+                if (abater) {
+                    const frExist = ferramentasByCod.get(limparCodigo(it.codigo));
+                    if (frExist) {
+                        await setDoc(doc(db, "gp_ferramentas", it.codigo), {
+                            quantidade_pcm: Math.max(0, Number(frExist.quantidade_pcm ?? 0) - 1),
+                            atualizado_em: agora
+                        }, { merge: true });
+                    }
+                }
+                fecharModalGp("modalDevolucao");
+                showToast(`Substituição registrada no histórico (${novosItens[itemIdx].substituicoes.length}x)!`, "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao registrar substituição.", "error");
+            }
+        };
+
+        // ================= BAIXA / RECOLHIMENTO DA CAIXA =================
         window.abrirModalDevolucao = (termoId) => {
             const t = termos.find(x => x.id === termoId);
             if (!t) return;
@@ -4250,6 +4353,28 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 if (abaAtual === "entrega") renderResultadosBuscaEntrega();
             }, () => marcarStreamGpPronto("alm_estoque"));
         }
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                ["modalMasterGp", "modalDevolucao", "modalAnexoAssinado", "modalTermoPreview", "modalFerramenta", "modalFichaManutentor", "modalManutentor"].forEach(id => fecharModalGp(id));
+                return;
+            }
+            const tag = document.activeElement?.tagName;
+            const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+                e.preventDefault();
+                const mapBusca = { manutentores: "filtroManutBusca", entrega: "buscaFerramentaEntrega", termos: "filtroTermosBusca", ferramentas: subAbaFerrAtual === "sankhya" ? "buscaBancoSankhyaGp" : "filtroFerrBusca" };
+                document.getElementById(mapBusca[abaAtual])?.focus();
+            } else if (e.key === "/" && !inInput) {
+                e.preventDefault();
+                const mapBusca = { manutentores: "filtroManutBusca", entrega: "buscaFerramentaEntrega", termos: "filtroTermosBusca", ferramentas: subAbaFerrAtual === "sankhya" ? "buscaBancoSankhyaGp" : "filtroFerrBusca" };
+                document.getElementById(mapBusca[abaAtual])?.focus();
+            } else if (e.altKey && ["1", "2", "3", "4"].includes(e.key)) {
+                e.preventDefault();
+                const abas = ["manutentores", "entrega", "termos", "ferramentas"];
+                mudarAbaGp(abas[Number(e.key) - 1]);
+            }
+        });
 
         iniciarGestaoPessoas();
     </script>
