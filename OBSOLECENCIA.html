@@ -1753,10 +1753,10 @@
         }
 
         // ================= INTEGRAÇÃO ALMOXARIFADO WMS + CATÁLOGO SANKHYA (FASE 4) =================
-        function lerSankhyaIdbCompartilhadoObs() {
+        function lerSankhyaIdbPorNomeObs(dbName) {
             return new Promise((resolve) => {
                 try {
-                    const req = indexedDB.open('cepera_almoxarifado_idb', 1);
+                    const req = indexedDB.open(dbName, 1);
                     req.onupgradeneeded = (ev) => {
                         const dbIdb = ev.target.result;
                         if (!dbIdb.objectStoreNames.contains('kv')) dbIdb.createObjectStore('kv');
@@ -1776,6 +1776,12 @@
             });
         }
 
+        async function lerSankhyaIdbCompartilhadoObs() {
+            const v1 = await lerSankhyaIdbPorNomeObs('cepera_almoxarifado_v1');
+            if (v1 && Array.isArray(v1.itens) && v1.itens.length) return v1;
+            return await lerSankhyaIdbPorNomeObs('cepera_almoxarifado_idb');
+        }
+
         function indexarCatalogoSankhyaObs(lista) {
             almSankhyaByCodeObs.clear();
             almSankhyaListObs = [];
@@ -1784,7 +1790,7 @@
                 const cod = String(row.c ?? row.codigo ?? '').trim();
                 const tit = String(row.t ?? row.titulo ?? '').trim();
                 if (!cod && !tit) return;
-                const obj = { codigo: cod, titulo: tit, unidade: String(row.u ?? row.unidade ?? 'UN').trim() || 'UN', grupo: String(row.g ?? row.grupo ?? '').trim() };
+                const obj = { codigo: cod, titulo: tit, unidade: String(row.u ?? row.unidade ?? 'UN').trim() || 'UN', grupo: String(row.g ?? row.tipo_peca ?? row.grupo ?? '').trim() };
                 if (cod) almSankhyaByCodeObs.set(cod, obj);
                 almSankhyaListObs.push(obj);
             });
@@ -1804,10 +1810,21 @@
                 const merged = [];
                 snap.forEach(d => {
                     const data = d.data() || {};
-                    if (Array.isArray(data.itens_compact)) {
+                    if (typeof data.itens_json === 'string' && data.itens_json) {
+                        try {
+                            const arrJson = JSON.parse(data.itens_json);
+                            if (Array.isArray(arrJson)) {
+                                arrJson.forEach(r => {
+                                    if (Array.isArray(r) && r[0]) {
+                                        merged.push({ codigo: String(r[0]), titulo: String(r[1] || ''), grupo: String(r[2] || ''), unidade: String(r[3] || 'UN') });
+                                    }
+                                });
+                            }
+                        } catch (_) {}
+                    } else if (Array.isArray(data.itens_compact)) {
                         data.itens_compact.forEach(r => {
                             if (Array.isArray(r) && r[0]) {
-                                merged.push({ codigo: String(r[0]), titulo: String(r[1] || ""), unidade: String(r[2] || "UN") });
+                                merged.push({ codigo: String(r[0]), titulo: String(r[1] || ''), grupo: String(r[2] || ''), unidade: String(r[3] || 'UN') });
                             }
                         });
                     } else if (Array.isArray(data.itens)) {
