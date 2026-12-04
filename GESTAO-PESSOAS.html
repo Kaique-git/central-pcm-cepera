@@ -3855,11 +3855,14 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                                 <span class="text-[10px] font-mono font-bold text-slate-500">${formatDataHora(h.data)}</span>
                             </div>
                             <p class="text-xs font-semibold text-slate-800">${escapeHtml(h.justificativa || "-")}</p>
-                            <div class="flex items-center justify-between gap-2 pt-1">
+                            <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
                                 <p class="text-[10px] text-slate-500">Registrado por: <strong>${escapeHtml(h.responsavel || "PCM")}</strong></p>
-                                <button type="button" onclick="gerarOuAbrirSubtermoSubstituicao('${escapeHtml(t.id)}', ${itemIdx}, ${i})" class="px-2.5 py-1 rounded-lg ${subExistente ? "bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300" : "bg-violet-600 hover:bg-violet-700 text-white"} text-[10px] font-extrabold">
-                                    ${subExistente ? `Abrir Sub-Termo (${escapeHtml(subExistente.numero_termo || "A4")})` : "Gerar Termo de Substituição"}
-                                </button>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" onclick="gerarOuAbrirSubtermoSubstituicao('${escapeHtml(t.id)}', ${itemIdx}, ${i})" class="px-2.5 py-1 rounded-lg ${subExistente ? "bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300" : "bg-violet-600 hover:bg-violet-700 text-white"} text-[10px] font-extrabold">
+                                        ${subExistente ? `Abrir Sub-Termo (${escapeHtml(subExistente.numero_termo || "A4")})` : "Gerar Termo de Substituição"}
+                                    </button>
+                                    ${usuarioLogado?.isMaster ? `<button type="button" onclick="excluirSubstituicaoMaster('${escapeHtml(t.id)}', ${itemIdx}, ${i})" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 text-[10px] font-extrabold">Excluir</button>` : ""}
+                                </div>
                             </div>
                         </div>
                     `;
@@ -3871,6 +3874,42 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 </div>
             `;
             document.getElementById("modalDevolucao").classList.remove("hidden");
+        };
+
+        window.excluirSubstituicaoMaster = async (termoId, itemIdx, subIdx) => {
+            if (!usuarioLogado?.isMaster) {
+                showToast("Apenas o usuário Master pode excluir substituições.", "error");
+                return;
+            }
+            const t = termos.find(x => x.id === termoId);
+            const it = t?.itens?.[itemIdx];
+            const h = it?.substituicoes?.[subIdx];
+            if (!t || !it || !h) return;
+
+            const subExistente = (h.subtermo_id && termos.find(x => x.id === h.subtermo_id))
+                || termos.find(x => x.tipo_termo === "SUBTERMO_SUBSTITUICAO" && x.termo_principal_id === t.id && x.sub_item_codigo === it.codigo && Number(x.sub_idx) === subIdx);
+
+            try {
+                if (subExistente) {
+                    await deleteDoc(doc(colTermos, subExistente.id));
+                    termos = termos.filter(x => x.id !== subExistente.id);
+                }
+
+                const novosItens = (t.itens || []).map((x, idx) => {
+                    if (idx !== itemIdx) return x;
+                    const subs = (x.substituicoes || []).filter((_, sIdx) => sIdx !== subIdx);
+                    return { ...x, substituicoes: subs };
+                });
+                t.itens = novosItens;
+                await updateDoc(doc(colTermos, t.id), { itens: novosItens });
+
+                renderTermos();
+                abrirHistoricoSubstituicoesItem(termoId, itemIdx);
+                showToast("Substituição e sub-termo vinculados excluídos com sucesso!", "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao excluir substituição.", "error");
+            }
         };
 
         window.gerarOuAbrirSubtermoSubstituicao = async (termoId, itemIdx, subIdx) => {
