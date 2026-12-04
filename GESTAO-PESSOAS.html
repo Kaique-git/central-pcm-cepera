@@ -806,6 +806,23 @@
                             <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkTermoColCaixa" checked onchange="atualizarPreviewTermoEmTempoReal()"><span>Col. Nº Caixa</span></label>
                         </div>
                     </div>
+                    <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-extrabold uppercase text-slate-500">Imagem de Cabeçalho (Anexo)</span>
+                            <button type="button" id="btnRemoverCabecalhoImgTermo" onclick="removerImagemCabecalhoTermo()" class="hidden text-[10px] font-extrabold text-rose-600 hover:underline">Remover</button>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="flex-1 cursor-pointer px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold text-center border border-slate-300">
+                                <span>Anexar Imagem</span>
+                                <input type="file" id="edTermoCabecalhoImgInput" accept="image/*" onchange="carregarImagemCabecalhoTermo(event)" class="hidden">
+                            </label>
+                            <div class="flex rounded-lg border border-slate-300 overflow-hidden text-[10px] font-extrabold shrink-0">
+                                <button type="button" id="btnPosImgAcima" onclick="setPosicaoImagemCabecalhoTermo('acima')" class="px-2 py-1.5 bg-violet-700 text-white">Acima</button>
+                                <button type="button" id="btnPosImgAbaixo" onclick="setPosicaoImagemCabecalhoTermo('abaixo')" class="px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100">Abaixo</button>
+                            </div>
+                        </div>
+                        <img id="edTermoCabecalhoImgPreview" src="" alt="Prévia Cabeçalho" class="hidden max-h-14 w-full object-contain rounded-lg border border-slate-200 bg-slate-50 p-1">
+                    </div>
                     <div>
                         <label for="edTermoTitulo" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Título do Documento</label>
                         <input type="text" id="edTermoTitulo" oninput="atualizarPreviewTermoEmTempoReal()" class="input-gp text-xs">
@@ -3292,14 +3309,76 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 exibir_dotacao: Boolean(document.getElementById("chkTermoDotacao")?.checked),
                 exibir_horario: Boolean(document.getElementById("chkTermoHorario")?.checked),
                 exibir_col_caixa: Boolean(document.getElementById("chkTermoColCaixa")?.checked),
-                titulo_relatorio: document.getElementById("edTermoTitulo")?.value || TITULO_PADRAO_TERMO,
-                subtitulo_relatorio: document.getElementById("edTermoSubtitulo")?.value || SUBTITULO_PADRAO_TERMO,
-                texto_declaracao: document.getElementById("edTermoDeclaracao")?.value || DECLARACAO_PADRAO_TERMO
+                titulo_relatorio: document.getElementById("edTermoTitulo")?.value ?? TITULO_PADRAO_TERMO,
+                subtitulo_relatorio: document.getElementById("edTermoSubtitulo")?.value ?? SUBTITULO_PADRAO_TERMO,
+                texto_declaracao: document.getElementById("edTermoDeclaracao")?.value ?? DECLARACAO_PADRAO_TERMO,
+                observacoes_padrao: document.getElementById("edTermoObs")?.value ?? "",
+                cabecalho_img_data: termoAtualEditando?.cabecalho_img_data || "",
+                cabecalho_img_pos: termoAtualEditando?.cabecalho_img_pos || "acima"
             };
             try {
                 localStorage.setItem("cepera_termo_perfil_padrao_v1", JSON.stringify(perfil));
-                showToast("Perfil padrão do Termo salvo! Os próximos termos usarão esta configuração.", "success");
-            } catch (_) {}
+                showToast("Perfil padrão do Termo salvo! Escritas, imagem e layout serão usados nos próximos termos.", "success");
+            } catch (_) {
+                showToast("Não foi possível salvar no navegador (imagem muito grande?).", "error");
+            }
+        };
+
+        function atualizarUiImagemCabecalhoTermo() {
+            const imgData = termoAtualEditando?.cabecalho_img_data || "";
+            const pos = termoAtualEditando?.cabecalho_img_pos || "acima";
+            const prev = document.getElementById("edTermoCabecalhoImgPreview");
+            const btnRem = document.getElementById("btnRemoverCabecalhoImgTermo");
+            const btnAcima = document.getElementById("btnPosImgAcima");
+            const btnAbaixo = document.getElementById("btnPosImgAbaixo");
+            if (prev) {
+                prev.src = imgData || "";
+                prev.classList.toggle("hidden", !imgData);
+            }
+            if (btnRem) btnRem.classList.toggle("hidden", !imgData);
+            if (btnAcima && btnAbaixo) {
+                btnAcima.className = pos === "acima" ? "px-2 py-1.5 bg-violet-700 text-white" : "px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
+                btnAbaixo.className = pos === "abaixo" ? "px-2 py-1.5 bg-violet-700 text-white" : "px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
+            }
+        }
+
+        window.carregarImagemCabecalhoTermo = (e) => {
+            const file = e.target?.files?.[0];
+            if (!file || !termoAtualEditando) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxW = 1000;
+                    const scale = img.width > maxW ? maxW / img.width : 1;
+                    const canvas = document.createElement("canvas");
+                    canvas.width = Math.round(img.width * scale);
+                    canvas.height = Math.round(img.height * scale);
+                    const ctx = canvas.getContext("2d");
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    termoAtualEditando.cabecalho_img_data = canvas.toDataURL("image/png", 0.9);
+                    if (!termoAtualEditando.cabecalho_img_pos) termoAtualEditando.cabecalho_img_pos = "acima";
+                    atualizarUiImagemCabecalhoTermo();
+                    atualizarPreviewTermoEmTempoReal();
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+            e.target.value = "";
+        };
+
+        window.removerImagemCabecalhoTermo = () => {
+            if (!termoAtualEditando) return;
+            termoAtualEditando.cabecalho_img_data = "";
+            atualizarUiImagemCabecalhoTermo();
+            atualizarPreviewTermoEmTempoReal();
+        };
+
+        window.setPosicaoImagemCabecalhoTermo = (pos) => {
+            if (!termoAtualEditando) return;
+            termoAtualEditando.cabecalho_img_pos = pos === "abaixo" ? "abaixo" : "acima";
+            atualizarUiImagemCabecalhoTermo();
+            atualizarPreviewTermoEmTempoReal();
         };
 
         function montarHtmlTermoA4(t) {
@@ -3318,15 +3397,72 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 </tr>
             `).join("");
 
+            // Coleta histórico de substituições dos itens do termo + caixa atual do manutentor
+            const subsColetadas = [];
+            const subsSeen = new Set();
+            const addSub = (it, s) => {
+                const key = `${it.codigo || ""}|${s.data || ""}|${s.motivo || ""}|${s.justificativa || ""}`;
+                if (subsSeen.has(key)) return;
+                subsSeen.add(key);
+                subsColetadas.push({
+                    codigo: it.codigo || "-",
+                    titulo: it.titulo || "-",
+                    quantidade: s.quantidade || it.quantidade || 1,
+                    data: s.data || "",
+                    motivo: s.motivo || "Substituição",
+                    justificativa: s.justificativa || "",
+                    responsavel: s.responsavel || "-"
+                });
+            };
+            (t.itens || []).forEach(it => (it.substituicoes || []).forEach(s => addSub(it, s)));
+            if (t.funcionario_id) {
+                const cxAtual = caixas3dList.find(c => c.funcionario_id === t.funcionario_id);
+                (cxAtual?.itens || []).forEach(it => (it.substituicoes || []).forEach(s => addSub(it, s)));
+            }
+            subsColetadas.sort((a, b) => new Date(b.data || 0) - new Date(a.data || 0));
+
+            const blocoSubstituicoes = subsColetadas.length ? `
+                <div style="margin-bottom:14px; border:1px solid #fcd34d; background:#fffbeb; border-radius:6px; padding:10px 12px;">
+                    <div style="font-size:10.5px; font-weight:900; text-transform:uppercase; color:#92400e; margin-bottom:6px; letter-spacing:0.3px;">
+                        Histórico de Substituições Realizadas (${subsColetadas.length})
+                    </div>
+                    <table style="width:100%; border-collapse:collapse; font-size:10.5px; background:#ffffff;">
+                        <thead>
+                            <tr style="background:#fef3c7; color:#78350f;">
+                                <th style="border:1px solid #fde68a; padding:5px 6px; text-align:left;">Data</th>
+                                <th style="border:1px solid #fde68a; padding:5px 6px; text-align:left;">Item / Código</th>
+                                <th style="border:1px solid #fde68a; padding:5px 6px; text-align:left;">Motivo &amp; Justificativa</th>
+                                <th style="border:1px solid #fde68a; padding:5px 6px; text-align:left;">Responsável</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${subsColetadas.map(s => `
+                                <tr>
+                                    <td style="border:1px solid #fde68a; padding:5px 6px; white-space:nowrap; font-weight:700;">${escapeHtml(formatDataHora(s.data))}</td>
+                                    <td style="border:1px solid #fde68a; padding:5px 6px;"><span style="font-family:monospace; font-weight:800;">${escapeHtml(s.codigo)}</span> — ${escapeHtml(s.titulo)} (${Number(s.quantidade || 1)}x)</td>
+                                    <td style="border:1px solid #fde68a; padding:5px 6px;"><strong>${escapeHtml(s.motivo)}</strong>${s.justificativa ? `: ${escapeHtml(s.justificativa)}` : ""}</td>
+                                    <td style="border:1px solid #fde68a; padding:5px 6px;">${escapeHtml(s.responsavel)}</td>
+                                </tr>
+                            `).join("")}
+                        </tbody>
+                    </table>
+                </div>
+            ` : "";
+
             const tituloDoc = t.titulo_relatorio || TITULO_PADRAO_TERMO;
             const subtituloDoc = t.subtitulo_relatorio || SUBTITULO_PADRAO_TERMO;
             const textoDec = t.texto_declaracao || DECLARACAO_PADRAO_TERMO;
             const respNome = t.entregue_por || usuarioLogado?.nome || "Responsável não informado";
             const respCargo = t.entregue_por_cargo || "Responsável pela Entrega";
             const modalRecipiente = t.tipo_recipiente || `${nomeRecipientePorEquipe(t.funcionario_equipe)} de Uso Diário`;
+            const imgCabecalhoHtml = t.cabecalho_img_data
+                ? `<div style="margin-bottom:12px; text-align:center;"><img src="${t.cabecalho_img_data}" alt="Cabeçalho" style="max-height:95px; width:100%; object-fit:contain;"></div>`
+                : "";
+            const imgPos = t.cabecalho_img_pos || "acima";
 
             return `
                 <div style="background:#ffffff; color:#0f172a; padding:28px 32px; border:1px solid #cbd5e1; border-radius:8px; font-family:Inter,Arial,sans-serif; max-width:794px; margin:0 auto;">
+                    ${imgPos === "acima" ? imgCabecalhoHtml : ""}
                     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0f172a; padding-bottom:14px; margin-bottom:16px;">
                         <div style="display:flex; align-items:center; gap:14px;">
                             <img src="${LOGO_CEPERA_URL}" onerror="this.src='${LOGO_CEPERA_FALLBACK}'" alt="Cepêra" style="height:40px; object-fit:contain;">
@@ -3341,6 +3477,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                             ${showEmitido ? `<div style="font-size:10.5px; color:#475569; font-weight:600;">Emitido em: ${formatDataHora(t.criado_em)}</div>` : ""}
                         </div>
                     </div>
+                    ${imgPos === "abaixo" ? imgCabecalhoHtml : ""}
 
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:12px 14px; margin-bottom:16px; font-size:12px;">
                         <div><span style="color:#64748b; font-weight:700;">Manutentor Titular:</span> <strong>${escapeHtml(t.funcionario_nome)}</strong></div>
@@ -3352,6 +3489,8 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     </div>
 
                     <p style="font-size:11.5px; line-height:1.55; color:#1e293b; margin-bottom:14px; text-align:justify; white-space:pre-line;">${escapeHtml(textoDec)}</p>
+
+                    ${blocoSubstituicoes}
 
                     <table style="width:100%; border-collapse:collapse; font-size:11.5px; margin-bottom:16px;">
                         <thead>
@@ -3394,6 +3533,8 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             termoAtualEditando.exibir_dotacao = t.exibir_dotacao ?? perfil.exibir_dotacao ?? true;
             termoAtualEditando.exibir_horario = t.exibir_horario ?? perfil.exibir_horario ?? true;
             termoAtualEditando.exibir_col_caixa = t.exibir_col_caixa ?? perfil.exibir_col_caixa ?? true;
+            termoAtualEditando.cabecalho_img_data = t.cabecalho_img_data ?? perfil.cabecalho_img_data ?? "";
+            termoAtualEditando.cabecalho_img_pos = t.cabecalho_img_pos ?? perfil.cabecalho_img_pos ?? "acima";
 
             document.getElementById("modalTermoTitulo").textContent = `Termo ${t.numero_termo || t.id} — ${t.funcionario_nome}`;
             const btnCaixa = document.getElementById("btnVerCaixa3dNoTermo");
@@ -3412,8 +3553,9 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             document.getElementById("edTermoColabFuncao").value = t.funcionario_funcao || "";
             document.getElementById("edTermoColabEquipe").value = t.funcionario_equipe || "";
             document.getElementById("edTermoDeclaracao").value = t.texto_declaracao || perfil.texto_declaracao || DECLARACAO_PADRAO_TERMO;
-            document.getElementById("edTermoObs").value = t.observacoes || "";
+            document.getElementById("edTermoObs").value = t.observacoes || perfil.observacoes_padrao || "";
 
+            atualizarUiImagemCabecalhoTermo();
             atualizarPreviewTermoEmTempoReal();
             document.getElementById("modalTermoPreview").classList.remove("hidden");
         }
