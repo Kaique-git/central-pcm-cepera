@@ -1769,6 +1769,28 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL: REPROVAR APROVAÇÃO PCM ==================== -->
+    <div id="modalReprovarAprovacaoAlm" role="dialog" aria-modal="true" hidden onclick="if(event.target===this) fecharModalAlm('modalReprovarAprovacaoAlm')" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[92] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+            <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                    <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase">Reprovação PCM</span>
+                    <h3 class="text-base font-black text-slate-900 mt-1">Confirmar reprovação da solicitação</h3>
+                </div>
+                <button type="button" onclick="fecharModalAlm('modalReprovarAprovacaoAlm')" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 font-black">✕</button>
+            </div>
+            <div id="reprovarAprovacaoResumoAlm" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1"></div>
+            <div class="space-y-1.5">
+                <label for="reprovarAprovacaoMotivoInput" class="block text-[11px] font-extrabold uppercase tracking-wide text-slate-600">Motivo da Reprovação</label>
+                <textarea id="reprovarAprovacaoMotivoInput" rows="3" placeholder="Descreva o motivo da reprovação (ex: especificação incorreta, duplicidade, sem orçamento)..." class="w-full rounded-2xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-800 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 outline-none resize-none"></textarea>
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+                <button type="button" onclick="fecharModalAlm('modalReprovarAprovacaoAlm')" class="btn-touch flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs py-2.5 justify-center">Cancelar</button>
+                <button type="button" onclick="confirmarReprovarAprovacaoAlm()" class="btn-touch flex-1 bg-rose-600 hover:bg-rose-700 text-white text-xs py-2.5 justify-center">Confirmar Reprovação</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== MODAL: ZOOM DE FOTO DA PEÇA ==================== -->
     <div id="modalZoomFotoPeca" role="dialog" aria-modal="true" hidden onclick="if(event.target===this) fecharModalAlm('modalZoomFotoPeca')" class="hidden fixed inset-0 bg-slate-900/75 z-[95] flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-xl rounded-3xl p-4 shadow-2xl space-y-3">
@@ -6036,7 +6058,19 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             }).join("");
         };
 
-        window.decidirAprovacaoAlm = async (apId, aprovar) => {
+        let pendingReprovacaoApId = null;
+
+        window.confirmarReprovarAprovacaoAlm = async () => {
+            if (!pendingReprovacaoApId) return;
+            const apId = pendingReprovacaoApId;
+            const inp = document.getElementById("reprovarAprovacaoMotivoInput");
+            const motivo = (inp?.value || "").trim() || "Reprovado pelo PCM";
+            pendingReprovacaoApId = null;
+            fecharModalAlm("modalReprovarAprovacaoAlm");
+            await window.decidirAprovacaoAlm(apId, false, motivo);
+        };
+
+        window.decidirAprovacaoAlm = async (apId, aprovar, motivoFornecido = null) => {
             if (!isAdminRole(usuarioLogado?.role) && !usuarioLogado?.isMaster) {
                 showToast("Somente Admin/PCM pode aprovar ou reprovar pendências.", "error");
                 return;
@@ -6047,9 +6081,24 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
 
             let motivoRep = "";
             if (!aprovar) {
-                motivoRep = window.prompt("Informe o motivo da reprovação:");
-                if (motivoRep === null) return;
-                motivoRep = motivoRep.trim() || "Reprovado pelo PCM";
+                if (motivoFornecido === null) {
+                    pendingReprovacaoApId = apId;
+                    const resumoEl = document.getElementById("reprovarAprovacaoResumoAlm");
+                    if (resumoEl) {
+                        const tipoLabel = ap.tipo === "NOVO_CADASTRO" ? "Novo Cadastro" : ap.tipo === "VALIDACAO_SC" ? "Validação de S.C." : "Alteração Mín/Máx";
+                        resumoEl.innerHTML = `
+                            <div class="font-bold text-slate-800">${escapeHtml(tipoLabel)}</div>
+                            <div class="text-slate-600">${escapeHtml(ap.titulo || ap.codigo || ap.sc_id || "-")}</div>
+                            ${ap.solicitante ? `<div class="text-[11px] text-slate-500">Solicitante: ${escapeHtml(ap.solicitante)}</div>` : ""}
+                        `;
+                    }
+                    const inp = document.getElementById("reprovarAprovacaoMotivoInput");
+                    if (inp) inp.value = "";
+                    abrirModalAlm("modalReprovarAprovacaoAlm");
+                    setTimeout(() => inp?.focus(), 60);
+                    return;
+                }
+                motivoRep = String(motivoFornecido).trim() || "Reprovado pelo PCM";
             }
 
             const agora = new Date().toISOString();
