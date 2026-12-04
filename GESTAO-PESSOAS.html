@@ -793,7 +793,19 @@
             <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden min-h-0">
                 <!-- ESQUERDA: EDITOR DO RELATÓRIO -->
                 <div id="painelEditorTermo" class="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50/70 p-4 overflow-y-auto space-y-3">
-                    <div class="text-[11px] font-black uppercase tracking-wider text-violet-800">Campos Editáveis do Relatório</div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-black uppercase tracking-wider text-violet-800">Campos Editáveis do Relatório</span>
+                        <button type="button" onclick="salvarPerfilPadraoTermo()" class="px-2.5 py-1 rounded-lg bg-violet-100 hover:bg-violet-200 text-violet-900 border border-violet-300 text-[10px] font-extrabold" title="Salva estas opções como padrão para os próximos termos">Salvar Perfil Padrão</button>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1.5">
+                        <div class="text-[10px] font-extrabold uppercase text-slate-500">O que exibir no Cabeçalho / Tabela</div>
+                        <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold text-slate-700">
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkTermoEmitidoEm" checked onchange="atualizarPreviewTermoEmTempoReal()"><span>Emitido em</span></label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkTermoDotacao" checked onchange="atualizarPreviewTermoEmTempoReal()"><span>Dotação / Recip.</span></label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkTermoHorario" checked onchange="atualizarPreviewTermoEmTempoReal()"><span>Horário / Turno</span></label>
+                            <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="chkTermoColCaixa" checked onchange="atualizarPreviewTermoEmTempoReal()"><span>Col. Nº Caixa</span></label>
+                        </div>
+                    </div>
                     <div>
                         <label for="edTermoTitulo" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Título do Documento</label>
                         <input type="text" id="edTermoTitulo" oninput="atualizarPreviewTermoEmTempoReal()" class="input-gp text-xs">
@@ -3257,14 +3269,43 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
         };
 
         // ================= EDITOR + PRÉ-VISUALIZAÇÃO DO TERMO A4 =================
+        function lerPerfilPadraoTermo() {
+            try {
+                const raw = localStorage.getItem("cepera_termo_perfil_padrao_v1");
+                if (raw) return JSON.parse(raw);
+            } catch (_) {}
+            return { exibir_emitido_em: true, exibir_dotacao: true, exibir_horario: true, exibir_col_caixa: true };
+        }
+
+        window.salvarPerfilPadraoTermo = () => {
+            const perfil = {
+                exibir_emitido_em: Boolean(document.getElementById("chkTermoEmitidoEm")?.checked),
+                exibir_dotacao: Boolean(document.getElementById("chkTermoDotacao")?.checked),
+                exibir_horario: Boolean(document.getElementById("chkTermoHorario")?.checked),
+                exibir_col_caixa: Boolean(document.getElementById("chkTermoColCaixa")?.checked),
+                titulo_relatorio: document.getElementById("edTermoTitulo")?.value || TITULO_PADRAO_TERMO,
+                subtitulo_relatorio: document.getElementById("edTermoSubtitulo")?.value || SUBTITULO_PADRAO_TERMO,
+                texto_declaracao: document.getElementById("edTermoDeclaracao")?.value || DECLARACAO_PADRAO_TERMO
+            };
+            try {
+                localStorage.setItem("cepera_termo_perfil_padrao_v1", JSON.stringify(perfil));
+                showToast("Perfil padrão do Termo salvo! Os próximos termos usarão esta configuração.", "success");
+            } catch (_) {}
+        };
+
         function montarHtmlTermoA4(t) {
+            const showEmitido = t.exibir_emitido_em !== false;
+            const showDotacao = t.exibir_dotacao !== false;
+            const showHorario = t.exibir_horario !== false;
+            const showColCaixa = t.exibir_col_caixa !== false;
+
             const itensRows = (t.itens || []).map((it, i) => `
                 <tr>
                     <td style="border:1px solid #cbd5e1; padding:7px 8px; text-align:center; font-weight:700;">${i + 1}</td>
                     <td style="border:1px solid #cbd5e1; padding:7px 8px; font-family:monospace; font-weight:800;">${escapeHtml(it.codigo)}</td>
                     <td style="border:1px solid #cbd5e1; padding:7px 8px; font-weight:700;">${escapeHtml(it.titulo)}</td>
                     <td style="border:1px solid #cbd5e1; padding:7px 8px; text-align:center; font-weight:800;">${Number(it.quantidade || 1)} ${escapeHtml(it.unidade || "UN")}</td>
-                    <td style="border:1px solid #cbd5e1; padding:7px 8px;">${escapeHtml(it.patrimonio || "-")}</td>
+                    ${showColCaixa ? `<td style="border:1px solid #cbd5e1; padding:7px 8px;">${escapeHtml(it.patrimonio || "-")}</td>` : ""}
                 </tr>
             `).join("");
 
@@ -3288,15 +3329,15 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                         <div style="text-align:right; flex-shrink:0;">
                             <div style="font-size:13px; font-weight:900; font-family:monospace; color:#4c1d95;">${escapeHtml(t.numero_termo || t.id)}</div>
                             <div style="font-size:10.5px; font-weight:800; color:#0f172a;">USO INDIVIDUAL DIÁRIO</div>
-                            <div style="font-size:10.5px; color:#475569; font-weight:600;">Emitido em: ${formatDataHora(t.criado_em)}</div>
+                            ${showEmitido ? `<div style="font-size:10.5px; color:#475569; font-weight:600;">Emitido em: ${formatDataHora(t.criado_em)}</div>` : ""}
                         </div>
                     </div>
 
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:12px 14px; margin-bottom:16px; font-size:12px;">
                         <div><span style="color:#64748b; font-weight:700;">Manutentor Titular:</span> <strong>${escapeHtml(t.funcionario_nome)}</strong></div>
-                        <div><span style="color:#64748b; font-weight:700;">Dotação / Recipiente:</span> <strong>${escapeHtml(modalRecipiente)} (${escapeHtml(t.funcionario_equipe || "-")})</strong></div>
+                        ${showDotacao ? `<div><span style="color:#64748b; font-weight:700;">Dotação / Recipiente:</span> <strong>${escapeHtml(modalRecipiente)} (${escapeHtml(t.funcionario_equipe || "-")})</strong></div>` : ""}
                         <div><span style="color:#64748b; font-weight:700;">Função:</span> <strong>${escapeHtml(t.funcionario_funcao || "-")}</strong></div>
-                        <div><span style="color:#64748b; font-weight:700;">Horário / Turno:</span> <strong>${escapeHtml(t.funcionario_horario || "-")}</strong></div>
+                        ${showHorario ? `<div><span style="color:#64748b; font-weight:700;">Horário / Turno:</span> <strong>${escapeHtml(t.funcionario_horario || "-")}</strong></div>` : ""}
                         <div><span style="color:#64748b; font-weight:700;">Responsável Entrega:</span> <strong>${escapeHtml(respNome)}</strong></div>
                         <div><span style="color:#64748b; font-weight:700;">Cargo Responsável:</span> <strong>${escapeHtml(respCargo)}</strong></div>
                     </div>
@@ -3310,7 +3351,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                                 <th style="border:1px solid #cbd5e1; padding:7px 8px; width:115px; text-align:left;">Cód. Cepêra</th>
                                 <th style="border:1px solid #cbd5e1; padding:7px 8px; text-align:left;">Ferramenta / Instrumento Entregue para Caixa/Bolsa</th>
                                 <th style="border:1px solid #cbd5e1; padding:7px 8px; width:75px; text-align:center;">Qtd</th>
-                                <th style="border:1px solid #cbd5e1; padding:7px 8px; width:130px; text-align:left;">Nº Caixa / Obs</th>
+                                ${showColCaixa ? `<th style="border:1px solid #cbd5e1; padding:7px 8px; width:130px; text-align:left;">Nº Caixa / Obs</th>` : ""}
                             </tr>
                         </thead>
                         <tbody>${itensRows}</tbody>
@@ -3338,19 +3379,30 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
         }
 
         function abrirPreviewTermoObj(t) {
+            const perfil = lerPerfilPadraoTermo();
             termoAtualEditando = JSON.parse(JSON.stringify(t));
+            termoAtualEditando.exibir_emitido_em = t.exibir_emitido_em ?? perfil.exibir_emitido_em ?? true;
+            termoAtualEditando.exibir_dotacao = t.exibir_dotacao ?? perfil.exibir_dotacao ?? true;
+            termoAtualEditando.exibir_horario = t.exibir_horario ?? perfil.exibir_horario ?? true;
+            termoAtualEditando.exibir_col_caixa = t.exibir_col_caixa ?? perfil.exibir_col_caixa ?? true;
+
             document.getElementById("modalTermoTitulo").textContent = `Termo ${t.numero_termo || t.id} — ${t.funcionario_nome}`;
             const btnCaixa = document.getElementById("btnVerCaixa3dNoTermo");
             if (btnCaixa) btnCaixa.classList.toggle("hidden", !t.funcionario_id);
 
-            document.getElementById("edTermoTitulo").value = t.titulo_relatorio || TITULO_PADRAO_TERMO;
-            document.getElementById("edTermoSubtitulo").value = t.subtitulo_relatorio || SUBTITULO_PADRAO_TERMO;
+            document.getElementById("chkTermoEmitidoEm").checked = termoAtualEditando.exibir_emitido_em !== false;
+            document.getElementById("chkTermoDotacao").checked = termoAtualEditando.exibir_dotacao !== false;
+            document.getElementById("chkTermoHorario").checked = termoAtualEditando.exibir_horario !== false;
+            document.getElementById("chkTermoColCaixa").checked = termoAtualEditando.exibir_col_caixa !== false;
+
+            document.getElementById("edTermoTitulo").value = t.titulo_relatorio || perfil.titulo_relatorio || TITULO_PADRAO_TERMO;
+            document.getElementById("edTermoSubtitulo").value = t.subtitulo_relatorio || perfil.subtitulo_relatorio || SUBTITULO_PADRAO_TERMO;
             document.getElementById("edTermoRespNome").value = t.entregue_por || usuarioLogado?.nome || "";
             document.getElementById("edTermoRespCargo").value = t.entregue_por_cargo || "Responsável pela Entrega";
             document.getElementById("edTermoColabNome").value = t.funcionario_nome || "";
             document.getElementById("edTermoColabFuncao").value = t.funcionario_funcao || "";
             document.getElementById("edTermoColabEquipe").value = t.funcionario_equipe || "";
-            document.getElementById("edTermoDeclaracao").value = t.texto_declaracao || DECLARACAO_PADRAO_TERMO;
+            document.getElementById("edTermoDeclaracao").value = t.texto_declaracao || perfil.texto_declaracao || DECLARACAO_PADRAO_TERMO;
             document.getElementById("edTermoObs").value = t.observacoes || "";
 
             atualizarPreviewTermoEmTempoReal();
@@ -3359,6 +3411,10 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
 
         window.atualizarPreviewTermoEmTempoReal = () => {
             if (!termoAtualEditando) return;
+            termoAtualEditando.exibir_emitido_em = Boolean(document.getElementById("chkTermoEmitidoEm")?.checked);
+            termoAtualEditando.exibir_dotacao = Boolean(document.getElementById("chkTermoDotacao")?.checked);
+            termoAtualEditando.exibir_horario = Boolean(document.getElementById("chkTermoHorario")?.checked);
+            termoAtualEditando.exibir_col_caixa = Boolean(document.getElementById("chkTermoColCaixa")?.checked);
             termoAtualEditando.titulo_relatorio = document.getElementById("edTermoTitulo").value;
             termoAtualEditando.subtitulo_relatorio = document.getElementById("edTermoSubtitulo").value;
             termoAtualEditando.entregue_por = document.getElementById("edTermoRespNome").value;
