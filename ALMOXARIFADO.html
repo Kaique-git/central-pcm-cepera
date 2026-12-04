@@ -8547,18 +8547,37 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             }
 
             let portalReadyAlmEnviado = false;
-            function notificarPortalProntoAlm(statusTxt = "Almoxarifado sincronizado!") {
+            const cloudStreamsRequired = ["estoque", "pedidos", "func", "layout3d", "governanca"];
+            const cloudStreamsReady = new Set();
+            function marcarStreamNuvemPronto(chave) {
+                if (!chave) return;
+                cloudStreamsReady.add(chave);
+                try {
+                    if (window.parent && window.parent !== window && !portalReadyAlmEnviado) {
+                        window.parent.postMessage({
+                            type: "CEPERA_APP_SYNC_STATUS",
+                            loaded: cloudStreamsReady.size,
+                            total: cloudStreamsRequired.length,
+                            text: `Conectando à nuvem (${cloudStreamsReady.size}/${cloudStreamsRequired.length})...`
+                        }, "*");
+                    }
+                } catch (_) {}
+                if (cloudStreamsRequired.every(k => cloudStreamsReady.has(k))) {
+                    notificarPortalProntoAlm("Almoxarifado conectado à nuvem!");
+                }
+            }
+            function notificarPortalProntoAlm(statusTxt = "Almoxarifado conectado à nuvem!") {
                 if (portalReadyAlmEnviado) return;
                 portalReadyAlmEnviado = true;
                 try {
                     if (window.parent && window.parent !== window) {
-                        window.parent.postMessage({ type: "CEPERA_APP_SYNC_STATUS", loaded: 1, total: 1, text: statusTxt }, "*");
+                        window.parent.postMessage({ type: "CEPERA_APP_SYNC_STATUS", loaded: cloudStreamsRequired.length, total: cloudStreamsRequired.length, text: statusTxt }, "*");
                         window.parent.postMessage({ type: "CEPERA_APP_READY", appId: "almoxarifado" }, "*");
                     }
                 } catch (_) {}
             }
-            // Fallback de segurança para nunca travar em 92% mesmo em rede lenta/offline
-            setTimeout(() => notificarPortalProntoAlm("Almoxarifado pronto!"), 3500);
+            // Fallback de segurança apenas para rede totalmente offline (15s)
+            setTimeout(() => notificarPortalProntoAlm("Almoxarifado pronto!"), 15000);
 
             try { await signInAnonymously(auth); } catch (_) {}
 
@@ -8625,7 +8644,8 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                         marcarCacheMetricas3dDirty();
                         if (currentTab === "mapa3d") iniciarOuAtualizarMapa3d();
                     }
-                }, () => {});
+                    marcarStreamNuvemPronto("layout3d");
+                }, () => marcarStreamNuvemPronto("layout3d"));
 
                 onSnapshot(refGovernanca, snap => {
                     if (snap.exists()) {
@@ -8637,7 +8657,8 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                         atualizarUIUsuarioPermissoes();
                         if (currentTab === "admin") renderMatrizPermissoesAlm();
                     }
-                }, () => {});
+                    marcarStreamNuvemPronto("governanca");
+                }, () => marcarStreamNuvemPronto("governanca"));
 
                 onSnapshot(colLinhas, snap => {
                     linhasArvore = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -8649,7 +8670,8 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     funcionariosList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                     popularDatalists();
                     if (currentTab === "admin") renderMatrizPermissoesAlm();
-                }, () => {});
+                    marcarStreamNuvemPronto("func");
+                }, () => marcarStreamNuvemPronto("func"));
 
                 onSnapshot(colEstoque, snap => {
                     setSyncBadge(true);
@@ -8669,15 +8691,16 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     } else {
                         renderAbaAtual();
                     }
-                    notificarPortalProntoAlm("Almoxarifado sincronizado!");
-                }, () => { setSyncBadge(false); notificarPortalProntoAlm("Modo offline"); });
+                    marcarStreamNuvemPronto("estoque");
+                }, () => { setSyncBadge(false); marcarStreamNuvemPronto("estoque"); });
 
                 onSnapshot(colPedidos, snap => {
                     pedidosList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                         .sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
                     atualizarBadgesGlobais();
                     if (currentTab === "fila" || currentTab === "pedido" || currentTab === "estoque") renderAbaAtual();
-                }, () => {});
+                    marcarStreamNuvemPronto("pedidos");
+                }, () => marcarStreamNuvemPronto("pedidos"));
 
                 onSnapshot(colMovs, snap => {
                     movsList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
