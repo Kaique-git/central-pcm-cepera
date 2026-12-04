@@ -2777,7 +2777,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                                                 : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">Aguard. Assinatura</span>`;
                                             const qtdSubs = (it.substituicoes || []).length;
                                             const subTitle = qtdSubs ? it.substituicoes.map(s => `${formatDataCurta(s.data)}: ${s.motivo}${s.justificativa ? ` (${s.justificativa})` : ""}`).join(" | ") : "";
-                                            const subBadge = qtdSubs ? `<span title="${escapeHtml(subTitle)}" class="ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-sky-100 text-sky-800 cursor-help">Subst. ${qtdSubs}x</span>` : "";
+                                            const subBadge = qtdSubs ? `<button type="button" onclick="event.stopPropagation(); abrirHistoricoSubstituicoesItem('${escapeHtml(it.termo_id)}', ${it.item_idx})" class="ml-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-200 cursor-pointer">Subst. ${qtdSubs}x (Ver)</button>` : "";
                                             return `
                                                 <tr data-ficha-row="${idx}" onclick="selecionarItemCaixa3d(${idx})" class="hover:bg-violet-50/60 cursor-pointer ${idx === 0 ? "bg-violet-50" : ""}">
                                                     <td class="px-3 py-2.5 font-mono font-black text-slate-400">${idx + 1}</td>
@@ -3679,6 +3679,38 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             if (btn) btn.textContent = oculto ? "Mostrar 3D" : "Ocultar 3D";
             if (!oculto) agendarRenderCaixa3d();
             else pararAnimacaoCaixa3d();
+        };
+
+        window.abrirHistoricoSubstituicoesItem = (termoId, itemIdx) => {
+            const t = termos.find(x => x.id === termoId);
+            const it = t?.itens?.[itemIdx];
+            if (!t || !it) return;
+            const hist = Array.isArray(it.substituicoes) ? it.substituicoes : [];
+            document.getElementById("modalDevTitulo").textContent = `Histórico de Substituições (${hist.length}x) — ${it.codigo}`;
+            const body = document.getElementById("devolucaoBody");
+            body.innerHTML = `
+                <div class="p-3.5 rounded-xl bg-slate-900 text-white space-y-1">
+                    <div class="text-[10px] font-black uppercase tracking-wider text-sky-300">${escapeHtml(t.numero_termo || t.id)} • ${escapeHtml(t.funcionario_nome)}</div>
+                    <div class="text-xs font-black">${escapeHtml(it.titulo)}</div>
+                </div>
+                <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                    ${hist.length === 0 ? `<p class="text-xs text-slate-500 font-semibold text-center py-4">Nenhuma substituição registrada ainda.</p>` : hist.map((h, i) => `
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">Substituição #${i + 1} • ${escapeHtml(h.motivo)}</span>
+                                <span class="text-[10px] font-mono font-bold text-slate-500">${formatDataHora(h.data)}</span>
+                            </div>
+                            <p class="text-xs font-semibold text-slate-800">${escapeHtml(h.justificativa || "-")}</p>
+                            <p class="text-[10px] text-slate-500">Registrado por: <strong>${escapeHtml(h.responsavel || "PCM")}</strong></p>
+                        </div>
+                    `).join("")}
+                </div>
+                <div class="flex justify-between items-center gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="abrirModalSubstituirItem('${escapeHtml(t.id)}', ${itemIdx})" class="btn-gp bg-amber-600 hover:bg-amber-700 text-white text-xs">+ Nova Substituição</button>
+                    <button type="button" onclick="fecharModalGp('modalDevolucao')" class="btn-gp bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs">Fechar</button>
+                </div>
+            `;
+            document.getElementById("modalDevolucao").classList.remove("hidden");
         };
 
         window.abrirModalSubstituirItem = (termoId, itemIdx) => {

@@ -1750,6 +1750,25 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL: EXCLUIR MOVIMENTAÇÃO (COM OU SEM ESTORNO) ==================== -->
+    <div id="modalExcluirMovAlm" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[90] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+            <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                    <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold uppercase">Exclusão de Movimentação</span>
+                    <h3 class="text-base font-black text-slate-900 mt-1">Como deseja excluir este registro?</h3>
+                </div>
+                <button type="button" onclick="fecharModalAlm('modalExcluirMovAlm')" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 font-black">✕</button>
+            </div>
+            <div id="excluirMovResumoAlm" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1"></div>
+            <div class="space-y-2">
+                <button type="button" onclick="confirmarExclusaoMovAlm(true)" class="btn-touch w-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs py-2.5 justify-center">Excluir e Estornar Saldo para o Estoque</button>
+                <button type="button" onclick="confirmarExclusaoMovAlm(false)" class="btn-touch w-full bg-rose-600 hover:bg-rose-700 text-white text-xs py-2.5 justify-center">Excluir Apenas o Registro (Sem Mexer no Saldo)</button>
+                <button type="button" onclick="fecharModalAlm('modalExcluirMovAlm')" class="btn-touch w-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs py-2 justify-center">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== MODAL: ZOOM DE FOTO DA PEÇA ==================== -->
     <div id="modalZoomFotoPeca" role="dialog" aria-modal="true" hidden onclick="if(event.target===this) fecharModalAlm('modalZoomFotoPeca')" class="hidden fixed inset-0 bg-slate-900/75 z-[95] flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-xl rounded-3xl p-4 shadow-2xl space-y-3">
@@ -2124,7 +2143,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { initializeFirestore, collection, addDoc, setDoc, onSnapshot, doc, updateDoc, getDocs, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeFirestore, collection, addDoc, setDoc, onSnapshot, doc, updateDoc, deleteDoc, getDocs, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // ================= FIREBASE CONFIG (pcm-cepera) =================
         const firebaseConfig = {
@@ -4393,17 +4412,31 @@
                 </tr>`).join("");
         };
 
-        window.excluirMovimentacaoAlm = async (movId) => {
+        let movIdParaExcluir = "";
+        window.excluirMovimentacaoAlm = (movId) => {
             const m = movsList.find(x => x.id === movId);
             if (!m) return;
-            const estornar = window.confirm(
-                `Excluir movimentação ${m.tipo} (${m.quantidade}x ${m.codigo || m.titulo})?\n\n` +
-                `• Clique OK para EXCLUIR e ESTORNAR o saldo de volta para o estoque.\n` +
-                `• (Se não quiser mexer no saldo, use Cancelar e ajuste manualmente na ficha da peça.)`
-            );
-            if (!estornar) return;
+            movIdParaExcluir = movId;
+            const box = document.getElementById("excluirMovResumoAlm");
+            if (box) {
+                box.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-extrabold text-slate-900">${escapeHtml(m.tipo)}</span>
+                        <span class="font-mono font-black ${m.tipo === "SAIDA" ? "text-rose-700" : "text-emerald-700"}">${m.tipo === "SAIDA" ? "-" : "+"}${m.quantidade}</span>
+                    </div>
+                    <div class="font-bold text-slate-800">${escapeHtml(m.titulo || "(Sem título)")}</div>
+                    <div class="text-[11px] font-mono text-slate-500">Cód: ${escapeHtml(m.codigo || "—")} • ${formatarDataHoraBr(m.data_mov || m.criado_em)}</div>
+                    ${m.retirante_nome ? `<div class="text-[11px] text-slate-600">Retirante: <strong>${escapeHtml(m.retirante_nome)}</strong></div>` : ""}
+                `;
+            }
+            abrirModalAlm("modalExcluirMovAlm");
+        };
+
+        window.confirmarExclusaoMovAlm = async (estornar) => {
+            const m = movsList.find(x => x.id === movIdParaExcluir);
+            if (!m) return;
             try {
-                if (m.codigo && Number(m.quantidade || 0) > 0) {
+                if (estornar && m.codigo && Number(m.quantidade || 0) > 0) {
                     const it = estoqueByCode.get(m.codigo);
                     if (it) {
                         const qtdAtual = Number(it.qtd_atual || 0);
@@ -4416,11 +4449,13 @@
                         }
                     }
                 }
-                await deleteDoc(doc(colMovs, movId));
-                showToast("Movimentação excluída e saldo estornado no estoque!", "success");
+                await deleteDoc(doc(colMovs, movIdParaExcluir));
+                fecharModalAlm("modalExcluirMovAlm");
+                movIdParaExcluir = "";
+                showToast(estornar ? "Movimentação excluída e saldo estornado ao estoque!" : "Registro de movimentação excluído (saldo mantido)!", "success");
             } catch (err) {
                 console.error(err);
-                showToast("Erro ao excluir movimentação.", "error");
+                showToast("Erro ao excluir movimentação: " + (err?.message || "verifique as Regras Firestore"), "error");
             }
         };
         window.mudarPaginaMovs = (delta) => { movPaginaAtual = Math.max(1, movPaginaAtual + delta); renderTabelaMovimentacoes(); };
