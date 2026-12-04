@@ -902,11 +902,28 @@
                 </form>
             </div>
             <div id="masterPainelBodyGp" class="hidden p-5 space-y-4 overflow-y-auto">
+                <div class="p-3.5 rounded-xl bg-slate-900 text-white space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <p class="text-[10px] font-black uppercase tracking-wider text-emerald-400">Automação GitHub • 0 Leituras no Firestore</p>
+                            <h4 class="text-xs font-black">Publicar <code class="font-mono text-amber-300">sankhya_catalogo.json</code> direto no Repositório</h4>
+                        </div>
+                        <button type="button" id="btnPublicarGithubSankhyaGp" onclick="publicarJsonSankhyaGithubGp(false)" class="btn-gp bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] py-1.5 px-3">Publicar JSON no GitHub Agora</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                        <input type="password" id="githubPatSankhyaGp" placeholder="Cole seu GitHub Token (PAT) com permissão Contents: Read & Write..." class="sm:col-span-7 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono text-white placeholder-slate-400">
+                        <button type="button" onclick="salvarConfigGithubSankhyaGp()" class="sm:col-span-2 py-1.5 px-2.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-extrabold">Salvar Token</button>
+                        <label class="sm:col-span-3 flex items-center gap-1.5 text-[11px] font-bold text-slate-200 cursor-pointer">
+                            <input type="checkbox" id="chkAutoPushGithubSankhyaGp" checked onchange="salvarConfigGithubSankhyaGp()">
+                            <span>Auto-enviar ao importar CSV</span>
+                        </label>
+                    </div>
+                </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs">
                     <span class="font-bold text-amber-950">Modo Master Ativo: você pode excluir Termos de Responsabilidade emitidos por engano ou teste.</span>
                     <input type="text" id="filtroMasterTermosGp" oninput="renderListaMasterTermosGp()" placeholder="Filtrar termo ou manutentor..." class="input-gp w-auto min-w-[210px] py-1.5 text-xs">
                 </div>
-                <div id="listaMasterTermosGp" class="space-y-2 max-h-[52vh] overflow-y-auto pr-1"></div>
+                <div id="listaMasterTermosGp" class="space-y-2 max-h-[42vh] overflow-y-auto pr-1"></div>
             </div>
         </div>
     </div>
@@ -1587,6 +1604,9 @@
                 const { chunksGravados } = await publicarSankhyaNaNuvemGp(listaFinal, false);
                 indexarSankhyaGp(listaFinal);
                 showToast(`Sincronizado! +${novosCount} novos, ${atualizadosCount} atualizados (${chunksGravados} bloco(s) gravado(s) na nuvem).`, "success");
+                if (getGithubCfgSankhyaGp().token && getGithubCfgSankhyaGp().autoPush) {
+                    await publicarJsonSankhyaGithubGp(true);
+                }
                 if (abaAtual === "entrega") renderResultadosBuscaEntrega();
                 if (abaAtual === "ferramentas") renderTabelaBancoSankhyaGp();
             } catch (err) {
@@ -1626,13 +1646,103 @@
             }
         }
 
+        // ================= PUBLICAÇÃO AUTOMÁTICA JSON SANKHYA NO GITHUB =================
+        const GITHUB_REPO_SANKHYA = "Kaique-git/central-pcm-cepera";
+        const GITHUB_FILE_SANKHYA = "sankhya_catalogo.json";
+
+        function getGithubCfgSankhyaGp() {
+            try {
+                const raw = localStorage.getItem("cepera_github_sankhya_cfg");
+                if (raw) return JSON.parse(raw);
+            } catch (_) {}
+            return { token: "", autoPush: true };
+        }
+
+        window.salvarConfigGithubSankhyaGp = () => {
+            const token = document.getElementById("githubPatSankhyaGp")?.value.trim() || "";
+            const autoPush = Boolean(document.getElementById("chkAutoPushGithubSankhyaGp")?.checked);
+            try {
+                localStorage.setItem("cepera_github_sankhya_cfg", JSON.stringify({ token, autoPush }));
+                showToast(token ? "Token GitHub salvo neste navegador!" : "Preferência GitHub salva.", "success");
+            } catch (_) {}
+        };
+
+        window.publicarJsonSankhyaGithubGp = async (silencioso = false) => {
+            const cfg = getGithubCfgSankhyaGp();
+            const token = (document.getElementById("githubPatSankhyaGp")?.value.trim() || cfg.token || "").trim();
+            if (!token) {
+                if (!silencioso) showToast("Cole seu GitHub Token (PAT) acima e clique em Salvar Token.", "warn");
+                return false;
+            }
+            if (!sankhyaList.length) {
+                if (!silencioso) showToast("Nenhum item Sankhya carregado para publicar.", "warn");
+                return false;
+            }
+            const btn = document.getElementById("btnPublicarGithubSankhyaGp");
+            if (btn) btn.disabled = true;
+            try {
+                if (!silencioso) showToast(`Publicando ${sankhyaList.length.toLocaleString("pt-BR")} itens em ${GITHUB_FILE_SANKHYA} no GitHub...`, "info");
+                const apiUrl = `https://api.github.com/repos/${GITHUB_REPO_SANKHYA}/contents/${GITHUB_FILE_SANKHYA}`;
+                const headers = {
+                    "Authorization": `Bearer ${token}`,
+                    "Accept": "application/vnd.github+json",
+                    "Content-Type": "application/json"
+                };
+
+                let sha = "";
+                const getResp = await fetch(`${apiUrl}?ref=main`, { headers });
+                if (getResp.ok) {
+                    const meta = await getResp.json();
+                    sha = meta.sha || "";
+                } else if (getResp.status !== 404) {
+                    const errTxt = await getResp.text();
+                    throw new Error(`GitHub GET ${getResp.status}: ${errTxt.slice(0, 120)}`);
+                }
+
+                const payloadJson = JSON.stringify({
+                    versao: sankhyaLoadedVersao || `json_${Date.now().toString(36)}_${sankhyaList.length}`,
+                    atualizado_em: new Date().toISOString(),
+                    total: sankhyaList.length,
+                    itens: sankhyaList.map(x => [x.codigo, x.titulo, x.tipo_peca || "GERAL", x.unidade || "UN"])
+                });
+                const contentB64 = btoa(unescape(encodeURIComponent(payloadJson)));
+
+                const body = {
+                    message: `chore(sankhya): atualizar ${GITHUB_FILE_SANKHYA} (${sankhyaList.length} itens)`,
+                    content: contentB64,
+                    branch: "main"
+                };
+                if (sha) body.sha = sha;
+
+                const putResp = await fetch(apiUrl, { method: "PUT", headers, body: JSON.stringify(body) });
+                if (!putResp.ok) {
+                    const errTxt = await putResp.text();
+                    throw new Error(`GitHub PUT ${putResp.status}: ${errTxt.slice(0, 140)}`);
+                }
+                showToast(`sankhya_catalogo.json (${sankhyaList.length.toLocaleString("pt-BR")} itens) publicado direto no GitHub!`, "success");
+                return true;
+            } catch (err) {
+                console.error("Erro GitHub Sankhya:", err);
+                showToast(`Falha ao publicar no GitHub: ${err.message}`, "error");
+                return false;
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        };
+
         window.abrirMenuMasterGp = () => {
             const ativo = isMasterAtivoGp();
             document.getElementById("masterAuthBoxGp")?.classList.toggle("hidden", ativo);
             document.getElementById("masterPainelBodyGp")?.classList.toggle("hidden", !ativo);
             document.getElementById("btnTravarMasterGp")?.classList.toggle("hidden", !ativo);
-            if (ativo) renderListaMasterTermosGp();
-            else {
+            if (ativo) {
+                const cfg = getGithubCfgSankhyaGp();
+                const inpTok = document.getElementById("githubPatSankhyaGp");
+                const chkAuto = document.getElementById("chkAutoPushGithubSankhyaGp");
+                if (inpTok && !inpTok.value) inpTok.value = cfg.token || "";
+                if (chkAuto) chkAuto.checked = cfg.autoPush !== false;
+                renderListaMasterTermosGp();
+            } else {
                 const inp = document.getElementById("masterPassGpInput");
                 if (inp) { inp.value = ""; setTimeout(() => inp.focus(), 60); }
             }
