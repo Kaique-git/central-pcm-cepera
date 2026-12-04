@@ -1700,7 +1700,8 @@
                     <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                         <label class="block text-[10px] font-extrabold uppercase text-slate-600">Máquinas Vinculadas (Sobressalente)</label>
                         <div class="flex gap-1.5">
-                            <select id="pecaAddMaquinaSel" class="input-clean py-1.5 text-xs font-bold flex-1"></select>
+                            <input type="text" id="pecaAddMaquinaSel" list="datalistMaquinasAlm" class="input-clean py-1.5 text-xs font-bold flex-1" placeholder="Selecione ou digite a máquina...">
+                            <datalist id="datalistMaquinasAlm"></datalist>
                             <button type="button" onclick="adicionarMaquinaVinculadaPeca()" class="btn-touch bg-slate-900 text-white text-[11px] py-1.5 px-3">+ Add</button>
                         </div>
                         <div id="pecaMaquinasChips" class="flex flex-wrap gap-1.5"></div>
@@ -4381,10 +4382,46 @@
                         ${m.empresa_terceira ? `<div class="text-[10px] font-extrabold text-indigo-700">${escapeHtml(m.empresa_terceira)}</div>` : ""}
                     </td>
                     <td class="py-2 px-3 text-[11px] font-medium text-slate-600">
-                        <div>${escapeHtml(m.almoxarife_nome || "—")}</div>
-                        ${m.justificativa ? `<div class="text-[10px] font-bold ${m.ocorrencia_saldo_negativo ? "text-rose-700" : "text-slate-500"}">${escapeHtml(m.justificativa)}</div>` : ""}
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div>${escapeHtml(m.almoxarife_nome || "—")}</div>
+                                ${m.justificativa ? `<div class="text-[10px] font-bold ${m.ocorrencia_saldo_negativo ? "text-rose-700" : "text-slate-500"}">${escapeHtml(m.justificativa)}</div>` : ""}
+                            </div>
+                            ${(isAdminRole(usuarioLogado?.role) || isAdminMasterAtivo()) ? `<button type="button" onclick="excluirMovimentacaoAlm('${escapeHtml(m.id)}')" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold shrink-0" title="Excluir movimentação (com opção de estornar saldo)">Excluir</button>` : ""}
+                        </div>
                     </td>
                 </tr>`).join("");
+        };
+
+        window.excluirMovimentacaoAlm = async (movId) => {
+            const m = movsList.find(x => x.id === movId);
+            if (!m) return;
+            const estornar = window.confirm(
+                `Excluir movimentação ${m.tipo} (${m.quantidade}x ${m.codigo || m.titulo})?\n\n` +
+                `• Clique OK para EXCLUIR e ESTORNAR o saldo de volta para o estoque.\n` +
+                `• (Se não quiser mexer no saldo, use Cancelar e ajuste manualmente na ficha da peça.)`
+            );
+            if (!estornar) return;
+            try {
+                if (m.codigo && Number(m.quantidade || 0) > 0) {
+                    const it = estoqueByCode.get(m.codigo);
+                    if (it) {
+                        const qtdAtual = Number(it.qtd_atual || 0);
+                        const delta = m.tipo === "SAIDA" ? Number(m.quantidade) : (m.tipo === "ENTRADA" || m.tipo === "DEVOLUCAO" ? -Number(m.quantidade) : 0);
+                        if (delta !== 0) {
+                            await updateDoc(doc(colEstoque, m.codigo), {
+                                qtd_atual: qtdAtual + delta,
+                                atualizado_em: new Date().toISOString()
+                            });
+                        }
+                    }
+                }
+                await deleteDoc(doc(colMovs, movId));
+                showToast("Movimentação excluída e saldo estornado no estoque!", "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao excluir movimentação.", "error");
+            }
         };
         window.mudarPaginaMovs = (delta) => { movPaginaAtual = Math.max(1, movPaginaAtual + delta); renderTabelaMovimentacoes(); };
 
@@ -8893,6 +8930,28 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
 
             setInterval(() => { verificarAgendamentoRelatorioAlm(); }, 60000);
         }
+
+        document.addEventListener("keydown", (e) => {
+            const tag = document.activeElement?.tagName;
+            const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" || (e.key === "/" && !inInput)) {
+                e.preventDefault();
+                const mapBusca = {
+                    pedido: "pedBuscaPeca",
+                    estoque: "estBuscaInput",
+                    mapa3d: "mapa3dBuscaPeca",
+                    movs: "movBuscaInput",
+                    sankhya: "sankhyaBuscaInput",
+                    compras: "mmBuscaInput"
+                };
+                document.getElementById(mapBusca[currentTab])?.focus();
+            } else if (e.altKey && e.key >= "1" && e.key <= "9") {
+                e.preventDefault();
+                const tabs = ["pedido", "fila", "estoque", "mapa3d", "inventario", "compras", "aprovacoes", "sankhya", "movs"];
+                const alvo = tabs[Number(e.key) - 1];
+                if (alvo) window.switchAlmTab(alvo);
+            }
+        });
 
         iniciarAlmoxarifado();
     </script>
