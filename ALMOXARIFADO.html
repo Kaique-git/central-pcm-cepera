@@ -901,7 +901,7 @@
                             <button type="button" onclick="desfazerEdicao3d()" class="btn-touch bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[11px] py-1.5 px-2.5" title="Desfazer última ação (Ctrl+Z)">Desfazer</button>
                             <button type="button" onclick="aplicarModeloCepera3d()" class="btn-touch bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-[11px] py-1.5 px-3" title="Gera galpão base com mezanino, escada, quartinho de lubrificantes e balcão">Modelo Base Cepêra</button>
                             <button type="button" onclick="autoMapearLayoutDoEstoque()" class="btn-touch bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[11px] py-1.5 px-3">Auto-Organizar Estantes</button>
-                            <button type="button" id="btnSalvarLayout3d" onclick="salvarLayout3dNuvem()" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] py-1.5 px-3.5 shadow-2xs">Salvar Planta 3D na Nuvem</button>
+                            <button type="button" id="btnSalvarLayout3d" onclick="salvarLayout3dNuvem()" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] py-1.5 px-3.5 shadow-2xs">Salvar Novo Padrão 3D na Nuvem</button>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-indigo-200/70">
@@ -1414,6 +1414,21 @@
                     </div>
                     <div id="listaHistNotifAlm" class="space-y-1.5 text-[11px] max-h-[180px] overflow-y-auto"></div>
                 </div>
+            </div>
+            <!-- GESTÃO DE ÁREAS OFICIAIS & LOCALIZAÇÕES (ADMIN MASTER) -->
+            <div class="glass-card rounded-3xl p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                    <div>
+                        <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-extrabold uppercase">Admin Master • Estrutura</span>
+                        <h3 class="text-sm font-black text-slate-900 mt-1">4. Gestão de Áreas Oficiais &amp; Localizações</h3>
+                        <p class="text-xs font-semibold text-slate-500">Visualize quantas peças e estantes 3D pertencem a cada área, crie novas localizações ou renomeie as existentes.</p>
+                    </div>
+                    <form onsubmit="criarNovaAreaAdminMaster(event)" class="flex flex-wrap items-center gap-2">
+                        <input type="text" id="novaAreaNomeMaster" required placeholder="Ex: ÁREA 7 - USINAGEM" class="input-clean py-1.5 text-xs font-bold uppercase w-56">
+                        <button type="submit" class="btn-touch bg-indigo-600 hover:bg-indigo-700 text-white text-xs py-1.5 px-3">+ Criar Nova Área</button>
+                    </form>
+                </div>
+                <div id="gridAreasAdminMaster" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
             </div>
         </section>
     </main>
@@ -2183,7 +2198,8 @@
         };
 
         // ================= CONSTANTES OFICIAIS & GOVERNANÇA =================
-        const AREAS_OFICIAIS = [
+        const refAreasOficiais = doc(db, "alm_config", "areas_oficiais");
+        let AREAS_OFICIAIS = [
             "ÁREA 1 - GERAL",
             "ÁREA 2 - LUBRIFICANTES",
             "ÁREA 3 - ELETROELETRÔNICOS",
@@ -2715,7 +2731,7 @@
                 else if (movsSubTab === "sobressalentes") renderSobressalentesMaquina();
                 else renderTabelaMovimentacoes();
             }
-            else if (currentTab === "admin") { renderMatrizPermissoesAlm(); renderCentralNotifAlm(); }
+            else if (currentTab === "admin") { renderMatrizPermissoesAlm(); renderCentralNotifAlm(); renderAreasAdminMaster(); }
         }
 
         window.toggleModoTotemBalcao = () => {
@@ -5013,6 +5029,83 @@
             }
         };
 
+        window.renderAreasAdminMaster = () => {
+            const grid = document.getElementById("gridAreasAdminMaster");
+            if (!grid) return;
+            const masterOn = isAdminMasterAtivo();
+            grid.innerHTML = AREAS_OFICIAIS.map((areaNome, idx) => {
+                const pecasCount = estoqueList.filter(it => String(it.area || "") === areaNome).length;
+                const estantesList = layout3dEstantes.filter(e => String(e.area || "") === areaNome);
+                const cor = CORES_AREA_3D[areaNome]?.top || "#6366f1";
+                return `
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between gap-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-3.5 h-3.5 rounded-md shrink-0 border border-slate-300" style="background:${cor}"></span>
+                                <span class="text-xs font-black text-slate-900 truncate">${escapeHtml(areaNome)}</span>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 shrink-0">${pecasCount} peça(s)</span>
+                        </div>
+                        <div class="text-[11px] font-semibold text-slate-500">
+                            ${estantesList.length ? `${estantesList.length} estante(s) 3D: ${estantesList.map(e => escapeHtml(e.label || e.rua)).slice(0, 4).join(", ")}${estantesList.length > 4 ? "..." : ""}` : "Nenhuma estante 3D vinculada ainda."}
+                        </div>
+                        <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-200/70">
+                            ${masterOn ? `<button type="button" onclick="renomearAreaAdminMaster(${idx})" class="px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold">Editar Nome</button>` : `<span class="text-[10px] font-bold text-slate-400">Desbloqueie Admin Master p/ editar</span>`}
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        };
+
+        window.criarNovaAreaAdminMaster = async (ev) => {
+            ev.preventDefault();
+            if (!isAdminMasterAtivo()) {
+                showToast("Desbloqueie o Admin Master acima para criar novas áreas.", "warn");
+                return;
+            }
+            const inp = document.getElementById("novaAreaNomeMaster");
+            const nome = String(inp?.value || "").trim().toUpperCase();
+            if (!nome) return;
+            if (AREAS_OFICIAIS.includes(nome)) {
+                showToast("Esta área já existe.", "warn");
+                return;
+            }
+            AREAS_OFICIAIS = [...AREAS_OFICIAIS, nome];
+            try {
+                await setDoc(refAreasOficiais, { lista: AREAS_OFICIAIS, atualizado_em: new Date().toISOString() }, { merge: true });
+                if (inp) inp.value = "";
+                popularSelectsAreas();
+                renderAreasAdminMaster();
+                showToast(`Área "${nome}" criada e salva na nuvem!`, "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao salvar nova área na nuvem.", "error");
+            }
+        };
+
+        window.renomearAreaAdminMaster = async (idx) => {
+            if (!isAdminMasterAtivo()) {
+                showToast("Desbloqueie o Admin Master acima para editar áreas.", "warn");
+                return;
+            }
+            const atual = AREAS_OFICIAIS[idx];
+            if (!atual) return;
+            const novo = window.prompt("Novo nome oficial para a área:", atual);
+            const novoNorm = String(novo || "").trim().toUpperCase();
+            if (!novoNorm || novoNorm === atual) return;
+            AREAS_OFICIAIS[idx] = novoNorm;
+            layout3dEstantes.forEach(e => { if (e.area === atual) e.area = novoNorm; });
+            try {
+                await setDoc(refAreasOficiais, { lista: AREAS_OFICIAIS, atualizado_em: new Date().toISOString() }, { merge: true });
+                popularSelectsAreas();
+                renderAreasAdminMaster();
+                showToast(`Área renomeada para "${novoNorm}"!`, "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao renomear área na nuvem.", "error");
+            }
+        };
+
         // ================= GOVERNANÇA GRANULAR & ADMIN MASTER =================
         window.abrirModalMasterAlm = () => {
             if (isAdminMasterAtivo()) {
@@ -7012,7 +7105,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     if (bb) {
                         if (mapa3dEditorAtivo || s.type === "DESK" || s.type === "CABINET") {
                             if (s.type === "MEZZANINE") {
-                                mapa3dHitBoxes.push({ id: s.id, kind: "estrutura", prio: 1, minX: bb.topCenter.x - 58, maxX: bb.topCenter.x + 58, minY: bb.topCenter.y - 24, maxY: bb.topCenter.y + 8 });
+                                mapa3dHitBoxes.push({ id: s.id, kind: "estrutura", prio: 1, minX: bb.minX, maxX: bb.maxX, minY: bb.minY, maxY: bb.maxY });
                             } else {
                                 const prio = s.type === "WALL" ? 2 : 3;
                                 mapa3dHitBoxes.push({ id: s.id, kind: "estrutura", prio, minX: bb.minX, maxX: bb.maxX, minY: bb.minY, maxY: bb.maxY });
@@ -8601,7 +8694,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             }
 
             let portalReadyAlmEnviado = false;
-            const cloudStreamsRequired = ["estoque", "pedidos", "func", "layout3d", "governanca"];
+            const cloudStreamsRequired = ["estoque", "pedidos", "func", "layout3d", "governanca", "movs", "scs"];
             const cloudStreamsReady = new Set();
             function marcarStreamNuvemPronto(chave) {
                 if (!chave) return;
@@ -8762,13 +8855,24 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     marcarCacheMetricas3dDirty();
                     if (currentTab === "movs") renderAbaAtual();
                     else if (currentTab === "mapa3d") renderMapa3dFrame(performance.now());
-                }, () => {});
+                    marcarStreamNuvemPronto("movs");
+                }, () => marcarStreamNuvemPronto("movs"));
 
                 onSnapshot(colScs, snap => {
                     scsList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                         .sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
                     atualizarBadgesGlobais();
                     if (currentTab === "compras" || currentTab === "aprovacoes") renderAbaAtual();
+                    marcarStreamNuvemPronto("scs");
+                }, () => marcarStreamNuvemPronto("scs"));
+
+                onSnapshot(refAreasOficiais, snap => {
+                    if (snap.exists() && Array.isArray(snap.data()?.lista) && snap.data().lista.length) {
+                        AREAS_OFICIAIS = snap.data().lista.map(x => String(x || "").trim()).filter(Boolean);
+                        popularSelectsAreas();
+                        renderLegendaMapa3d();
+                        if (typeof renderAreasAdminMaster === "function" && currentTab === "admin") renderAreasAdminMaster();
+                    }
                 }, () => {});
 
                 onSnapshot(colAprovacoes, snap => {

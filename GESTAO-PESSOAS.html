@@ -4093,7 +4093,34 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
         async function iniciarGestaoPessoas() {
             detectarUsuarioLogado();
             atualizarBadgeMasterGp();
-            setTimeout(() => notificarPortalProntoGp("Gestão de Pessoas carregada"), 2500);
+
+            const gpStreamsRequired = ["func", "ferramentas", "termos", "alm_estoque"];
+            const gpStreamsReady = new Set();
+            let gpReadySent = false;
+            function marcarStreamGpPronto(chave) {
+                if (chave) gpStreamsReady.add(chave);
+                try {
+                    if (window.parent && window.parent !== window && !gpReadySent) {
+                        window.parent.postMessage({
+                            type: "CEPERA_APP_SYNC_STATUS",
+                            app: "gestao_pessoas",
+                            loaded: gpStreamsReady.size,
+                            total: gpStreamsRequired.length,
+                            message: `Conectando à nuvem (${gpStreamsReady.size}/${gpStreamsRequired.length})...`
+                        }, "*");
+                    }
+                } catch (_) {}
+                if (!gpReadySent && gpStreamsRequired.every(k => gpStreamsReady.has(k))) {
+                    gpReadySent = true;
+                    notificarPortalProntoGp("Gestão de Pessoas 100% sincronizada!");
+                }
+            }
+            setTimeout(() => {
+                if (!gpReadySent) {
+                    gpReadySent = true;
+                    notificarPortalProntoGp("Gestão de Pessoas carregada");
+                }
+            }, 15000);
 
             try {
                 await signInAnonymously(auth);
@@ -4120,12 +4147,12 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             onSnapshot(colFunc, (snap) => {
                 funcionarios = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 atualizarBadgeSync(true, "Sincronizado");
-                notificarPortalProntoGp("Gestão de Pessoas sincronizada");
+                marcarStreamGpPronto("func");
                 agendarRenderTudoGp();
             }, (err) => {
                 console.error("Erro ir_funcionarios:", err);
                 atualizarBadgeSync(false, "Erro de permissão");
-                notificarPortalProntoGp("Gestão de Pessoas carregada");
+                marcarStreamGpPronto("func");
             });
 
             onSnapshot(colFerramentas, (snap) => {
@@ -4137,16 +4164,18 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     ferramentasByCod.set(c, fr);
                     ferramentasByCod.set(limparCodigo(c), fr);
                 });
+                marcarStreamGpPronto("ferramentas");
                 agendarRenderTudoGp();
-            }, (err) => console.warn("Erro gp_ferramentas:", err));
+            }, (err) => { console.warn("Erro gp_ferramentas:", err); marcarStreamGpPronto("ferramentas"); });
 
             onSnapshot(colTermos, (snap) => {
                 termos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 if (!document.getElementById("modalMasterGp")?.classList.contains("hidden") && isMasterAtivoGp()) {
                     renderListaMasterTermosGp();
                 }
+                marcarStreamGpPronto("termos");
                 agendarRenderTudoGp();
-            }, (err) => console.warn("Erro gp_termos:", err));
+            }, (err) => { console.warn("Erro gp_termos:", err); marcarStreamGpPronto("termos"); });
 
             onSnapshot(colAlmEstoque, (snap) => {
                 almEstoque = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -4157,12 +4186,13 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     almEstoqueByCod.set(c, a);
                     almEstoqueByCod.set(limparCodigo(c), a);
                 });
+                marcarStreamGpPronto("alm_estoque");
                 if (abaAtual === "ferramentas") {
                     renderFerramentas();
                     if (subAbaFerrAtual === "sankhya") renderTabelaBancoSankhyaGp();
                 }
                 if (abaAtual === "entrega") renderResultadosBuscaEntrega();
-            }, () => {});
+            }, () => marcarStreamGpPronto("alm_estoque"));
         }
 
         iniciarGestaoPessoas();
