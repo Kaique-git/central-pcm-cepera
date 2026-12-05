@@ -5128,27 +5128,34 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 const agora = new Date().toISOString();
 
                 try {
-                    for (const item of solCarrinhoItens) {
-                        const novaSol = {
-                            tipo_doc: "SOLICITACAO_COMPRA",
+                    const numSol = `SOL-${Date.now().toString(36).toUpperCase().slice(-5)}`;
+                    const novaSol = {
+                        tipo_doc: "SOLICITACAO_COMPRA",
+                        numero_solicitacao: numSol,
+                        titulo: solCarrinhoItens.length === 1
+                            ? solCarrinhoItens[0].titulo
+                            : `Sacola de Ferramentas (${solCarrinhoItens.length} itens)`,
+                        itens: solCarrinhoItens.map(item => ({
                             codigo: item.codigo || "",
                             titulo: item.titulo,
+                            unidade: item.unidade || "UN",
+                            obs_item: item.obs_item || "",
                             foto: item.foto || "",
-                            quantidade: Number(item.quantidade || 1),
-                            prioridade,
-                            justificativa,
-                            para_tecnico_id: tecObj?.id || "",
-                            para_tecnico_nome: tecObj?.nome || "",
-                            status: "PENDENTE",
-                            solicitante_id: usuarioLogado?.id || "",
-                            solicitante_nome: usuarioLogado?.nome || "Usuário",
-                            solicitante_equipe: usuarioLogado?.equipe || usuarioLogado?.funcao || "",
-                            criado_em: agora,
-                            atualizado_em: agora
-                        };
-                        const ref = await addDoc(colSolicitacoesFerramentas, novaSol);
-                        solicitacoesFerramentas = [{ id: ref.id, ...novaSol }, ...solicitacoesFerramentas];
-                    }
+                            quantidade: Number(item.quantidade || 1)
+                        })),
+                        prioridade,
+                        justificativa,
+                        para_tecnico_id: tecObj?.id || "",
+                        para_tecnico_nome: tecObj?.nome || "",
+                        status: "PENDENTE",
+                        solicitante_id: usuarioLogado?.id || "",
+                        solicitante_nome: usuarioLogado?.nome || "Usuário",
+                        solicitante_equipe: usuarioLogado?.equipe || usuarioLogado?.funcao || "",
+                        criado_em: agora,
+                        atualizado_em: agora
+                    };
+                    const ref = await addDoc(colSolicitacoesFerramentas, novaSol);
+                    solicitacoesFerramentas = [{ id: ref.id, ...novaSol }, ...solicitacoesFerramentas];
                     const totalEnviado = solCarrinhoItens.length;
                     solCarrinhoItens = [];
                     document.getElementById("solFerrJustificativa").value = "";
@@ -5156,7 +5163,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     fecharModalGp("modalNovaSolicitacaoFerr");
                     atualizarBadgeSolicitacoesFerr();
                     renderSolicitacoesFerramentas();
-                    showToast(`Solicitação de ${totalEnviado} ${totalEnviado === 1 ? "ferramenta" : "ferramentas"} enviada!`, "success");
+                    showToast(`Solicitação ${numSol} (${totalEnviado} ${totalEnviado === 1 ? "item" : "itens"}) enviada!`, "success");
                 } catch (err) {
                     console.error("Erro ao enviar solicitação:", err);
                     showToast(`Erro ao enviar solicitação: ${err?.code || err?.message || "verifique a conexão/regras"}`, "error");
@@ -5197,36 +5204,41 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 if (!sol || sol.status === "RECEBIDA") return;
 
                 const agora = new Date().toISOString();
-                const qtdAdd = Number(sol.quantidade || 1);
-                const codLimpo = String(sol.codigo || "").trim();
-                let ferrExistente = codLimpo ? (ferramentasByCod.get(codLimpo) || ferramentasByCod.get(limparCodigo(codLimpo))) : null;
-                if (!ferrExistente) {
-                    const normTit = normKey(sol.titulo);
-                    ferrExistente = ferramentas.find(f => normKey(f.titulo) === normTit);
-                }
+                const itensSacola = Array.isArray(sol.itens) && sol.itens.length ? sol.itens : [sol];
 
                 try {
-                    if (ferrExistente) {
-                        const novaQtdTotal = Number(ferrExistente.qtd_total || 0) + qtdAdd;
-                        await updateDoc(doc(colFerramentas, ferrExistente.id), {
-                            qtd_total: novaQtdTotal,
-                            atualizado_em: agora
-                        });
-                        ferrExistente.qtd_total = novaQtdTotal;
-                    } else {
-                        const novoCod = codLimpo || `FERR-${Date.now().toString(36).toUpperCase()}`;
-                        const novaFerr = {
-                            codigo: novoCod,
-                            titulo: sol.titulo,
-                            unidade: "UN",
-                            qtd_total: qtdAdd,
-                            origem: "SOLICITACAO_COMPRA",
-                            criado_em: agora,
-                            atualizado_em: agora
-                        };
-                        await setDoc(doc(colFerramentas, novoCod), novaFerr);
-                        ferramentas.push({ id: novoCod, ...novaFerr });
-                        ferramentasByCod.set(novoCod, novaFerr);
+                    for (const itemSol of itensSacola) {
+                        const qtdAdd = Number(itemSol.quantidade || 1);
+                        const codLimpo = String(itemSol.codigo || "").trim();
+                        let ferrExistente = codLimpo && codLimpo !== "NOVO" ? (ferramentasByCod.get(codLimpo) || ferramentasByCod.get(limparCodigo(codLimpo))) : null;
+                        if (!ferrExistente) {
+                            const normTit = normKey(itemSol.titulo);
+                            ferrExistente = ferramentas.find(f => normKey(f.titulo) === normTit);
+                        }
+
+                        if (ferrExistente) {
+                            const novaQtdTotal = Number(ferrExistente.qtd_total || 0) + qtdAdd;
+                            await updateDoc(doc(colFerramentas, ferrExistente.id), {
+                                qtd_total: novaQtdTotal,
+                                atualizado_em: agora
+                            });
+                            ferrExistente.qtd_total = novaQtdTotal;
+                        } else {
+                            const novoCod = (codLimpo && codLimpo !== "NOVO") ? codLimpo : `FERR-${Date.now().toString(36).toUpperCase()}`;
+                            const novaFerr = {
+                                codigo: novoCod,
+                                titulo: itemSol.titulo,
+                                unidade: itemSol.unidade || "UN",
+                                qtd_total: qtdAdd,
+                                foto_b64: itemSol.foto || "",
+                                origem: "SOLICITACAO_COMPRA",
+                                criado_em: agora,
+                                atualizado_em: agora
+                            };
+                            await setDoc(doc(colFerramentas, novoCod), novaFerr);
+                            ferramentas.push({ id: novoCod, ...novaFerr });
+                            ferramentasByCod.set(novoCod, novaFerr);
+                        }
                     }
 
                     const patchSol = {
@@ -5241,7 +5253,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     atualizarBadgeSolicitacoesFerr();
                     renderSolicitacoesFerramentas();
                     if (typeof renderFerramentas === "function") renderFerramentas();
-                    showToast(`Compra recebida! +${qtdAdd}x somado às ferramentas controladas pelo PCM.`, "success");
+                    showToast(`Sacola recebida! ${itensSacola.length} ${itensSacola.length === 1 ? "item somado" : "itens somados"} às ferramentas controladas pelo PCM.`, "success");
                 } catch (err) {
                     console.error(err);
                     showToast("Erro ao receber e somar ferramenta no PCM.", "error");
@@ -5304,35 +5316,49 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 cont.innerHTML = lista.map(s => {
                     const st = stMap[s.status] || stMap.PENDENTE;
                     const ehDonoPendente = s.status === "PENDENTE" && (s.solicitante_id === usuarioLogado?.id || s.solicitante_nome === usuarioLogado?.nome);
-                    const fotoCard = s.foto || obterFotoFerramentaSol(s.codigo);
-                    const fotoHtml = fotoCard
-                        ? `<img src="${escapeHtml(fotoCard)}" alt="${escapeHtml(s.titulo)}" class="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0 bg-white">`
-                        : `<div class="w-16 h-16 rounded-xl bg-slate-200/70 border border-slate-200 flex items-center justify-center shrink-0 text-slate-400"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3" stroke-width="2"/></svg></div>`;
+                    const itensSacola = Array.isArray(s.itens) && s.itens.length ? s.itens : [s];
+                    const totalUnidades = itensSacola.reduce((acc, x) => acc + Number(x.quantidade || 1), 0);
+
+                    const itensHtml = itensSacola.map(it => {
+                        const fotoItem = it.foto || obterFotoFerramentaSol(it.codigo);
+                        const fotoTag = fotoItem
+                            ? `<img src="${escapeHtml(fotoItem)}" alt="${escapeHtml(it.titulo)}" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0 bg-white">`
+                            : `<div class="w-10 h-10 rounded-lg bg-slate-200/70 border border-slate-200 flex items-center justify-center shrink-0 text-slate-400"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3" stroke-width="2"/></svg></div>`;
+                        return `
+                        <div class="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-slate-200/80">
+                            ${fotoTag}
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5">
+                                    ${it.codigo ? `<span class="font-mono text-[10px] font-black text-slate-600">${escapeHtml(it.codigo)}</span>` : ""}
+                                    <span class="font-mono text-[11px] font-black text-violet-800">${Number(it.quantidade || 1)}x ${escapeHtml(it.unidade || "UN")}</span>
+                                </div>
+                                <div class="text-xs font-bold text-slate-900 leading-snug">${escapeHtml(it.titulo)}</div>
+                            </div>
+                        </div>`;
+                    }).join("");
+
                     return `
-                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="flex items-start gap-3 min-w-0">
-                            ${fotoHtml}
-                            <div class="space-y-1 min-w-0">
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${st.cls}">${st.lbl}</span>
+                                ${s.numero_solicitacao ? `<span class="font-mono text-[10px] font-black px-2 py-0.5 rounded bg-violet-100 text-violet-900">${escapeHtml(s.numero_solicitacao)}</span>` : ""}
                                 ${s.prioridade === "URGENTE" ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-600 text-white">URGENTE</span>` : ""}
-                                ${s.codigo ? `<span class="font-mono text-[10px] font-black px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">${escapeHtml(s.codigo)}</span>` : ""}
-                                <span class="font-mono text-[11px] font-black text-violet-800">${Number(s.quantidade || 1)}x</span>
+                                <span class="text-[11px] font-extrabold text-slate-700">${itensSacola.length} ${itensSacola.length === 1 ? "item" : "itens"} (${totalUnidades} un)</span>
                             </div>
-                            <div class="text-sm font-black text-slate-900">${escapeHtml(s.titulo)}</div>
-                            ${s.justificativa ? `<div class="text-xs text-slate-600">${escapeHtml(s.justificativa)}</div>` : ""}
-                            <div class="text-[10px] font-semibold text-slate-500">
-                                Solicitado por <strong>${escapeHtml(s.solicitante_nome || "-")}</strong> em ${formatDataHora(s.criado_em)}
-                                ${s.para_tecnico_nome ? ` • Para: <strong class="text-violet-800">${escapeHtml(s.para_tecnico_nome)}</strong>` : ""}
-                                ${s.recebido_por ? ` • Somado ao PCM por <strong>${escapeHtml(s.recebido_por)}</strong> em ${formatDataHora(s.recebido_em)}` : ""}
-                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                ${isAdm && s.status === "PENDENTE" ? `<button type="button" onclick="atualizarStatusSolicitacaoFerramenta('${escapeHtml(s.id)}', 'EM_COMPRA')" class="btn-gp bg-sky-600 hover:bg-sky-700 text-white text-[11px]">Em Compra</button>` : ""}
+                                ${isAdm && (s.status === "PENDENTE" || s.status === "EM_COMPRA") ? `<button type="button" onclick="receberESomarSolicitacaoFerramenta('${escapeHtml(s.id)}')" class="btn-gp bg-emerald-700 hover:bg-emerald-800 text-white text-[11px]">Receber &amp; Somar no PCM</button>` : ""}
+                                ${isAdm && (s.status === "PENDENTE" || s.status === "EM_COMPRA") ? `<button type="button" onclick="atualizarStatusSolicitacaoFerramenta('${escapeHtml(s.id)}', 'RECUSADA')" class="btn-gp bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px]">Recusar</button>` : ""}
+                                ${(usuarioLogado?.isMaster || isAdm || ehDonoPendente) ? `<button type="button" onclick="excluirSolicitacaoFerramenta('${escapeHtml(s.id)}')" class="btn-gp bg-slate-200 hover:bg-rose-100 hover:text-rose-800 text-slate-700 text-[11px]">${ehDonoPendente && !usuarioLogado?.isMaster && !isAdm ? "Cancelar" : "Excluir"}</button>` : ""}
                             </div>
                         </div>
-                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                            ${isAdm && s.status === "PENDENTE" ? `<button type="button" onclick="atualizarStatusSolicitacaoFerramenta('${escapeHtml(s.id)}', 'EM_COMPRA')" class="btn-gp bg-sky-600 hover:bg-sky-700 text-white text-[11px]">Em Compra</button>` : ""}
-                            ${isAdm && (s.status === "PENDENTE" || s.status === "EM_COMPRA") ? `<button type="button" onclick="receberESomarSolicitacaoFerramenta('${escapeHtml(s.id)}')" class="btn-gp bg-emerald-700 hover:bg-emerald-800 text-white text-[11px]">Receber &amp; Somar no PCM</button>` : ""}
-                            ${isAdm && (s.status === "PENDENTE" || s.status === "EM_COMPRA") ? `<button type="button" onclick="atualizarStatusSolicitacaoFerramenta('${escapeHtml(s.id)}', 'RECUSADA')" class="btn-gp bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px]">Recusar</button>` : ""}
-                            ${(usuarioLogado?.isMaster || isAdm || ehDonoPendente) ? `<button type="button" onclick="excluirSolicitacaoFerramenta('${escapeHtml(s.id)}')" class="btn-gp bg-slate-200 hover:bg-rose-100 hover:text-rose-800 text-slate-700 text-[11px]">${ehDonoPendente && !usuarioLogado?.isMaster && !isAdm ? "Cancelar" : "Excluir"}</button>` : ""}
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${itensHtml}</div>
+                        <div class="text-[10px] font-semibold text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span>Solicitado por <strong>${escapeHtml(s.solicitante_nome || "-")}</strong> em ${formatDataHora(s.criado_em)}</span>
+                            ${s.para_tecnico_nome ? `<span>• Para: <strong class="text-violet-800">${escapeHtml(s.para_tecnico_nome)}</strong></span>` : ""}
+                            ${s.justificativa ? `<span>• Justificativa: <strong>${escapeHtml(s.justificativa)}</strong></span>` : ""}
+                            ${s.recebido_por ? `<span>• Somado ao PCM por <strong>${escapeHtml(s.recebido_por)}</strong> em ${formatDataHora(s.recebido_em)}</span>` : ""}
                         </div>
                     </div>`;
                 }).join("");
