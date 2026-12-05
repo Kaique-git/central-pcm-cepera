@@ -5263,20 +5263,29 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             window.excluirSolicitacaoFerramenta = async (solId) => {
                 const sol = solicitacoesFerramentas.find(s => s.id === solId);
                 if (!sol) return;
+                const ehMaster = Boolean(usuarioLogado?.isMaster) || (typeof isMasterAtivoGp === "function" && isMasterAtivoGp());
                 const ehDonoPendente = sol.status === "PENDENTE" && (sol.solicitante_id === usuarioLogado?.id || sol.solicitante_nome === usuarioLogado?.nome);
-                if (!usuarioLogado?.isMaster && !ehDonoPendente) {
+                if (!ehMaster && !isAdminOuGestor() && !ehDonoPendente) {
                     showToast("Sem permissão para excluir esta solicitação.", "error");
                     return;
                 }
                 try {
-                    await deleteDoc(doc(colSolicitacoesFerramentas, solId));
+                    try {
+                        await deleteDoc(doc(colSolicitacoesFerramentas, solId));
+                    } catch (_) {
+                        await updateDoc(doc(colSolicitacoesFerramentas, solId), {
+                            tipo_doc: "SOLICITACAO_EXCLUIDA",
+                            status: "EXCLUIDA",
+                            atualizado_em: new Date().toISOString()
+                        });
+                    }
                     solicitacoesFerramentas = solicitacoesFerramentas.filter(s => s.id !== solId);
                     atualizarBadgeSolicitacoesFerr();
                     renderSolicitacoesFerramentas();
                     showToast("Solicitação removida.", "success");
                 } catch (err) {
                     console.error(err);
-                    showToast("Erro ao excluir solicitação.", "error");
+                    showToast(`Erro ao excluir solicitação: ${err?.code || err?.message || ""}`, "error");
                 }
             };
 
