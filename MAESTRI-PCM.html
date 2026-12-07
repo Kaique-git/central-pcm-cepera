@@ -16323,17 +16323,30 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 </article>`;
             }).join("");
 
+            const restantesDir = filtrados.length - 1 - aqfSlideIdx;
+            const sideBtnLeft = estAnt
+                ? `<button type="button" onclick="navegarFichaAqf(-1)" title="Ficha anterior: ${escapeHtml(estAnt.ativo)} (Seta ←)" aria-label="Ficha anterior" class="hidden md:flex fixed lg:sticky top-1/2 -translate-y-1/2 left-2 z-20 w-11 h-11 rounded-full bg-white hover:bg-slate-900 text-slate-800 hover:text-white border-2 border-slate-300 shadow-lg items-center justify-center transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+                   </button>`
+                : "";
+            const sideBtnRight = estProx
+                ? `<button type="button" onclick="navegarFichaAqf(1)" title="Próxima ficha: ${escapeHtml(estProx.ativo)} (Seta →)" aria-label="Próxima ficha" class="hidden md:flex fixed lg:sticky top-1/2 -translate-y-1/2 right-2 z-20 w-11 h-11 rounded-full bg-sky-600 hover:bg-sky-700 text-white border-2 border-white shadow-lg items-center justify-center transition-colors relative">
+                        <span class="absolute -top-2 -right-2 min-w-[22px] h-[22px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow ring-2 ring-white animate-pulse">+${restantesDir}</span>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                   </button>`
+                : "";
+
             const footerHintHtml = estProx
                 ? `<div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl bg-sky-50/70 border border-sky-200 text-xs font-bold text-sky-900">
-                        <span>Arraste a ficha para a esquerda ou clique ao lado para abrir a próxima ficha.</span>
+                        <span>Use as <strong>setas do teclado (← →)</strong>, arraste para o lado ou clique na seta lateral para ir à próxima ficha.</span>
                         <button type="button" onclick="navegarFichaAqf(1)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold">
-                            <span>Próxima: ${escapeHtml(String(estProx.ativo || ""))}</span>
+                            <span>Próxima (+${restantesDir}): ${escapeHtml(String(estProx.ativo || ""))}</span>
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
                         </button>
                    </div>`
-                : `<div class="px-4 py-2 rounded-2xl bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-600 text-center">Fim da lista — não há uma próxima ficha neste filtro.</div>`;
+                : `<div class="px-4 py-2 rounded-2xl bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-600 text-center">Fim da lista — não há uma próxima ficha neste filtro (use Seta ← para voltar).</div>`;
 
-            box.innerHTML = `${navBarHtml}<div id="aqfDeckStage" class="will-change-transform cursor-grab active:cursor-grabbing">${cardHtml}</div>${footerHintHtml}`;
+            box.innerHTML = `${navBarHtml}<div class="relative flex items-start gap-2">${sideBtnLeft}<div id="aqfDeckStage" class="flex-1 min-w-0 will-change-transform cursor-grab active:cursor-grabbing">${cardHtml}</div>${sideBtnRight}</div>${footerHintHtml}`;
             vincularGestosArrasteDeckAqf();
         };
 
@@ -17896,6 +17909,14 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             } else if (e.altKey && (e.key === "t" || e.key === "T")) {
                 e.preventDefault();
                 window.toggleModoTablet();
+            } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && currentView === "cacador") {
+                const tag = document.activeElement?.tagName;
+                const editando = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable;
+                const modalAberto = Boolean(document.querySelector('[role="dialog"]:not(.hidden)'));
+                if (!editando && !modalAberto && typeof window.navegarFichaAqf === "function") {
+                    e.preventDefault();
+                    window.navegarFichaAqf(e.key === "ArrowRight" ? 1 : -1);
+                }
             }
         });
 
