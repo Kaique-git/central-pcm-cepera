@@ -1278,7 +1278,7 @@
                 <section id="view-confiabilidade" hidden class="hidden space-y-5">
                     <div class="glass-card p-3.5 sm:p-4 rounded-2xl border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
                         <div class="space-y-0.5">
-                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700">Filtro Mensal Obrigatório • Confiabilidade &amp; Quebras Graves</div>
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700">Filtro Mensal Obrigatório • Confiabilidade &amp; Quebras do Mês</div>
                             <div id="confMesResumoTxt" class="text-xs font-bold text-slate-700">Exibindo apenas ocorrências do mês selecionado (sem acúmulo de meses anteriores).</div>
                         </div>
                         <div class="flex items-center gap-2">
@@ -10982,7 +10982,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             const pend = omsAuditadas.filter(o => o.fila === "CONFERIR" || o.fila === "REVISAO").length;
             const ativasBib = bibliotecaCorrecoes.filter(b => b.status !== "REVERTIDO").length;
             const omsMesConf = typeof obterOmsDoMesConfiabilidade === "function" ? obterOmsDoMesConfiabilidade() : omsAuditadas;
-            const quebrasCnt = omsMesConf.filter(o => !isOmForaEstudosAqf(o) && o.categoria === "QUEBRA" && o.severidade === "GRAVE").length;
+            const quebrasCnt = omsMesConf.filter(o => !isOmForaEstudosAqf(o) && o.categoria === "QUEBRA").length;
 
             const bOms = document.getElementById("badgeTotalOmsNav");
             const bConf = document.getElementById("badgeConferirNav");
@@ -13648,9 +13648,9 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             const selMes = document.getElementById("confMesSelect");
             if (selMes) {
                 selMes.innerHTML = mesesOrd.map(m => {
-                    const qtdG = poolAll.filter(o => extrairChaveMesOm(o) === m && !isOmForaEstudosAqf(o) && o.categoria === "QUEBRA" && o.severidade === "GRAVE").length;
+                    const qtdQ = poolAll.filter(o => extrairChaveMesOm(o) === m && !isOmForaEstudosAqf(o) && o.categoria === "QUEBRA").length;
                     const suf = m === mesAtual ? " (Mês Atual)" : "";
-                    return `<option value="${m}" ${m === mesConfiabilidadeSelecionado ? "selected" : ""}>${formatarLabelMesConf(m)}${suf} — ${qtdG} Grave(s)</option>`;
+                    return `<option value="${m}" ${m === mesConfiabilidadeSelecionado ? "selected" : ""}>${formatarLabelMesConf(m)}${suf} — ${qtdQ} Quebra(s)</option>`;
                 }).join("");
             }
 
@@ -13664,19 +13664,19 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             const semCobertura = top.filter(x => x.quebras > 0 && x.rotas_modulo_qtd === 0 && x.prev_planos_qtd === 0 && x.prev_ordens_qtd === 0).length;
             const ocultasCnt = omsMesAll.length - omsIndustriais.length;
             const subFora = ocultasCnt > 0
-                ? `${quebrasAll.length} quebra(s) total no mês • ${ocultasCnt} Não-Ativo/Ferram. ocultas`
-                : `${quebrasAll.length} quebra(s) total em ${formatarLabelMesConf(mesConfiabilidadeSelecionado)}`;
+                ? `${gravesAll.length} GRAVE • ${ocultasCnt} Não-Ativo/Ferram. ocultas`
+                : `${gravesAll.length} Quebra(s) GRAVE em ${formatarLabelMesConf(mesConfiabilidadeSelecionado)}`;
             const suspeitas = detectarSuspeitasProgramadaDisfarcada(omsMesAll);
 
             const resMesEl = document.getElementById("confMesResumoTxt");
             if (resMesEl) {
-                resMesEl.innerHTML = `Período ativo: <strong class="text-slate-900">${formatarLabelMesConf(mesConfiabilidadeSelecionado)}</strong> • <strong class="text-rose-700">${gravesAll.length} Quebra(s) GRAVE(s)</strong> em ${omsMesAll.length} OM(s) do mês (sem acúmulo).`;
+                resMesEl.innerHTML = `Período ativo: <strong class="text-slate-900">${formatarLabelMesConf(mesConfiabilidadeSelecionado)}</strong> • <strong class="text-rose-700">${quebrasAll.length} Quebra(s)</strong> (${gravesAll.length} GRAVE) em ${omsMesAll.length} OM(s) do mês (sem acúmulo).`;
             }
 
             atualizarBadgePlanoAtaqueHeader();
 
             document.getElementById("confiabilidadeKpiGrid").innerHTML = [
-                { k: `Quebras GRAVES (${formatarLabelMesConf(mesConfiabilidadeSelecionado)})`, v: gravesAll.length, sub: subFora, vc: "text-rose-600" },
+                { k: `Total de Quebras (${formatarLabelMesConf(mesConfiabilidadeSelecionado)})`, v: quebrasAll.length, sub: subFora, vc: "text-rose-600" },
                 { k: "Suspeitas Programada Disfarçada", v: suspeitas.length, sub: "Clique em Plano de Ataque p/ auditar", vc: "text-amber-600" },
                 { k: "Tempo Total Parada Corretiva", v: `${(minParada / 60).toFixed(1)}h`, sub: `${minParada} min • MTTR ${mttrGlobal} min`, vc: "text-indigo-700" },
                 { k: "Ofensores Sem Rota/Prev. Módulo", v: semCobertura, sub: "Cruzado c/ ir_agenda & ag_manutencao", vc: "text-rose-700" },
