@@ -645,14 +645,45 @@
     <!-- ==================== 3. WORKSPACE INTEGRADO (EXECUÇÃO DE APP COM BARRA DE ALTERNÂNCIA) ==================== -->
     <div id="workspaceView" class="hidden fixed inset-0 z-50 bg-slate-900 flex flex-col">
         <!-- BARRA SUPERIOR COMPACTA DA CENTRAL -->
-        <div id="workspaceTopBar" class="h-12 bg-slate-900 text-white px-3 sm:px-5 flex items-center justify-between gap-2 border-b border-slate-800 shrink-0">
+        <div id="workspaceTopBar" class="h-12 bg-slate-900 text-white px-3 sm:px-5 flex items-center justify-between gap-2 border-b border-slate-800 shrink-0 relative z-[70]">
             <div class="flex items-center gap-2 min-w-0">
-                <button type="button" onclick="fecharAppWorkspace()" title="Voltar ao Portal PCM" class="px-3 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-xs flex items-center gap-1.5 border border-slate-700 transition-colors shrink-0">
+                <button type="button" onclick="fecharAppWorkspace()" title="Voltar ao Portal PCM" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-xs flex items-center gap-1.5 border border-slate-700 transition-colors shrink-0">
                     <img src="CEPERA_LOGO.png" decoding="async" alt="Cepêra" class="h-4 w-auto object-contain rounded bg-white px-0.5">
                     <span>Portal</span>
                 </button>
-                <div class="h-4 w-px bg-slate-700 mx-1 hidden sm:block"></div>
-                <!-- PÍLULAS DE ALTERNÂNCIA RÁPIDA ENTRE APPS LIBERADOS -->
+
+                <!-- APP SWITCHER (9 PONTINHOS • HOVER COM ZONA DE CONFORTO + CLIQUE/TOQUE) -->
+                <div id="wsAppSwitcherMenuWrap" class="relative shrink-0" onmouseenter="agendarAbrirMenuModulosWs()" onmouseleave="agendarFecharMenuModulosWs()">
+                    <button type="button" id="btnWsAppSwitcherMenu" onclick="toggleMenuModulosWs()" aria-haspopup="true" aria-expanded="false" title="Ver todos os módulos (passe o mouse ou clique)" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-sky-600 text-slate-100 hover:text-white font-extrabold text-xs flex items-center gap-1.5 border border-slate-700 transition-colors">
+                        <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/>
+                            <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+                            <circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/>
+                        </svg>
+                        <span>Módulos</span>
+                        <svg class="w-3 h-3 opacity-75" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+
+                    <!-- MEGA-MENU SUSPENSO (COM PONTE INVISÍVEL PT-2 PARA HOVER CONTÍNUO) -->
+                    <div id="wsAppSwitcherDropdown" hidden class="hidden absolute left-0 top-full pt-2 w-[92vw] sm:w-[680px] lg:w-[780px] z-[95]">
+                        <div class="bg-white text-slate-900 rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
+                            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-black uppercase tracking-wider text-slate-800">Todos os Módulos</span>
+                                    <span id="wsMenuModulosCount" class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-extrabold">0</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <input type="text" id="wsMenuModulosBusca" oninput="renderizarMenuModulosWs()" placeholder="Filtrar módulo..." class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-800 outline-none focus:border-sky-500 w-40 sm:w-48">
+                                    <span class="hidden sm:inline text-[10px] font-bold text-slate-500">★ Fixa na barra superior</span>
+                                </div>
+                            </div>
+                            <div id="wsAppSwitcherGrid" class="p-3.5 max-h-[72vh] overflow-y-auto grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="h-4 w-px bg-slate-700 mx-0.5 hidden sm:block shrink-0"></div>
+                <!-- BARRA SUPERIOR: APENAS FAVORITOS (+ MÓDULO ATIVO) -->
                 <div id="workspaceAppSwitcher" class="flex items-center gap-1.5 overflow-x-auto py-1"></div>
             </div>
 
@@ -3010,6 +3041,137 @@
             showToast(`Atualizando "${appAtualWorkspace.shortTitle}"...`);
         };
 
+        const WS_CATEGORIAS_MODULOS = [
+            { titulo: 'Campo & Operação', cor: 'text-emerald-700', ids: ['inspecao_rota', 'preventivas', 'almoxarifado'] },
+            { titulo: 'Engenharia & PCM', cor: 'text-sky-700', ids: ['maestri_pcm', 'gestao_ativos', 'obsolescencia', 'docs_ativos'] },
+            { titulo: 'Gestão & Painéis', cor: 'text-indigo-700', ids: ['agenda_pcm', 'gestao_pessoas', 'matriz_habilidades', 'dashboard_multipet', 'painel_tv'] }
+        ];
+
+        let _wsMenuOpenTimer = null;
+        let _wsMenuCloseTimer = null;
+
+        function abrirMenuModulosWs() {
+            clearTimeout(_wsMenuCloseTimer);
+            const dd = document.getElementById('wsAppSwitcherDropdown');
+            const btn = document.getElementById('btnWsAppSwitcherMenu');
+            if (!dd) return;
+            renderizarMenuModulosWs();
+            dd.hidden = false;
+            dd.classList.remove('hidden');
+            if (btn) btn.setAttribute('aria-expanded', 'true');
+        }
+
+        window.fecharMenuModulosWs = () => {
+            clearTimeout(_wsMenuOpenTimer);
+            clearTimeout(_wsMenuCloseTimer);
+            const dd = document.getElementById('wsAppSwitcherDropdown');
+            const btn = document.getElementById('btnWsAppSwitcherMenu');
+            if (dd) { dd.classList.add('hidden'); dd.hidden = true; }
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+        };
+
+        window.agendarAbrirMenuModulosWs = () => {
+            clearTimeout(_wsMenuCloseTimer);
+            clearTimeout(_wsMenuOpenTimer);
+            _wsMenuOpenTimer = setTimeout(abrirMenuModulosWs, 120);
+        };
+
+        window.agendarFecharMenuModulosWs = () => {
+            clearTimeout(_wsMenuOpenTimer);
+            clearTimeout(_wsMenuCloseTimer);
+            _wsMenuCloseTimer = setTimeout(window.fecharMenuModulosWs, 180);
+        };
+
+        window.toggleMenuModulosWs = () => {
+            const dd = document.getElementById('wsAppSwitcherDropdown');
+            if (!dd) return;
+            if (dd.hidden || dd.classList.contains('hidden')) abrirMenuModulosWs();
+            else window.fecharMenuModulosWs();
+        };
+
+        window.toggleFavoritoWorkspace = (appId, ev) => {
+            if (ev) ev.stopPropagation();
+            if (typeof window.toggleFixarAppPortal === 'function') {
+                window.toggleFixarAppPortal(appId);
+            } else {
+                const pinned = Array.isArray(userPrefs.pinnedApps) ? [...userPrefs.pinnedApps] : [];
+                const idx = pinned.indexOf(appId);
+                if (idx >= 0) pinned.splice(idx, 1);
+                else pinned.push(appId);
+                userPrefs.pinnedApps = pinned;
+                if (typeof salvarPrefsUsuario === 'function') salvarPrefsUsuario();
+            }
+            renderizarBarraWorkspace();
+            renderizarMenuModulosWs();
+        };
+
+        window.renderizarMenuModulosWs = () => {
+            const grid = document.getElementById('wsAppSwitcherGrid');
+            const cnt = document.getElementById('wsMenuModulosCount');
+            if (!grid) return;
+            const idsPermitidos = getAppsPermitidosUsuario(usuarioLogado);
+            const ordenados = getAppsOrdenadosUsuario(idsPermitidos);
+            const q = (document.getElementById('wsMenuModulosBusca')?.value || '').trim().toLowerCase();
+            const filtrados = q
+                ? ordenados.filter(a => `${a.shortTitle} ${a.title || ''} ${a.desc || ''}`.toLowerCase().includes(q))
+                : ordenados;
+            if (cnt) cnt.innerText = String(ordenados.length);
+
+            const pinnedSet = new Set(userPrefs.pinnedApps || []);
+            const byId = new Map(filtrados.map(a => [a.id, a]));
+            const usados = new Set();
+            const grupos = WS_CATEGORIAS_MODULOS.map(g => {
+                const itens = g.ids.map(id => byId.get(id)).filter(Boolean);
+                itens.forEach(a => usados.add(a.id));
+                return { ...g, itens };
+            });
+            const extras = filtrados.filter(a => !usados.has(a.id));
+            if (extras.length) grupos.push({ titulo: 'Outros Módulos', cor: 'text-slate-700', itens: extras });
+
+            const gruposVisiveis = grupos.filter(g => g.itens.length > 0);
+            if (!gruposVisiveis.length) {
+                grid.innerHTML = `<div class="col-span-full py-6 text-center text-xs font-bold text-slate-400">Nenhum módulo encontrado para "${escapeHtml(q)}".</div>`;
+                return;
+            }
+
+            grid.innerHTML = gruposVisiveis.map(g => `
+                <div class="space-y-1.5">
+                    <div class="px-1.5 text-[10px] font-black uppercase tracking-wider ${g.cor}">${escapeHtml(g.titulo)}</div>
+                    <div class="space-y-1">
+                        ${g.itens.map(a => {
+                            const ativo = appAtualWorkspace && appAtualWorkspace.id === a.id;
+                            const isPin = pinnedSet.has(a.id);
+                            return `
+                            <div onclick="fecharMenuModulosWs(); abrirAppWorkspace('${a.id}')" class="group cursor-pointer p-2 rounded-xl border transition-colors flex items-center justify-between gap-2 ${
+                                ativo
+                                    ? 'bg-sky-50 border-sky-300 text-sky-950'
+                                    : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800'
+                            }">
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-xs font-extrabold truncate flex items-center gap-1.5">
+                                        <span class="w-2 h-2 rounded-full shrink-0 ${ativo ? 'bg-sky-500' : 'bg-slate-300 group-hover:bg-sky-400'}"></span>
+                                        <span class="truncate">${escapeHtml(a.shortTitle)}</span>
+                                    </div>
+                                    ${a.subtitle || a.title ? `<div class="text-[10px] font-semibold text-slate-500 truncate pl-3.5">${escapeHtml(a.subtitle || a.title)}</div>` : ''}
+                                </div>
+                                <button type="button" onclick="toggleFavoritoWorkspace('${a.id}', event)" title="${isPin ? 'Remover da barra superior' : 'Fixar favorito na barra superior'}" aria-label="${isPin ? 'Desfavoritar' : 'Favoritar'}" class="p-1 rounded-lg hover:bg-amber-50 transition-colors shrink-0 ${isPin ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400'}">
+                                    <svg class="w-4 h-4" fill="${isPin ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                                </button>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                </div>
+            `).join('');
+        };
+
+        document.addEventListener('click', (e) => {
+            const wrap = document.getElementById('wsAppSwitcherMenuWrap');
+            if (wrap && !wrap.contains(e.target)) window.fecharMenuModulosWs();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') window.fecharMenuModulosWs();
+        });
+
         function renderizarBarraWorkspace() {
             const switcher = document.getElementById('workspaceAppSwitcher');
             const badge = document.getElementById('workspaceUserBadge');
@@ -3021,25 +3183,26 @@
             const ordenados = getAppsOrdenadosUsuario(idsPermitidos);
             const pinnedSet = new Set(userPrefs.pinnedApps || []);
             const hiddenSet = new Set(userPrefs.hiddenApps || []);
-            const appsOrdenadosBarra = [
-                ...ordenados.filter(a => pinnedSet.has(a.id) && !hiddenSet.has(a.id)),
-                ...ordenados.filter(a => !pinnedSet.has(a.id) && !hiddenSet.has(a.id)),
-                ...ordenados.filter(a => hiddenSet.has(a.id))
-            ];
+
+            // Barra superior exibe APENAS os favoritos (ou os 4 primeiros se ainda não favoritou nenhum)
+            const favoritos = ordenados.filter(a => pinnedSet.has(a.id) && !hiddenSet.has(a.id));
+            let appsBarra = favoritos.length ? [...favoritos] : ordenados.filter(a => !hiddenSet.has(a.id)).slice(0, 4);
+
+            // Se o módulo aberto atualmente não está nos favoritos, exibe como pílula ativa temporária para referência
+            if (appAtualWorkspace && !appsBarra.some(a => a.id === appAtualWorkspace.id)) {
+                appsBarra.push(appAtualWorkspace);
+            }
 
             const starMini = `<svg class="w-3 h-3 text-amber-400 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
 
-            switcher.innerHTML = appsOrdenadosBarra.map(a => {
+            switcher.innerHTML = appsBarra.map(a => {
                 const ativo = appAtualWorkspace && appAtualWorkspace.id === a.id;
                 const isPin = pinnedSet.has(a.id) && !hiddenSet.has(a.id);
-                const isHid = hiddenSet.has(a.id);
                 return `
-                    <button type="button" onclick="abrirAppWorkspace('${a.id}')" class="px-3 py-1 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all inline-flex items-center gap-1.5 ${
+                    <button type="button" onclick="abrirAppWorkspace('${a.id}')" class="px-3 py-1 rounded-xl text-xs font-extrabold whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
                         ativo
                             ? 'bg-sky-600 text-white shadow-sm'
-                            : isHid
-                                ? 'bg-slate-800/50 text-slate-400 hover:bg-slate-800 hover:text-white opacity-70'
-                                : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
+                            : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
                     }">
                         ${isPin ? starMini : ''}
                         <span>${escapeHtml(a.shortTitle)}</span>
