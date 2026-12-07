@@ -15428,6 +15428,50 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
         let aqfSlideIdx = 0;
         let aqfSlideIdsSnapshot = [];
         let aqfDeckFeedbackTimer = null;
+        const aqfSubAbaPorEstudo = new Map();
+        const aqfEtapasVisitadasPorEstudo = new Map();
+        const AQF_SUBABAS_DEFS = [
+            { id: "resumo", num: 1, label: "Resumo & Aprovação", corDot: "bg-sky-500" },
+            { id: "analise", num: 2, label: "Ishikawa & 5 Porquês", corDot: "bg-indigo-500" },
+            { id: "mttr", num: 3, label: "MTTR & Paradas", corDot: "bg-amber-500" },
+            { id: "plano", num: 4, label: "Plano 5W2H & Base", corDot: "bg-emerald-500" }
+        ];
+
+        window.mudarSubAbaFichaAqf = (estudoId, subAba) => {
+            aqfSubAbaPorEstudo.set(estudoId, subAba);
+            if (!aqfEtapasVisitadasPorEstudo.has(estudoId)) aqfEtapasVisitadasPorEstudo.set(estudoId, new Set(["resumo"]));
+            const visitadas = aqfEtapasVisitadasPorEstudo.get(estudoId);
+            visitadas.add(subAba);
+
+            const proxNaoVisitada = AQF_SUBABAS_DEFS.find(d => !visitadas.has(d.id))?.id || "";
+            AQF_SUBABAS_DEFS.forEach(d => {
+                const painel = document.getElementById(`aqfSubPainel_${estudoId}_${d.id}`);
+                const btn = document.getElementById(`aqfSubBtn_${estudoId}_${d.id}`);
+                const ind = document.getElementById(`aqfSubInd_${estudoId}_${d.id}`);
+                const ativo = d.id === subAba;
+                const jaViu = visitadas.has(d.id);
+                if (painel) { painel.hidden = !ativo; painel.classList.toggle("hidden", !ativo); }
+                if (btn) {
+                    btn.className = ativo
+                        ? "flex-1 min-w-[140px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900 text-white border border-slate-900 text-xs font-extrabold shadow-xs transition-colors"
+                        : "flex-1 min-w-[140px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold transition-colors";
+                }
+                if (ind) {
+                    if (ativo) ind.innerHTML = `<span class="w-2 h-2 rounded-full ${d.corDot}"></span>`;
+                    else if (jaViu) ind.innerHTML = `<span class="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 inline-flex items-center justify-center"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg></span>`;
+                    else if (d.id === proxNaoVisitada) ind.innerHTML = `<span class="relative flex h-2.5 w-2.5"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-sky-500"></span></span>`;
+                    else ind.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-300"></span>`;
+                }
+            });
+            const prog = document.getElementById(`aqfSubProgresso_${estudoId}`);
+            if (prog) {
+                const n = visitadas.size;
+                prog.innerText = n >= 4 ? "Revisão 4/4 completa" : `Revisão: ${n}/4 etapas`;
+                prog.className = n >= 4
+                    ? "px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold"
+                    : "px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-extrabold";
+            }
+        };
 
         window.togglePainelCriarEstudoAqf = (forcarEstado = null) => {
             const wrap = document.getElementById("cacadorGeracaoAdminWrap");
@@ -15902,6 +15946,36 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     </div>`;
                 }).join("");
 
+                const subAtiva = aqfSubAbaPorEstudo.get(est.id) || "resumo";
+                if (!aqfEtapasVisitadasPorEstudo.has(est.id)) aqfEtapasVisitadasPorEstudo.set(est.id, new Set(["resumo"]));
+                const subVisitadas = aqfEtapasVisitadasPorEstudo.get(est.id);
+                subVisitadas.add(subAtiva);
+                const proxSubNaoViu = AQF_SUBABAS_DEFS.find(d => !subVisitadas.has(d.id))?.id || "";
+                const subBarHtml = `
+                    <div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Etapas do Estudo (Navegue passo a passo)</span>
+                            <span id="aqfSubProgresso_${est.id}" class="${subVisitadas.size >= 4 ? "px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold" : "px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-extrabold"}">${subVisitadas.size >= 4 ? "Revisão 4/4 completa" : `Revisão: ${subVisitadas.size}/4 etapas`}</span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${AQF_SUBABAS_DEFS.map(d => {
+                                const ativo = d.id === subAtiva;
+                                const jaViu = subVisitadas.has(d.id);
+                                const indHtml = ativo
+                                    ? `<span class="w-2 h-2 rounded-full ${d.corDot}"></span>`
+                                    : jaViu
+                                        ? `<span class="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 inline-flex items-center justify-center"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg></span>`
+                                        : d.id === proxSubNaoViu
+                                            ? `<span class="relative flex h-2.5 w-2.5"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-sky-500"></span></span>`
+                                            : `<span class="w-2 h-2 rounded-full bg-slate-300"></span>`;
+                                return `<button type="button" id="aqfSubBtn_${est.id}_${d.id}" onclick="mudarSubAbaFichaAqf('${est.id}', '${d.id}')" class="${ativo ? "flex-1 min-w-[140px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900 text-white border border-slate-900 text-xs font-extrabold shadow-xs transition-colors" : "flex-1 min-w-[140px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold transition-colors"}">
+                                    <span class="truncate">${d.num}. ${d.label}</span>
+                                    <span id="aqfSubInd_${est.id}_${d.id}" class="shrink-0 flex items-center">${indHtml}</span>
+                                </button>`;
+                            }).join("")}
+                        </div>
+                    </div>`;
+
                 return `
                 <article class="glass-card p-5 sm:p-6 rounded-3xl space-y-5 border-2 ${st.liberado ? "border-emerald-300" : (st.status === "AJUSTE_SOLICITADO" ? "border-rose-300" : "border-amber-300/90")}">
                     <!-- CABEÇALHO DO ESTUDO -->
@@ -15941,6 +16015,10 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                         </div>
                     </div>
 
+                    ${subBarHtml}
+
+                    <!-- ETAPA 1: RESUMO, RAE & APROVAÇÃO -->
+                    <div id="aqfSubPainel_${est.id}_resumo" ${subAtiva !== "resumo" ? "hidden" : ""} class="${subAtiva !== "resumo" ? "hidden " : ""}space-y-4">
                     <!-- BANNER DE CRITÉRIO / MOTIVO DE ABERTURA (QUEBRA GRAVE vs CONDIÇÃO ESPECIAL GRANDE VOLUME) -->
                     <div class="p-3.5 rounded-2xl ${critBannerCls} space-y-1">
                         <div class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider opacity-80">${SVG_ICO.target}<span>Motivo / Critério de Abertura deste Estudo AQF</span></div>
@@ -15949,7 +16027,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     </div>
 
                     <!-- PAINEL DE APROVAÇÃO PARALELA DINÂMICA + CHECK FINAL DO GERENTE -->
-                    <div class="p-4 rounded-2xl ${st.liberado ? "bg-emerald-50/70 border border-emerald-200" : (st.prontoCheckFinalGerente ? "bg-indigo-50/70 border border-indigo-200" : "bg-amber-50/60 border border-amber-200")} space-y-3">
+                    <div class="p-4 rounded-2xl bg-white border border-slate-200 border-l-4 ${st.liberado ? "border-l-emerald-500" : (st.prontoCheckFinalGerente ? "border-l-sky-600" : "border-l-amber-500")} space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 <div class="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider ${st.liberado ? "text-emerald-800" : (st.prontoCheckFinalGerente ? "text-indigo-800" : "text-amber-900")}">${st.modoLivre ? `${SVG_ICO.unlock}<span>Modo Livre (Sem Trava de Aprovação)</span>` : `<span>Fluxo de Aprovação + Check Final do Gerente (${st.aprovados}/${st.total} Assinaturas)</span>`}</div>
@@ -16026,7 +16104,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                         ${(() => {
                             const cl = rae.clarificacao_fenomeno;
                             if (!cl || !cl.fenomeno) return "";
-                            return `<div class="p-3.5 rounded-2xl bg-indigo-50/50 border border-indigo-200 space-y-2 text-xs">
+                            return `<div class="p-3.5 rounded-2xl bg-white border border-slate-200 border-l-4 border-l-sky-600 space-y-2 text-xs">
                                 <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-900">Clarificação do Fenômeno (6 Perguntas + Síntese 6+1+2+3+5+4)</div>
                                 <div class="p-2.5 rounded-xl bg-white border border-indigo-200 font-bold text-slate-800 leading-snug"><span class="text-[10px] font-extrabold uppercase text-indigo-700 mr-1.5">Fenômeno:</span>${escapeHtml(cl.fenomeno)}</div>
                                 <details class="text-[11px]">
@@ -16044,6 +16122,13 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                         })()}
                     </div>
 
+                    <div class="flex justify-end pt-1">
+                        <button type="button" onclick="mudarSubAbaFichaAqf('${est.id}', 'analise')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold"><span>Próxima etapa: 2. Ishikawa &amp; 5 Porquês</span><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg></button>
+                    </div>
+                    </div>
+
+                    <!-- ETAPA 2: ISHIKAWA 6M & 5 PORQUÊS -->
+                    <div id="aqfSubPainel_${est.id}_analise" ${subAtiva !== "analise" ? "hidden" : ""} class="${subAtiva !== "analise" ? "hidden " : ""}space-y-4">
                     <!-- SEÇÕES 2 E 3: ISHIKAWA 6M + 5 PORQUÊS -->
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
@@ -16113,6 +16198,14 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                         ${analisesComp.length ? `<div class="space-y-3">${analisesCompHtml}</div>` : ""}
                     </div>
 
+                    <div class="flex justify-between pt-1">
+                        <button type="button" onclick="mudarSubAbaFichaAqf('${est.id}', 'resumo')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold"><span>← 1. Resumo</span></button>
+                        <button type="button" onclick="mudarSubAbaFichaAqf('${est.id}', 'mttr')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold"><span>Próxima etapa: 3. MTTR &amp; Paradas</span><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg></button>
+                    </div>
+                    </div>
+
+                    <!-- ETAPA 3: MTTR & PARADAS -->
+                    <div id="aqfSubPainel_${est.id}_mttr" ${subAtiva !== "mttr" ? "hidden" : ""} class="${subAtiva !== "mttr" ? "hidden " : ""}space-y-4">
                     <!-- SEÇÃO 4: ANÁLISE DE MTTR + TOP 5 PARADAS MAIS LONGAS + INTERPRETAÇÃO -->
                     <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                         <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">4. Análise de MTTR &amp; Top 5 Paradas Mais Longas</div>
@@ -16145,8 +16238,16 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                         })()}
                     </div>
 
+                    <div class="flex justify-between pt-1">
+                        <button type="button" onclick="mudarSubAbaFichaAqf('${est.id}', 'analise')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold"><span>← 2. Ishikawa &amp; 5 Porquês</span></button>
+                        <button type="button" onclick="mudarSubAbaFichaAqf('${est.id}', 'plano')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold"><span>Próxima etapa: 4. Plano 5W2H &amp; Base</span><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg></button>
+                    </div>
+                    </div>
+
+                    <!-- ETAPA 4: PLANO 5W2H, MELHORIAS & BASE TÉCNICA -->
+                    <div id="aqfSubPainel_${est.id}_plano" ${subAtiva !== "plano" ? "hidden" : ""} class="${subAtiva !== "plano" ? "hidden " : ""}space-y-4">
                     <!-- SEÇÃO 5: PLANO DE AÇÃO 5W2H (EDITÁVEL + TRAVA DE APROVAÇÃO PARALELA!) -->
-                    <div class="p-4 rounded-2xl ${st.liberado ? "bg-emerald-50/70 border border-emerald-200" : "bg-slate-50 border border-slate-200"} space-y-3">
+                    <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200 border-l-4 ${st.liberado ? "border-l-emerald-500" : "border-l-slate-400"} space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 <span class="text-[11px] font-extrabold uppercase tracking-wider ${st.liberado ? "text-emerald-800" : "text-slate-800"}">5. Plano de Ação Completo 5W2H (${(() => { const descCnt = acoes.filter(a => a.descartada).length; return descCnt ? `${acoes.length - descCnt} ativas • ${descCnt} apagada(s)/justificada(s)` : `${acoes.length} ações`; })()}) — Nó 9</span>
@@ -16320,6 +16421,11 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                             </div>
                         </div>
                     </details>` : ""}
+                    <div class="flex justify-between pt-1">
+                        <button type="button" onclick="mudarSubAbaFichaAqf('${est.id}', 'mttr')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold"><span>← 3. MTTR &amp; Paradas</span></button>
+                        <button type="button" onclick="mudarSubAbaFichaAqf('${est.id}', 'resumo')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold"><span>Voltar ao Resumo &amp; Aprovação</span></button>
+                    </div>
+                    </div>
                 </article>`;
             }).join("");
 
