@@ -1276,6 +1276,16 @@
 
                 <!-- ==================== VIEW 5: NÓ 7 — CONFIABILIDADE, MTBF/MTTR, QUEBRA EVITÁVEL & OBSOLESCÊNCIA ==================== -->
                 <section id="view-confiabilidade" hidden class="hidden space-y-5">
+                    <div class="glass-card p-3.5 sm:p-4 rounded-2xl border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+                        <div class="space-y-0.5">
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700">Filtro Mensal Obrigatório • Confiabilidade &amp; Quebras Graves</div>
+                            <div id="confMesResumoTxt" class="text-xs font-bold text-slate-700">Exibindo apenas ocorrências do mês selecionado (sem acúmulo de meses anteriores).</div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label for="confMesSelect" class="text-[11px] font-extrabold uppercase text-slate-500">Mês:</label>
+                            <select id="confMesSelect" onchange="selecionarMesConfiabilidade(this.value)" class="input-clean py-1.5 px-3 text-xs font-extrabold w-auto min-w-[180px] bg-white"></select>
+                        </div>
+                    </div>
                     <div id="confiabilidadeKpiGrid" class="grid grid-cols-2 lg:grid-cols-5 gap-3"></div>
 
                     <!-- FAIXA DE COBERTURA REAL DOS MÓDULOS DA CENTRAL PCM (ROTAS + PREVENTIVAS QUE NÃO VIRAM OM NO ERP) -->
@@ -10971,7 +10981,8 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
         function atualizarBadgesSidebarMaestri() {
             const pend = omsAuditadas.filter(o => o.fila === "CONFERIR" || o.fila === "REVISAO").length;
             const ativasBib = bibliotecaCorrecoes.filter(b => b.status !== "REVERTIDO").length;
-            const quebrasCnt = confiabilidadeData.total_quebras || 0;
+            const omsMesConf = typeof obterOmsDoMesConfiabilidade === "function" ? obterOmsDoMesConfiabilidade() : omsAuditadas;
+            const quebrasCnt = omsMesConf.filter(o => !isOmForaEstudosAqf(o) && o.categoria === "QUEBRA" && o.severidade === "GRAVE").length;
 
             const bOms = document.getElementById("badgeTotalOmsNav");
             const bConf = document.getElementById("badgeConferirNav");
@@ -13532,24 +13543,140 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
         };
 
         // VIEW 5: NÓ 7 — CONFIABILIDADE, MTBF/MTTR, QUEBRA EVITÁVEL & OBSOLESCÊNCIA
+        var MESES_PT_CONF = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+        function getMesAtualIsoConf() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        }
+        function formatarLabelMesConf(ym) {
+            const m = String(ym || "").match(/^(\d{4})-(\d{2})$/);
+            if (!m) return String(ym || "Mês Atual");
+            const idx = Math.max(0, Math.min(11, Number(m[2]) - 1));
+            return `${(MESES_PT_CONF || [])[idx] || m[2]}/${m[1]}`;
+        }
+        var mesConfiabilidadeSelecionado = getMesAtualIsoConf();
+
+        function obterPoolOmsConfiabilidade() {
+            return bancoHistoricoOmsMap.size > 0 ? [...bancoHistoricoOmsMap.values()] : omsAuditadas;
+        }
+        function obterOmsDoMesConfiabilidade(mesChave = mesConfiabilidadeSelecionado) {
+            const alvo = mesChave || getMesAtualIsoConf();
+            return obterPoolOmsConfiabilidade().filter(o => extrairChaveMesOm(o) === alvo);
+        }
+        window.selecionarMesConfiabilidade = (novoMes) => {
+            mesConfiabilidadeSelecionado = novoMes || getMesAtualIsoConf();
+            atualizarBadgesSidebarMaestri();
+            renderConfiabilidadeView();
+        };
+
+        function calcularRankingConfiabilidadeMes(omsMesIndustriais) {
+            const byAtivo = new Map();
+            omsMesIndustriais.forEach(o => {
+                const k = o.ativo || "Sem Ativo";
+                if (!byAtivo.has(k)) byAtivo.set(k, []);
+                byAtivo.get(k).push(o);
+            });
+            const obsSomenteList = obsolEquipList.filter(e => !e.tipo || e.tipo === "equipamento");
+            return [...byAtivo.entries()].map(([ativo, list]) => {
+                const ref = list[0] || {};
+                const quebras = list.filter(x => x.categoria === "QUEBRA");
+                const graves = quebras.filter(x => x.severidade === "GRAVE");
+                const moderadas = quebras.filter(x => x.severidade === "MODERADA");
+                const leves = quebras.filter(x => x.severidade === "LEVE");
+                const ajustes = list.filter(x => x.categoria === "AJUSTE" || x.categoria === "AJUSTE POS SETUP");
+                const rotasprev = list.filter(x => x.categoria === "INSPECAO DE ROTAS" || x.categoria === "PREVENTIVA" || x.categoria === "MANUTENCAO PROGRAMADA");
+                const tempoQuebra = quebras.reduce((a, x) => a + Number(x.tempo_min || 0), 0);
+                const nQ = quebras.length;
+                const mttr = nQ ? Math.round(tempoQuebra / nQ) : 0;
+                const horasOper = Math.max(12, 720 - (tempoQuebra / 60));
+                const mtbf = nQ ? Math.round((horasOper / nQ) * 10) / 10 : 720;
+                const disp = Math.round((horasOper / 720) * 1000) / 10;
+
+                const anomAtivo = anomaliasRotaList.filter(a => matchAtivoComDoc(ref, ativo, a));
+                const anomAbertas = anomAtivo.filter(a => normKey(a.status || "aberto") !== "concluido" && normKey(a.status || "") !== "resolvido" && normKey(a.status || "") !== "fechado");
+                const rotasChk = checklistsRotaList.filter(c => matchAtivoComDoc(ref, ativo, c));
+                const rotasAg = agendaRotaList.filter(a => matchAtivoComDoc(ref, ativo, a));
+                const temRotaModulo = rotasChk.length > 0 || rotasAg.length > 0;
+                const prevDocsAtivo = manutencoesPrevList.filter(p => matchAtivoComDoc(ref, ativo, p));
+                const prevPlanos = prevDocsAtivo.filter(p => p.kind === "plano_preventivo" || p.tipo === "plano" || (!p.kind && p.periodicidade && !p.data));
+                const prevOrdens = prevDocsAtivo.filter(p => p.kind === "agendamento" || (p.data && p.kind !== "plano_preventivo"));
+                const temPrevModulo = prevPlanos.length > 0 || prevOrdens.length > 0;
+                const obsolAtivo = obsSomenteList.filter(e => matchAtivoComDoc(ref, ativo, e));
+                const obsolCriticos = obsolAtivo.filter(e => Number(e.gutScore || 0) >= 80);
+
+                return {
+                    ativo,
+                    ativo_erp: ref.ativo_erp || "",
+                    tipo_ativo: ref.tipo_ativo || "ATIVO_ARVORE",
+                    setor: ref.setor || "Produção",
+                    criticidade_linha: ref.criticidade_linha || "A",
+                    total_oms: list.length,
+                    quebras: nQ,
+                    quebras_graves: graves.length,
+                    quebras_moderadas: moderadas.length,
+                    quebras_leves: leves.length,
+                    ajustes_qtd: ajustes.length,
+                    tempo_quebra_min: tempoQuebra,
+                    mttr_min: mttr,
+                    mtbf_h: mtbf,
+                    disponibilidade_pct: disp,
+                    rotas_modulo_qtd: rotasChk.length + rotasAg.length,
+                    anomalias_abertas_qtd: anomAbertas.length,
+                    anomalias_total_qtd: anomAtivo.length,
+                    prev_planos_qtd: prevPlanos.length,
+                    prev_ordens_qtd: prevOrdens.length,
+                    obsol_total_qtd: obsolAtivo.length,
+                    obsol_criticos_qtd: obsolCriticos.length,
+                    risco_obsolescencia: obsolAtivo.length > 0,
+                    score_aqf: (graves.length * 40) + (nQ * 18) + Math.round(tempoQuebra / 15)
+                };
+            }).sort((a, b) => (b.quebras_graves - a.quebras_graves) || (b.score_aqf - a.score_aqf));
+        }
+
         window.renderConfiabilidadeView = () => {
-            const top = confiabilidadeData.top_ofensores || [];
-            const omsIndustriais = omsAuditadas.filter(o => !isOmForaEstudosAqf(o));
+            // Popula seletor mensal garantindo sempre o mês atual como padrão
+            const mesAtual = getMesAtualIsoConf();
+            const poolAll = obterPoolOmsConfiabilidade();
+            const mesesSet = new Set([mesAtual]);
+            poolAll.forEach(o => {
+                const mk = extrairChaveMesOm(o);
+                if (mk && /^\d{4}-\d{2}$/.test(mk)) mesesSet.add(mk);
+            });
+            const mesesOrd = [...mesesSet].sort((a, b) => b.localeCompare(a));
+            if (!mesesSet.has(mesConfiabilidadeSelecionado)) mesConfiabilidadeSelecionado = mesAtual;
+
+            const selMes = document.getElementById("confMesSelect");
+            if (selMes) {
+                selMes.innerHTML = mesesOrd.map(m => {
+                    const qtdG = poolAll.filter(o => extrairChaveMesOm(o) === m && !isOmForaEstudosAqf(o) && o.categoria === "QUEBRA" && o.severidade === "GRAVE").length;
+                    const suf = m === mesAtual ? " (Mês Atual)" : "";
+                    return `<option value="${m}" ${m === mesConfiabilidadeSelecionado ? "selected" : ""}>${formatarLabelMesConf(m)}${suf} — ${qtdG} Grave(s)</option>`;
+                }).join("");
+            }
+
+            const omsMesAll = obterOmsDoMesConfiabilidade(mesConfiabilidadeSelecionado);
+            const omsIndustriais = omsMesAll.filter(o => !isOmForaEstudosAqf(o));
+            const top = calcularRankingConfiabilidadeMes(omsIndustriais);
             const quebrasAll = omsIndustriais.filter(o => o.categoria === "QUEBRA");
             const gravesAll = quebrasAll.filter(o => o.severidade === "GRAVE");
             const minParada = quebrasAll.reduce((a, x) => a + Number(x.tempo_min || 0), 0);
             const mttrGlobal = quebrasAll.length ? Math.round(minParada / quebrasAll.length) : 0;
             const semCobertura = top.filter(x => x.quebras > 0 && x.rotas_modulo_qtd === 0 && x.prev_planos_qtd === 0 && x.prev_ordens_qtd === 0).length;
-            const ocultasCnt = Number(confiabilidadeData.nao_ativos_oms || 0) + Number(confiabilidadeData.ferramentais_oms || 0);
+            const ocultasCnt = omsMesAll.length - omsIndustriais.length;
             const subFora = ocultasCnt > 0
-                ? `${gravesAll.length} GRAVE • ${ocultasCnt} OM(s) Não-Ativo/Ferram. ocultas`
-                : `${gravesAll.length} Quebra(s) GRAVE`;
-            const suspeitas = detectarSuspeitasProgramadaDisfarcada(omsAuditadas);
+                ? `${quebrasAll.length} quebra(s) total no mês • ${ocultasCnt} Não-Ativo/Ferram. ocultas`
+                : `${quebrasAll.length} quebra(s) total em ${formatarLabelMesConf(mesConfiabilidadeSelecionado)}`;
+            const suspeitas = detectarSuspeitasProgramadaDisfarcada(omsMesAll);
+
+            const resMesEl = document.getElementById("confMesResumoTxt");
+            if (resMesEl) {
+                resMesEl.innerHTML = `Período ativo: <strong class="text-slate-900">${formatarLabelMesConf(mesConfiabilidadeSelecionado)}</strong> • <strong class="text-rose-700">${gravesAll.length} Quebra(s) GRAVE(s)</strong> em ${omsMesAll.length} OM(s) do mês (sem acúmulo).`;
+            }
 
             atualizarBadgePlanoAtaqueHeader();
 
             document.getElementById("confiabilidadeKpiGrid").innerHTML = [
-                { k: "Total de Quebras (EN 13306)", v: quebrasAll.length, sub: subFora, vc: "text-rose-600" },
+                { k: `Quebras GRAVES (${formatarLabelMesConf(mesConfiabilidadeSelecionado)})`, v: gravesAll.length, sub: subFora, vc: "text-rose-600" },
                 { k: "Suspeitas Programada Disfarçada", v: suspeitas.length, sub: "Clique em Plano de Ataque p/ auditar", vc: "text-amber-600" },
                 { k: "Tempo Total Parada Corretiva", v: `${(minParada / 60).toFixed(1)}h`, sub: `${minParada} min • MTTR ${mttrGlobal} min`, vc: "text-indigo-700" },
                 { k: "Ofensores Sem Rota/Prev. Módulo", v: semCobertura, sub: "Cruzado c/ ir_agenda & ag_manutencao", vc: "text-rose-700" },
@@ -13574,6 +13701,10 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     </div>`;
             }
 
+            if (!top.length) {
+                document.getElementById("confiabilidadeTopTableBody").innerHTML = `<tr><td colspan="8" class="py-10 text-center text-xs font-bold text-slate-500">Nenhuma OM industrial encontrada em <strong>${formatarLabelMesConf(mesConfiabilidadeSelecionado)}</strong>. Importe as OMs do mês ou troque o seletor acima.</td></tr>`;
+                return;
+            }
             document.getElementById("confiabilidadeTopTableBody").innerHTML = top.slice(0, 12).map((r, i) => {
                 const omsAt = omsIndustriais.filter(o => normKey(o.ativo) === normKey(r.ativo));
                 const crit = avaliarCriterioEstudoAqf(omsAt);
