@@ -2216,6 +2216,145 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL TELA CHEIA: ESTÚDIO FLOORPLANNER CAD & 3D (SOB DEMANDA) ==================== -->
+    <div id="modalFloorplannerStudio" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 z-[110] bg-slate-950 text-slate-100 flex flex-col select-none">
+        <!-- Carregamento próprio exclusivo do Estúdio -->
+        <div id="fpStudioLoading" hidden class="hidden absolute inset-0 z-30 bg-slate-950/95 flex flex-col items-center justify-center gap-3 text-white">
+            <svg class="w-10 h-10 text-sky-400 alm-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.22" stroke-width="3"></circle><path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path></svg>
+            <div class="text-sm font-black tracking-tight">Inicializando Estúdio Floorplanner CAD &amp; 3D...</div>
+            <div class="text-[11px] font-semibold text-slate-400">Preparando prancheta 2D, guias magnéticas e renderizador 3D ao vivo</div>
+        </div>
+
+        <!-- Barra Superior CAD -->
+        <div class="h-13 px-3 sm:px-4 py-2 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"/></svg>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs sm:text-sm font-black text-white truncate">Estúdio Floorplanner • Almoxarifado Cepêra</span>
+                        <span id="fpCountBadge" class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[10px] font-bold text-slate-300 font-mono">0 estantes • 0 estruturas</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controles Centrais: Vista, Andar, Ferramentas -->
+            <div class="flex flex-wrap items-center gap-1.5">
+                <div class="inline-flex rounded-xl bg-slate-800 p-0.5 border border-slate-700 text-[11px] font-extrabold">
+                    <button type="button" id="fpViewBtn_2d" onclick="fpSetViewMode('2d')" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white">Planta 2D</button>
+                    <button type="button" id="fpViewBtn_split" onclick="fpSetViewMode('split')" class="px-2.5 py-1 rounded-lg text-slate-300 hover:text-white">Split 2D+3D</button>
+                    <button type="button" id="fpViewBtn_3d" onclick="fpSetViewMode('3d')" class="px-2.5 py-1 rounded-lg text-slate-300 hover:text-white">3D Ao Vivo</button>
+                </div>
+
+                <div class="inline-flex rounded-xl bg-slate-800 p-0.5 border border-slate-700 text-[11px] font-extrabold">
+                    <button type="button" id="fpFloorBtn_ALL" onclick="fpSetFloor('ALL')" class="px-2 py-1 rounded-lg bg-slate-700 text-white">Todos</button>
+                    <button type="button" id="fpFloorBtn_0" onclick="fpSetFloor('0')" class="px-2 py-1 rounded-lg text-slate-300 hover:text-white">Térreo</button>
+                    <button type="button" id="fpFloorBtn_1" onclick="fpSetFloor('1')" class="px-2 py-1 rounded-lg text-slate-300 hover:text-white">Mezanino</button>
+                </div>
+
+                <div class="inline-flex rounded-xl bg-slate-800 p-0.5 border border-slate-700 text-[11px] font-extrabold">
+                    <button type="button" id="fpToolBtn_select" onclick="fpSetTool('select')" title="Selecionar, mover e redimensionar (V)" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white">Mover</button>
+                    <button type="button" id="fpToolBtn_ruler" onclick="fpSetTool('ruler')" title="Trena para medir corredores em metros (M)" class="px-2.5 py-1 rounded-lg text-slate-300 hover:text-white">Trena (m)</button>
+                </div>
+
+                <button type="button" id="fpBtnSnap" onclick="fpToggleSnap()" title="Imã magnético na grade 0,5m + guias de alinhamento" class="px-2.5 py-1 rounded-xl bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-extrabold">Snap 0.5m</button>
+                <button type="button" id="fpBtnCotas" onclick="fpToggleCotas()" title="Exibir medidas (L x P) em metros nos blocos" class="px-2.5 py-1 rounded-xl bg-sky-600/20 text-sky-300 border border-sky-500/40 text-[11px] font-extrabold">Cotas (m)</button>
+                <input type="file" id="fpInputBgPlanta" accept="image/*" onchange="fpImportarPlantaFundo(event)" class="hidden">
+                <button type="button" onclick="document.getElementById('fpInputBgPlanta').click()" title="Importar imagem da planta baixa para desenhar por cima" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-extrabold">Planta Fundo</button>
+                <button type="button" onclick="fpUndo()" title="Desfazer (Ctrl+Z)" class="px-2 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-extrabold">↶</button>
+                <button type="button" onclick="fpRedo()" title="Refazer (Ctrl+Y)" class="px-2 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-extrabold">↷</button>
+            </div>
+
+            <!-- Ações Direitas -->
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="fpSalvarPlantaNuvem()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-xs">Salvar Planta na Nuvem</button>
+                <button type="button" onclick="fecharFloorplannerStudio()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white border border-slate-700 text-xs font-extrabold transition-colors">Fechar</button>
+            </div>
+        </div>
+
+        <!-- Corpo 3 Colunas -->
+        <div class="flex-1 min-h-0 flex overflow-hidden">
+            <!-- ESQUERDA: Biblioteca de Blocos -->
+            <aside class="w-56 bg-slate-900 border-r border-slate-800 p-3 overflow-y-auto space-y-4 shrink-0 hidden md:block">
+                <div class="space-y-1.5">
+                    <div class="text-[10px] font-black uppercase tracking-wider text-sky-400">Arquitetura</div>
+                    <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold">
+                        <button type="button" onclick="fpAdicionarBloco('WALL')" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left">Parede</button>
+                        <button type="button" onclick="fpAdicionarBloco('WALL_GLASS')" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left">Vidro / Div.</button>
+                        <button type="button" onclick="fpAdicionarBloco('MEZZANINE')" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left">Mezanino</button>
+                        <button type="button" onclick="fpAdicionarBloco('STAIRS')" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left">Escada</button>
+                        <button type="button" onclick="fpAdicionarBloco('DOOR')" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left">Porta</button>
+                        <button type="button" onclick="fpAdicionarBloco('DESK')" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left">Balcão / PC</button>
+                        <button type="button" onclick="fpAdicionarBloco('ZONE')" class="col-span-2 p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left">Zona / Piso Demarcado</button>
+                    </div>
+                </div>
+
+                <div class="space-y-1.5">
+                    <div class="text-[10px] font-black uppercase tracking-wider text-emerald-400">Armazenagem</div>
+                    <div class="space-y-1.5 text-[11px] font-bold">
+                        <button type="button" onclick="fpAdicionarBloco('ESTANTE')" class="w-full p-2 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-700/50 text-emerald-200 text-left">+ Estante / Prateleira</button>
+                        <button type="button" onclick="fpAdicionarBloco('ARMARIO')" class="w-full p-2 rounded-xl bg-amber-950/60 hover:bg-amber-900/60 border border-amber-700/50 text-amber-200 text-left">+ Armário / Gaveteiro</button>
+                    </div>
+                </div>
+
+                <div class="space-y-1.5 pt-2 border-t border-slate-800">
+                    <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Planta Baixa de Fundo</div>
+                    <div id="fpBgControlsWrap" class="space-y-2 text-[11px]">
+                        <button type="button" onclick="document.getElementById('fpInputBgPlanta').click()" class="w-full py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold">Carregar Imagem (.png/.jpg)</button>
+                        <div id="fpBgSliders" hidden class="hidden space-y-2 p-2 rounded-xl bg-slate-800/70 border border-slate-700">
+                            <div>
+                                <div class="flex justify-between text-[10px] text-slate-400"><span>Opacidade</span><span id="fpBgOpVal">35%</span></div>
+                                <input type="range" id="fpBgOpacity" min="5" max="90" value="35" oninput="fpAtualizarBgPlanta()" class="w-full accent-sky-500">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-[10px] text-slate-400"><span>Escala (m)</span><span id="fpBgScaleVal">34m</span></div>
+                                <input type="range" id="fpBgScale" min="14" max="60" value="34" oninput="fpAtualizarBgPlanta()" class="w-full accent-sky-500">
+                            </div>
+                            <div class="flex gap-1.5">
+                                <button type="button" id="fpBtnBgVis" onclick="fpToggleBgVisivel()" class="flex-1 py-1 rounded-lg bg-slate-700 text-[10px] font-extrabold text-white">Ocultar</button>
+                                <button type="button" onclick="fpRemoverBgPlanta()" class="px-2 py-1 rounded-lg bg-rose-900/70 text-[10px] font-extrabold text-rose-200">Remover</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-1.5 pt-2 border-t border-slate-800">
+                    <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Modelos Rápidos</div>
+                    <button type="button" onclick="fpAutoMapearEstoque()" class="w-full py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-200 text-left">Auto-Mapear Estoque</button>
+                    <button type="button" onclick="fpAplicarModeloCepera()" class="w-full py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-slate-200 text-left">Modelo Base Cepêra</button>
+                </div>
+            </aside>
+
+            <!-- CENTRO: Prancheta 2D CAD + Preview 3D Ao Vivo -->
+            <div class="flex-1 min-w-0 flex relative bg-slate-950 overflow-hidden">
+                <!-- Pane 2D CAD -->
+                <div id="fpPane2d" class="flex-1 min-w-0 relative overflow-hidden">
+                    <canvas id="fpCanvas2d" class="w-full h-full block"></canvas>
+                    <div class="absolute bottom-3 left-3 flex items-center gap-1.5 bg-slate-900/90 border border-slate-700 rounded-xl px-2.5 py-1.5 text-[11px] font-bold text-slate-300">
+                        <span id="fpCoordsStatus" class="font-mono text-sky-300">X: 0.0m • Z: 0.0m</span>
+                        <span class="text-slate-600">|</span>
+                        <button type="button" onclick="fpZoom2d(1.2)" class="px-1.5 hover:text-white">+</button>
+                        <button type="button" onclick="fpZoom2d(0.82)" class="px-1.5 hover:text-white">−</button>
+                        <button type="button" onclick="fpResetView2d()" class="px-1.5 text-sky-400 hover:text-sky-300">Reset</button>
+                    </div>
+                    <div id="fpRulerBadge" hidden class="hidden absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-black shadow-lg">Trena ativa: clique e arraste na planta para medir</div>
+                </div>
+
+                <!-- Pane 3D Ao Vivo (Split ou Full 3D) -->
+                <div id="fpPane3d" hidden class="hidden flex-1 min-w-0 relative border-l border-slate-800 overflow-hidden">
+                    <canvas id="fpCanvas3d" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+                    <div class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-slate-900/85 border border-slate-700 text-[10px] font-extrabold text-sky-300 uppercase tracking-wider">Preview 3D Ao Vivo • Arraste para Orbitar</div>
+                </div>
+            </div>
+
+            <!-- DIREITA: Inspetor de Propriedades -->
+            <aside class="w-72 bg-slate-900 border-l border-slate-800 p-3.5 overflow-y-auto shrink-0 hidden lg:block">
+                <div id="fpInspectorBody" class="space-y-3 text-xs"></div>
+            </aside>
+        </div>
+    </div>
+
     <div id="printAreaQrLabels"></div>
     <div id="toastContainer"></div>
 
@@ -7322,9 +7461,9 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             }
         }
 
-        function renderMapa3dFrame(ts = 0) {
-            const canvas = document.getElementById("canvasMapa3d");
-            if (!canvas || currentTab !== "mapa3d") return;
+        function renderMapa3dFrame(ts = 0, targetCanvas = null) {
+            const canvas = targetCanvas || document.getElementById("canvasMapa3d");
+            if (!canvas || (!targetCanvas && currentTab !== "mapa3d")) return;
             const dpr = Math.min(1.5, window.devicePixelRatio || 1);
             const rect = canvas.getBoundingClientRect();
             const w = Math.max(320, Math.round(rect.width || 900));
@@ -8258,20 +8397,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
 
         window.toggleModoEditor3d = () => {
             if (!temPermissaoAlm("editar_layout_3d")) { showToast("Sem permissão para editar a Planta 3D (Admin Master).", "error"); return; }
-            mapa3dEditorAtivo = !mapa3dEditorAtivo;
-            const bar = document.getElementById("barraEditorLayout3d");
-            if (bar) { bar.classList.toggle("hidden", !mapa3dEditorAtivo); bar.toggleAttribute("hidden", !mapa3dEditorAtivo); }
-            const btn = document.getElementById("btnToggleEditor3d");
-            if (btn) btn.textContent = mapa3dEditorAtivo ? "Fechar Estúdio Planta" : "Construir / Editar Planta";
-            if (mapa3dEditorAtivo) {
-                window.setToolMode3d("ORBIT");
-            } else {
-                const dica = document.getElementById("hudDicaMapa3d");
-                if (dica) dica.textContent = "Arrastar = Orbitar 3D • Botão Dir./Shift = Mover • Scroll = Zoom • Clique = Inspecionar";
-                if (mapa3dCanvas) mapa3dCanvas.style.cursor = "grab";
-            }
-            renderInspetorEditor3d();
-            renderMapa3dFrame(performance.now());
+            window.abrirFloorplannerStudio();
         };
 
         window.abrirModalEstante3d = (estId = "") => {
@@ -8371,6 +8497,1035 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             layout3dCarregadoCloud = true;
             showToast(`Planta 3D (${layout3dEstantes.length} estantes + ${layout3dEstruturas.length} estruturas) salva na nuvem!`, "success");
         };
+
+        // ================= ESTÚDIO FLOORPLANNER FULLSCREEN (CAD 2D + SPLIT 3D AO VIVO) =================
+        const fpState = {
+            open: false,
+            viewMode: "split", // "2d" | "split" | "3d"
+            floor: "ALL",      // "ALL" | "0" | "1"
+            tool: "select",    // "select" | "ruler"
+            snap: true,
+            cotas: true,
+            selId: "",
+            selKind: "",       // "estante" | "estrutura"
+            panX: 0,
+            panZ: 0,
+            scale: 24,         // px por metro
+            redoStack: [],
+            guides: [],
+            ruler: null,       // { x1, z1, x2, z2, active }
+            bgImg: null,
+            bgDataUrl: "",
+            bgOpacity: 0.35,
+            bgScale: 34,
+            bgVisible: true,
+            bound: false
+        };
+
+        function fpGetObjFootprint(obj, kind) {
+            if (kind === "estante") {
+                const d = getDimensoesEstante3d(obj);
+                return { x: Number(obj.x || 0), z: Number(obj.z || 0), w: d.sx, d: d.sz, andar: Number(obj.andar || 0) };
+            }
+            const ds = getDimensoesEstrutura3d(obj);
+            const rot = ((Number(obj.rot || 0) % 360) + 360) % 360;
+            const sw = (rot === 90 || rot === 270) ? ds.sz : ds.sx;
+            const sd = (rot === 90 || rot === 270) ? ds.sx : ds.sz;
+            return { x: Number(obj.x || 0), z: Number(obj.z || 0), w: sw, d: sd, andar: Number(obj.andar || 0) };
+        }
+
+        function fpGetSelected() {
+            if (!fpState.selId) return null;
+            if (fpState.selKind === "estante") {
+                const obj = layout3dEstantes.find(x => x.id === fpState.selId);
+                return obj ? { obj, kind: "estante" } : null;
+            }
+            const obj = layout3dEstruturas.find(x => x.id === fpState.selId);
+            return obj ? { obj, kind: "estrutura" } : null;
+        }
+
+        function fpPushUndo() {
+            pushUndo3d();
+            fpState.redoStack = [];
+        }
+
+        window.fpUndo = () => {
+            if (!mapa3dUndoStack.length) { showToast("Nada para desfazer.", "info"); return; }
+            fpState.redoStack.push({
+                estantes: JSON.parse(JSON.stringify(layout3dEstantes)),
+                estruturas: JSON.parse(JSON.stringify(layout3dEstruturas))
+            });
+            const prev = mapa3dUndoStack.pop();
+            layout3dEstantes = prev.estantes;
+            layout3dEstruturas = prev.estruturas;
+            marcarCacheMetricas3dDirty();
+            fpRenderAll();
+        };
+
+        window.fpRedo = () => {
+            if (!fpState.redoStack.length) { showToast("Nada para refazer.", "info"); return; }
+            pushUndo3d();
+            const next = fpState.redoStack.pop();
+            layout3dEstantes = next.estantes;
+            layout3dEstruturas = next.estruturas;
+            marcarCacheMetricas3dDirty();
+            fpRenderAll();
+        };
+
+        window.abrirFloorplannerStudio = () => {
+            garantirLayout3dInicializado();
+            const modal = document.getElementById("modalFloorplannerStudio");
+            const load = document.getElementById("fpStudioLoading");
+            if (!modal) return;
+            fpState.open = true;
+            modal.hidden = false;
+            modal.classList.remove("hidden");
+            if (load) { load.hidden = false; load.classList.remove("hidden"); }
+
+            // Carrega planta de fundo salva localmente (se houver)
+            try {
+                const savedBg = localStorage.getItem("cepera_alm_fp_bg_v1");
+                if (savedBg && !fpState.bgDataUrl) {
+                    const parsed = JSON.parse(savedBg);
+                    if (parsed?.dataUrl) {
+                        fpState.bgDataUrl = parsed.dataUrl;
+                        fpState.bgOpacity = Number(parsed.opacity || 0.35);
+                        fpState.bgScale = Number(parsed.scale || 34);
+                        const img = new Image();
+                        img.onload = () => { fpState.bgImg = img; fpSyncBgUi(); fpRenderAll(); };
+                        img.src = parsed.dataUrl;
+                    }
+                }
+            } catch (_) {}
+
+            fpBindCanvasEvents();
+            setTimeout(() => {
+                fpSetViewMode(window.innerWidth >= 1024 ? "split" : "2d");
+                fpSetFloor("ALL");
+                fpSetTool("select");
+                fpResetView2d();
+                fpSyncBgUi();
+                fpRenderAll();
+                if (load) { load.classList.add("hidden"); load.hidden = true; }
+            }, 320);
+        };
+
+        window.fecharFloorplannerStudio = () => {
+            fpState.open = false;
+            const modal = document.getElementById("modalFloorplannerStudio");
+            if (modal) { modal.classList.add("hidden"); modal.hidden = true; }
+            marcarCacheMetricas3dDirty();
+            if (currentTab === "mapa3d") iniciarOuAtualizarMapa3d();
+        };
+
+        window.fpSetViewMode = (mode) => {
+            fpState.viewMode = mode;
+            const p2 = document.getElementById("fpPane2d");
+            const p3 = document.getElementById("fpPane3d");
+            if (p2) { const show2 = mode !== "3d"; p2.hidden = !show2; p2.classList.toggle("hidden", !show2); }
+            if (p3) { const show3 = mode !== "2d"; p3.hidden = !show3; p3.classList.toggle("hidden", !show3); }
+            ["2d", "split", "3d"].forEach(k => {
+                const b = document.getElementById(`fpViewBtn_${k}`);
+                if (b) b.className = k === mode ? "px-2.5 py-1 rounded-lg bg-sky-600 text-white" : "px-2.5 py-1 rounded-lg text-slate-300 hover:text-white";
+            });
+            requestAnimationFrame(fpRenderAll);
+        };
+
+        window.fpSetFloor = (fl) => {
+            fpState.floor = fl;
+            mapa3dAndarFiltro = (fl === "0" || fl === "1") ? fl : "TODOS";
+            mapa3dCam.targetY = mapa3dAndarFiltro === "1" ? ALTURA_MEZANINO_3D * 0.72 : 0;
+            ["ALL", "0", "1"].forEach(k => {
+                const b = document.getElementById(`fpFloorBtn_${k}`);
+                if (b) b.className = k === fl ? "px-2 py-1 rounded-lg bg-slate-700 text-white" : "px-2 py-1 rounded-lg text-slate-300 hover:text-white";
+            });
+            fpRenderAll();
+        };
+
+        window.fpSetTool = (t) => {
+            fpState.tool = t;
+            fpState.ruler = null;
+            ["select", "ruler"].forEach(k => {
+                const b = document.getElementById(`fpToolBtn_${k}`);
+                if (b) b.className = k === t ? "px-2.5 py-1 rounded-lg bg-indigo-600 text-white" : "px-2.5 py-1 rounded-lg text-slate-300 hover:text-white";
+            });
+            const rb = document.getElementById("fpRulerBadge");
+            if (rb) { rb.hidden = t !== "ruler"; rb.classList.toggle("hidden", t !== "ruler"); }
+            const c = document.getElementById("fpCanvas2d");
+            if (c) c.style.cursor = t === "ruler" ? "crosshair" : "default";
+            fpRender2d();
+        };
+
+        window.fpToggleSnap = () => {
+            fpState.snap = !fpState.snap;
+            const b = document.getElementById("fpBtnSnap");
+            if (b) b.className = fpState.snap
+                ? "px-2.5 py-1 rounded-xl bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-extrabold"
+                : "px-2.5 py-1 rounded-xl bg-slate-800 text-slate-400 border border-slate-700 text-[11px] font-extrabold";
+        };
+
+        window.fpToggleCotas = () => {
+            fpState.cotas = !fpState.cotas;
+            const b = document.getElementById("fpBtnCotas");
+            if (b) b.className = fpState.cotas
+                ? "px-2.5 py-1 rounded-xl bg-sky-600/20 text-sky-300 border border-sky-500/40 text-[11px] font-extrabold"
+                : "px-2.5 py-1 rounded-xl bg-slate-800 text-slate-400 border border-slate-700 text-[11px] font-extrabold";
+            fpRender2d();
+        };
+
+        window.fpZoom2d = (factor) => {
+            fpState.scale = Math.max(10, Math.min(72, fpState.scale * factor));
+            fpRender2d();
+        };
+
+        window.fpResetView2d = () => {
+            fpState.panX = 0;
+            fpState.panZ = 0;
+            const c = document.getElementById("fpCanvas2d");
+            const rect = c?.getBoundingClientRect();
+            const minDim = Math.min(rect?.width || 700, rect?.height || 540);
+            fpState.scale = Math.max(14, Math.min(34, minDim / 34));
+            fpRender2d();
+        };
+
+        function fpSyncBgUi() {
+            const sl = document.getElementById("fpBgSliders");
+            const has = Boolean(fpState.bgImg);
+            if (sl) { sl.hidden = !has; sl.classList.toggle("hidden", !has); }
+            const opInp = document.getElementById("fpBgOpacity");
+            const scInp = document.getElementById("fpBgScale");
+            const opVal = document.getElementById("fpBgOpVal");
+            const scVal = document.getElementById("fpBgScaleVal");
+            const btnVis = document.getElementById("fpBtnBgVis");
+            if (opInp) opInp.value = Math.round(fpState.bgOpacity * 100);
+            if (scInp) scInp.value = Math.round(fpState.bgScale);
+            if (opVal) opVal.textContent = `${Math.round(fpState.bgOpacity * 100)}%`;
+            if (scVal) scVal.textContent = `${Math.round(fpState.bgScale)}m`;
+            if (btnVis) btnVis.textContent = fpState.bgVisible ? "Ocultar" : "Mostrar";
+        }
+
+        window.fpImportarPlantaFundo = (ev) => {
+            const file = ev?.target?.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                const dataUrl = String(reader.result || "");
+                const img = new Image();
+                img.onload = () => {
+                    fpState.bgImg = img;
+                    fpState.bgDataUrl = dataUrl;
+                    fpState.bgVisible = true;
+                    try { localStorage.setItem("cepera_alm_fp_bg_v1", JSON.stringify({ dataUrl, opacity: fpState.bgOpacity, scale: fpState.bgScale })); } catch (_) {}
+                    fpSyncBgUi();
+                    fpRender2d();
+                    showToast("Planta baixa de fundo carregada! Ajuste opacidade e escala no painel esquerdo.", "success");
+                };
+                img.src = dataUrl;
+            };
+            reader.readAsDataURL(file);
+            ev.target.value = "";
+        };
+
+        window.fpAtualizarBgPlanta = () => {
+            fpState.bgOpacity = Number(document.getElementById("fpBgOpacity")?.value || 35) / 100;
+            fpState.bgScale = Number(document.getElementById("fpBgScale")?.value || 34);
+            try { if (fpState.bgDataUrl) localStorage.setItem("cepera_alm_fp_bg_v1", JSON.stringify({ dataUrl: fpState.bgDataUrl, opacity: fpState.bgOpacity, scale: fpState.bgScale })); } catch (_) {}
+            fpSyncBgUi();
+            fpRender2d();
+        };
+
+        window.fpToggleBgVisivel = () => {
+            fpState.bgVisible = !fpState.bgVisible;
+            fpSyncBgUi();
+            fpRender2d();
+        };
+
+        window.fpRemoverBgPlanta = () => {
+            fpState.bgImg = null;
+            fpState.bgDataUrl = "";
+            try { localStorage.removeItem("cepera_alm_fp_bg_v1"); } catch (_) {}
+            fpSyncBgUi();
+            fpRender2d();
+            showToast("Planta de fundo removida.", "info");
+        };
+
+        window.fpAdicionarBloco = (tipo) => {
+            fpPushUndo();
+            const andar = fpState.floor === "1" ? 1 : 0;
+            const cx = Number((fpState.panX).toFixed(1));
+            const cz = Number((fpState.panZ).toFixed(1));
+            const id = `fp_${Date.now().toString(36)}_${Math.floor(Math.random() * 999)}`;
+
+            if (tipo === "ESTANTE" || tipo === "ARMARIO") {
+                const est = {
+                    id,
+                    area: AREAS_OFICIAIS[0],
+                    rua: `RUA ${String(layout3dEstantes.length + 1).padStart(2, "0")}`,
+                    label: tipo === "ARMARIO" ? `Armário ${layout3dEstantes.length + 1}` : `Estante ${layout3dEstantes.length + 1}`,
+                    predios: tipo === "ARMARIO" ? 4 : 5,
+                    niveis: 4,
+                    x: cx,
+                    z: cz,
+                    orient: "H",
+                    andar,
+                    tipoEstante: tipo === "ARMARIO" ? "ARMARIO" : "PRATELEIRA",
+                    locked: false
+                };
+                layout3dEstantes.push(est);
+                fpState.selId = est.id;
+                fpState.selKind = "estante";
+            } else {
+                const presets = {
+                    WALL:       { type: "WALL", label: "Parede", w: 6, d: 0.3, h: 4.5, style: "ALVENARIA", color: "#64748b" },
+                    WALL_GLASS: { type: "WALL", label: "Divisória Vidro", w: 5, d: 0.2, h: 3.2, style: "VIDRO", color: "#38bdf8" },
+                    MEZZANINE:  { type: "MEZZANINE", label: "Mezanino", w: 8, d: 8, h: 0.28, style: "LAJE", color: "#0ea5e9" },
+                    STAIRS:     { type: "STAIRS", label: "Escada", w: 1.8, d: 4.5, h: 3.6, style: "INDUSTRIAL", color: "#f59e0b" },
+                    DOOR:       { type: "DOOR", label: "Porta / Acesso", w: 2.4, d: 0.3, h: 2.6, style: "PORTA", color: "#38bdf8" },
+                    DESK:       { type: "DESK", label: "Balcão / Mesa PC", w: 2.8, d: 1.0, h: 1.0, style: "BALCAO", color: "#10b981" },
+                    ZONE:       { type: "ZONE", label: "Zona Demarcada", w: 6, d: 5, h: 0.04, style: "PISO", color: "#8b5cf6" }
+                };
+                const p = presets[tipo] || presets.WALL;
+                const obj = { id, ...p, x: cx, z: cz, rot: 0, andar, locked: false };
+                layout3dEstruturas.push(obj);
+                fpState.selId = obj.id;
+                fpState.selKind = "estrutura";
+            }
+            marcarCacheMetricas3dDirty();
+            fpRenderAll();
+        };
+
+        window.fpAutoMapearEstoque = () => {
+            fpPushUndo();
+            layout3dEstantes = gerarLayoutPadraoDoEstoque();
+            marcarCacheMetricas3dDirty();
+            fpRenderAll();
+            showToast("Estantes auto-mapeadas a partir do estoque real!", "success");
+        };
+
+        window.fpAplicarModeloCepera = () => {
+            fpPushUndo();
+            layout3dEstruturas = gerarEstruturasModeloCepera();
+            if (!layout3dEstantes.length) layout3dEstantes = gerarLayoutPadraoDoEstoque();
+            marcarCacheMetricas3dDirty();
+            fpRenderAll();
+            showToast("Modelo Base Cepêra aplicado no Estúdio!", "success");
+        };
+
+        window.fpSalvarPlantaNuvem = async () => {
+            await window.salvarLayout3dNuvem();
+            if (currentTab === "mapa3d") iniciarOuAtualizarMapa3d();
+        };
+
+        window.fpDuplicarSelecionado = () => {
+            const sel = fpGetSelected();
+            if (!sel) return;
+            fpPushUndo();
+            const copia = JSON.parse(JSON.stringify(sel.obj));
+            copia.id = `fp_${Date.now().toString(36)}_${Math.floor(Math.random() * 999)}`;
+            copia.x = Number((Number(copia.x || 0) + 1.5).toFixed(1));
+            copia.z = Number((Number(copia.z || 0) + 1.5).toFixed(1));
+            copia.locked = false;
+            if (sel.kind === "estante") layout3dEstantes.push(copia);
+            else layout3dEstruturas.push(copia);
+            fpState.selId = copia.id;
+            marcarCacheMetricas3dDirty();
+            fpRenderAll();
+        };
+
+        window.fpGirarSelecionado = () => {
+            const sel = fpGetSelected();
+            if (!sel || sel.obj.locked) return;
+            fpPushUndo();
+            if (sel.kind === "estante") {
+                sel.obj.orient = sel.obj.orient === "V" ? "H" : "V";
+            } else {
+                sel.obj.rot = ((Number(sel.obj.rot || 0) + 90) % 360);
+            }
+            marcarCacheMetricas3dDirty();
+            fpRenderAll();
+        };
+
+        window.fpToggleLockSelecionado = () => {
+            const sel = fpGetSelected();
+            if (!sel) return;
+            sel.obj.locked = !sel.obj.locked;
+            fpRenderAll();
+        };
+
+        window.fpExcluirSelecionado = () => {
+            const sel = fpGetSelected();
+            if (!sel) return;
+            if (sel.obj.locked) { showToast("Objeto travado pelo cadeado. Destrave antes de excluir.", "warn"); return; }
+            fpPushUndo();
+            if (sel.kind === "estante") layout3dEstantes = layout3dEstantes.filter(x => x.id !== sel.obj.id);
+            else layout3dEstruturas = layout3dEstruturas.filter(x => x.id !== sel.obj.id);
+            fpState.selId = "";
+            fpState.selKind = "";
+            marcarCacheMetricas3dDirty();
+            fpRenderAll();
+        };
+
+        window.fpAtualizarProp = (campo, val) => {
+            const sel = fpGetSelected();
+            if (!sel) return;
+            const numCampos = ["x", "z", "w", "d", "h", "rot", "andar", "predios", "niveis"];
+            sel.obj[campo] = numCampos.includes(campo) ? Number(val) : val;
+            marcarCacheMetricas3dDirty();
+            fpRender2d();
+            fpRender3dPreview();
+            fpUpdateHeaderCount();
+        };
+
+        function fpUpdateHeaderCount() {
+            const el = document.getElementById("fpCountBadge");
+            if (el) el.textContent = `${layout3dEstantes.length} estante(s) • ${layout3dEstruturas.length} estrutura(s)`;
+        }
+
+        function fpRenderInspector() {
+            const box = document.getElementById("fpInspectorBody");
+            if (!box) return;
+            const sel = fpGetSelected();
+            if (!sel) {
+                box.innerHTML = `
+                    <div class="p-3.5 rounded-2xl bg-slate-800/70 border border-slate-700 space-y-2">
+                        <div class="text-[10px] font-black uppercase tracking-wider text-sky-400">Inspetor Floorplanner</div>
+                        <p class="text-[11px] font-semibold text-slate-300 leading-relaxed">Clique em qualquer parede, mezanino, escada ou estante na prancheta 2D para editar dimensões, área, andar, rotação ou travar com cadeado.</p>
+                        <div class="pt-2 border-t border-slate-700 space-y-1 text-[10px] text-slate-400">
+                            <div><strong class="text-slate-200">Arrastar:</strong> Move objeto com Snap 0,5m e guias</div>
+                            <div><strong class="text-slate-200">Cantos azuis:</strong> Estica largura/profundidade</div>
+                            <div><strong class="text-slate-200">Botão dir. / Scroll:</strong> Pan e Zoom da planta</div>
+                            <div><strong class="text-slate-200">Atalhos:</strong> R (Girar) • Ctrl+D (Duplicar) • Ctrl+Z/Y • Del</div>
+                        </div>
+                    </div>`;
+                return;
+            }
+            const o = sel.obj;
+            const isEst = sel.kind === "estante";
+            const locked = Boolean(o.locked);
+            box.innerHTML = `
+                <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
+                    <div>
+                        <span class="text-[10px] font-black uppercase tracking-wider ${isEst ? "text-emerald-400" : "text-sky-400"}">${isEst ? "Estante / Armazenagem" : `Estrutura • ${escapeHtml(o.type)}`}</span>
+                        <div class="text-xs font-black text-white truncate">${escapeHtml(o.label || o.rua || "Objeto")}</div>
+                    </div>
+                    <button type="button" onclick="fpToggleLockSelecionado()" title="${locked ? "Destravar objeto" : "Travar posição (Cadeado)"}" class="px-2.5 py-1 rounded-xl text-[10px] font-extrabold border ${locked ? "bg-amber-500 text-slate-950 border-amber-400" : "bg-slate-800 text-slate-300 border-slate-700 hover:text-white"}">${locked ? "Travado" : "Travar"}</button>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Nome / Rótulo</label>
+                        <input type="text" value="${escapeHtml(o.label || "")}" oninput="fpAtualizarProp('label', this.value)" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2.5 py-1.5 text-xs font-bold text-white outline-none focus:border-sky-500">
+                    </div>
+
+                    ${isEst ? `
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Área Oficial Cepêra</label>
+                        <select onchange="fpAtualizarProp('area', this.value)" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2.5 py-1.5 text-xs font-bold text-white">
+                            ${AREAS_OFICIAIS.map(a => `<option value="${escapeHtml(a)}" ${o.area === a ? "selected" : ""}>${escapeHtml(a)}</option>`).join("")}
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Rua</label>
+                            <input type="text" value="${escapeHtml(o.rua || "")}" oninput="fpAtualizarProp('rua', this.value)" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2.5 py-1.5 text-xs font-mono font-bold text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Tipo</label>
+                            <select onchange="fpAtualizarProp('tipoEstante', this.value)" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2 py-1.5 text-xs font-bold text-white">
+                                <option value="PRATELEIRA" ${o.tipoEstante !== "ARMARIO" ? "selected" : ""}>Prateleira</option>
+                                <option value="ARMARIO" ${o.tipoEstante === "ARMARIO" ? "selected" : ""}>Armário</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Prédios (Comp.)</label>
+                            <input type="number" min="1" max="14" value="${Number(o.predios || 4)}" oninput="fpAtualizarProp('predios', this.value)" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2.5 py-1.5 text-xs font-mono font-bold text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Níveis (Alt.)</label>
+                            <input type="number" min="1" max="8" value="${Number(o.niveis || 4)}" oninput="fpAtualizarProp('niveis', this.value)" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2.5 py-1.5 text-xs font-mono font-bold text-white">
+                        </div>
+                    </div>` : `
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Larg. (m)</label>
+                            <input type="number" step="0.1" min="0.15" max="40" value="${Number(o.w || 2)}" oninput="fpAtualizarProp('w', this.value)" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2 py-1.5 text-xs font-mono font-bold text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Prof. (m)</label>
+                            <input type="number" step="0.1" min="0.15" max="40" value="${Number(o.d || 1)}" oninput="fpAtualizarProp('d', this.value)" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2 py-1.5 text-xs font-mono font-bold text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Alt. (m)</label>
+                            <input type="number" step="0.1" min="0.04" max="12" value="${Number(o.h || 3)}" oninput="fpAtualizarProp('h', this.value)" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2 py-1.5 text-xs font-mono font-bold text-white">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Cor</label>
+                            <input type="color" value="${escapeHtml(o.color || "#64748b")}" oninput="fpAtualizarProp('color', this.value)" class="w-full h-8 rounded-xl bg-slate-800 border border-slate-700 p-0.5 cursor-pointer">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Rotação (°)</label>
+                            <select onchange="fpAtualizarProp('rot', this.value)" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2 py-1.5 text-xs font-mono font-bold text-white">
+                                ${[0, 90, 180, 270].map(r => `<option value="${r}" ${Number(o.rot || 0) === r ? "selected" : ""}>${r}°</option>`).join("")}
+                            </select>
+                        </div>
+                    </div>`}
+
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Pos. X (m)</label>
+                            <input type="number" step="0.5" value="${Number(o.x || 0)}" oninput="fpAtualizarProp('x', this.value)" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2 py-1.5 text-xs font-mono font-bold text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Pos. Z (m)</label>
+                            <input type="number" step="0.5" value="${Number(o.z || 0)}" oninput="fpAtualizarProp('z', this.value)" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-2 py-1.5 text-xs font-mono font-bold text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Andar</label>
+                            <select onchange="fpAtualizarProp('andar', this.value)" class="w-full rounded-xl bg-slate-800 border border-slate-700 px-1.5 py-1.5 text-[11px] font-bold text-white">
+                                <option value="0" ${Number(o.andar || 0) === 0 ? "selected" : ""}>Térreo</option>
+                                <option value="1" ${Number(o.andar || 0) === 1 ? "selected" : ""}>Mezanino</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-800">
+                        <button type="button" onclick="fpGirarSelecionado()" class="py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-extrabold text-white">Girar 90°</button>
+                        <button type="button" onclick="fpDuplicarSelecionado()" class="py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-extrabold text-sky-300">Duplicar</button>
+                        <button type="button" onclick="fpExcluirSelecionado()" class="py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-700 border border-rose-800 text-[11px] font-extrabold text-rose-200">Excluir</button>
+                    </div>
+                </div>`;
+        }
+
+        function fpWorldToScreen(wx, wz, cw, ch) {
+            return {
+                sx: (cw / 2) + (wx - fpState.panX) * fpState.scale,
+                sy: (ch / 2) + (wz - fpState.panZ) * fpState.scale
+            };
+        }
+        function fpScreenToWorld(sx, sy, cw, ch) {
+            return {
+                wx: ((sx - cw / 2) / fpState.scale) + fpState.panX,
+                wz: ((sy - ch / 2) / fpState.scale) + fpState.panZ
+            };
+        }
+
+        function fpRender2d() {
+            const canvas = document.getElementById("fpCanvas2d");
+            if (!canvas || !fpState.open || fpState.viewMode === "3d") return;
+            const dpr = Math.min(2, window.devicePixelRatio || 1);
+            const rect = canvas.getBoundingClientRect();
+            const cw = Math.max(280, Math.round(rect.width || 700));
+            const ch = Math.max(280, Math.round(rect.height || 520));
+            if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
+                canvas.width = Math.round(cw * dpr);
+                canvas.height = Math.round(ch * dpr);
+            }
+            const ctx = canvas.getContext("2d");
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // Fundo Blueprint CAD
+            ctx.fillStyle = "#0b1120";
+            ctx.fillRect(0, 0, cw, ch);
+
+            // Grade 0.5m (menor) e 2m (maior)
+            const tl = fpScreenToWorld(0, 0, cw, ch);
+            const br = fpScreenToWorld(cw, ch, cw, ch);
+            const stepMinor = fpState.scale >= 18 ? 0.5 : 1;
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+            ctx.beginPath();
+            for (let x = Math.floor(tl.wx); x <= Math.ceil(br.wx); x += stepMinor) {
+                const p = fpWorldToScreen(x, 0, cw, ch);
+                ctx.moveTo(p.sx, 0); ctx.lineTo(p.sx, ch);
+            }
+            for (let z = Math.floor(tl.wz); z <= Math.ceil(br.wz); z += stepMinor) {
+                const p = fpWorldToScreen(0, z, cw, ch);
+                ctx.moveTo(0, p.sy); ctx.lineTo(cw, p.sy);
+            }
+            ctx.stroke();
+
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.2)";
+            ctx.beginPath();
+            for (let x = Math.floor(tl.wx / 2) * 2; x <= Math.ceil(br.wx); x += 2) {
+                const p = fpWorldToScreen(x, 0, cw, ch);
+                ctx.moveTo(p.sx, 0); ctx.lineTo(p.sx, ch);
+            }
+            for (let z = Math.floor(tl.wz / 2) * 2; z <= Math.ceil(br.wz); z += 2) {
+                const p = fpWorldToScreen(0, z, cw, ch);
+                ctx.moveTo(0, p.sy); ctx.lineTo(cw, p.sy);
+            }
+            ctx.stroke();
+
+            // Planta Baixa de Fundo (Calque / Tracing)
+            if (fpState.bgImg && fpState.bgVisible) {
+                const aspect = fpState.bgImg.naturalHeight / Math.max(1, fpState.bgImg.naturalWidth);
+                const bw = fpState.bgScale * fpState.scale;
+                const bh = bw * aspect;
+                const c0 = fpWorldToScreen(0, 0, cw, ch);
+                ctx.save();
+                ctx.globalAlpha = fpState.bgOpacity;
+                ctx.drawImage(fpState.bgImg, c0.sx - bw / 2, c0.sy - bh / 2, bw, bh);
+                ctx.restore();
+            }
+
+            const flMatch = (andar) => fpState.floor === "ALL" || String(Number(andar || 0)) === fpState.floor;
+
+            // Ordem de desenho: Zonas -> Mezanino -> Paredes/Portas/Escadas/Balcões -> Estantes
+            const drawStruct = (s) => {
+                if (!flMatch(s.andar)) return;
+                const fp = fpGetObjFootprint(s, "estrutura");
+                const c = fpWorldToScreen(fp.x, fp.z, cw, ch);
+                const pw = fp.w * fpState.scale;
+                const pd = fp.d * fpState.scale;
+                const isSel = fpState.selKind === "estrutura" && fpState.selId === s.id;
+                ctx.save();
+                if (s.type === "ZONE") {
+                    ctx.fillStyle = `${s.color || "#38bdf8"}26`;
+                    ctx.strokeStyle = isSel ? "#38bdf8" : `${s.color || "#38bdf8"}99`;
+                    ctx.setLineDash([5, 4]);
+                    ctx.lineWidth = isSel ? 2 : 1.2;
+                    ctx.fillRect(c.sx - pw / 2, c.sy - pd / 2, pw, pd);
+                    ctx.strokeRect(c.sx - pw / 2, c.sy - pd / 2, pw, pd);
+                    ctx.setLineDash([]);
+                } else if (s.type === "MEZZANINE") {
+                    ctx.fillStyle = "rgba(14, 165, 233, 0.16)";
+                    ctx.strokeStyle = isSel ? "#38bdf8" : "#0ea5e9";
+                    ctx.lineWidth = isSel ? 2.5 : 1.8;
+                    ctx.fillRect(c.sx - pw / 2, c.sy - pd / 2, pw, pd);
+                    ctx.strokeRect(c.sx - pw / 2, c.sy - pd / 2, pw, pd);
+                } else if (s.type === "STAIRS") {
+                    ctx.fillStyle = "rgba(245, 158, 11, 0.25)";
+                    ctx.strokeStyle = isSel ? "#38bdf8" : "#f59e0b";
+                    ctx.lineWidth = isSel ? 2.2 : 1.5;
+                    ctx.fillRect(c.sx - pw / 2, c.sy - pd / 2, pw, pd);
+                    ctx.strokeRect(c.sx - pw / 2, c.sy - pd / 2, pw, pd);
+                    // Degraus CAD
+                    const degraus = 7;
+                    ctx.beginPath();
+                    for (let i = 1; i < degraus; i++) {
+                        if (pd >= pw) {
+                            const y = (c.sy - pd / 2) + (pd / degraus) * i;
+                            ctx.moveTo(c.sx - pw / 2, y); ctx.lineTo(c.sx + pw / 2, y);
+                        } else {
+                            const x = (c.sx - pw / 2) + (pw / degraus) * i;
+                            ctx.moveTo(x, c.sy - pd / 2); ctx.lineTo(x, c.sy + pd / 2);
+                        }
+                    }
+                    ctx.stroke();
+                } else if (s.type === "DOOR") {
+                    ctx.fillStyle = "#38bdf8";
+                    ctx.fillRect(c.sx - pw / 2, c.sy - pd / 2, pw, pd);
+                    // Arco de abertura arquitetônico
+                    ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+                    ctx.setLineDash([3, 3]);
+                    ctx.beginPath();
+                    ctx.arc(c.sx - pw / 2, c.sy, Math.min(pw, 60), 0, Math.PI / 2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                } else {
+                    ctx.fillStyle = s.style === "VIDRO" ? "rgba(56, 189, 248, 0.38)" : (s.color || "#64748b");
+                    ctx.strokeStyle = isSel ? "#38bdf8" : "#cbd5e1";
+                    ctx.lineWidth = isSel ? 2.2 : 1;
+                    ctx.fillRect(c.sx - pw / 2, c.sy - pd / 2, pw, pd);
+                    ctx.strokeRect(c.sx - pw / 2, c.sy - pd / 2, pw, pd);
+                }
+
+                // Rótulo + Cotas
+                if (pw > 28 || pd > 22 || isSel) {
+                    ctx.fillStyle = "#f8fafc";
+                    ctx.font = "700 10px Inter, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText(String(s.label || s.type).slice(0, 24), c.sx, c.sy);
+                    if (fpState.cotas && (isSel || s.type !== "WALL")) {
+                        ctx.fillStyle = "#94a3b8";
+                        ctx.font = "600 9px JetBrains Mono, monospace";
+                        ctx.fillText(`${fp.w.toFixed(1)}×${fp.d.toFixed(1)}m`, c.sx, c.sy + 12);
+                    }
+                }
+                if (s.locked) {
+                    ctx.fillStyle = "#fbbf24";
+                    ctx.font = "800 9px Inter, sans-serif";
+                    ctx.fillText("LOCK", c.sx + pw / 2 - 14, c.sy - pd / 2 + 8);
+                }
+                ctx.restore();
+            };
+
+            layout3dEstruturas.filter(s => s.type === "ZONE").forEach(drawStruct);
+            layout3dEstruturas.filter(s => s.type === "MEZZANINE").forEach(drawStruct);
+            layout3dEstruturas.filter(s => s.type !== "ZONE" && s.type !== "MEZZANINE").forEach(drawStruct);
+
+            // Estantes
+            layout3dEstantes.forEach(est => {
+                if (!flMatch(est.andar)) return;
+                const fp = fpGetObjFootprint(est, "estante");
+                const c = fpWorldToScreen(fp.x, fp.z, cw, ch);
+                const pw = fp.w * fpState.scale;
+                const pd = fp.d * fpState.scale;
+                const isSel = fpState.selKind === "estante" && fpState.selId === est.id;
+                const col = getCoresEstante3d(est, { total: 0, zerados: 0, criticos: 0 })?.base || "#0284c7";
+                ctx.save();
+                ctx.fillStyle = col;
+                ctx.globalAlpha = Number(est.andar || 0) === 1 ? 0.88 : 0.96;
+                ctx.fillRect(c.sx - pw / 2, c.sy - pd / 2, pw, pd);
+                ctx.globalAlpha = 1;
+                ctx.strokeStyle = isSel ? "#ffffff" : "rgba(15, 23, 42, 0.7)";
+                ctx.lineWidth = isSel ? 2.6 : 1.2;
+                ctx.strokeRect(c.sx - pw / 2, c.sy - pd / 2, pw, pd);
+
+                // Divisórias de módulos (prédios)
+                const pr = Math.max(1, Number(est.predios || 4));
+                ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let i = 1; i < pr; i++) {
+                    if (pw >= pd) {
+                        const x = (c.sx - pw / 2) + (pw / pr) * i;
+                        ctx.moveTo(x, c.sy - pd / 2); ctx.lineTo(x, c.sy + pd / 2);
+                    } else {
+                        const y = (c.sy - pd / 2) + (pd / pr) * i;
+                        ctx.moveTo(c.sx - pw / 2, y); ctx.lineTo(c.sx + pw / 2, y);
+                    }
+                }
+                ctx.stroke();
+
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "800 10px Inter, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(String(est.label || est.rua || "Estante").slice(0, 22), c.sx, c.sy - (fpState.cotas ? 4 : 0));
+                if (fpState.cotas) {
+                    ctx.fillStyle = "rgba(255,255,255,0.85)";
+                    ctx.font = "700 9px JetBrains Mono, monospace";
+                    ctx.fillText(`${fp.w.toFixed(1)}×${fp.d.toFixed(1)}m`, c.sx, c.sy + 8);
+                }
+                if (est.locked) {
+                    ctx.fillStyle = "#fde047";
+                    ctx.font = "800 9px Inter, sans-serif";
+                    ctx.fillText("LOCK", c.sx + pw / 2 - 14, c.sy - pd / 2 + 8);
+                }
+                ctx.restore();
+            });
+
+            // Alças de Redimensionamento (4 cantos no objeto selecionado e destravado)
+            const sel = fpGetSelected();
+            if (sel && !sel.obj.locked && flMatch(sel.obj.andar)) {
+                const fp = fpGetObjFootprint(sel.obj, sel.kind);
+                const c = fpWorldToScreen(fp.x, fp.z, cw, ch);
+                const pw = fp.w * fpState.scale;
+                const pd = fp.d * fpState.scale;
+                const corners = [
+                    [c.sx - pw / 2, c.sy - pd / 2],
+                    [c.sx + pw / 2, c.sy - pd / 2],
+                    [c.sx + pw / 2, c.sy + pd / 2],
+                    [c.sx - pw / 2, c.sy + pd / 2]
+                ];
+                ctx.save();
+                ctx.strokeStyle = "#38bdf8";
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([4, 3]);
+                ctx.strokeRect(c.sx - pw / 2 - 3, c.sy - pd / 2 - 3, pw + 6, pd + 6);
+                ctx.setLineDash([]);
+                if (sel.kind === "estrutura") {
+                    corners.forEach(([hx, hy]) => {
+                        ctx.fillStyle = "#ffffff";
+                        ctx.strokeStyle = "#0284c7";
+                        ctx.lineWidth = 2;
+                        ctx.fillRect(hx - 4.5, hy - 4.5, 9, 9);
+                        ctx.strokeRect(hx - 4.5, hy - 4.5, 9, 9);
+                    });
+                }
+                ctx.restore();
+            }
+
+            // Guias Inteligentes de Alinhamento (estilo Canva / Figma)
+            if (fpState.guides.length) {
+                ctx.save();
+                ctx.strokeStyle = "#22d3ee";
+                ctx.lineWidth = 1.25;
+                ctx.setLineDash([5, 4]);
+                fpState.guides.forEach(g => {
+                    ctx.beginPath();
+                    if (g.axis === "x") {
+                        const p = fpWorldToScreen(g.val, 0, cw, ch);
+                        ctx.moveTo(p.sx, 0); ctx.lineTo(p.sx, ch);
+                    } else {
+                        const p = fpWorldToScreen(0, g.val, cw, ch);
+                        ctx.moveTo(0, p.sy); ctx.lineTo(cw, p.sy);
+                    }
+                    ctx.stroke();
+                });
+                ctx.restore();
+            }
+
+            // Ferramenta Trena (Medidor de Corredor)
+            if (fpState.ruler) {
+                const r = fpState.ruler;
+                const p1 = fpWorldToScreen(r.x1, r.z1, cw, ch);
+                const p2 = fpWorldToScreen(r.x2, r.z2, cw, ch);
+                const dist = Math.hypot(r.x2 - r.x1, r.z2 - r.z1);
+                ctx.save();
+                ctx.strokeStyle = "#fbbf24";
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy);
+                ctx.stroke();
+                ctx.fillStyle = "#fbbf24";
+                ctx.beginPath(); ctx.arc(p1.sx, p1.sy, 4, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(p2.sx, p2.sy, 4, 0, Math.PI * 2); ctx.fill();
+                const mx = (p1.sx + p2.sx) / 2, my = (p1.sy + p2.sy) / 2;
+                const txt = `${dist.toFixed(2)} m`;
+                ctx.font = "800 12px JetBrains Mono, monospace";
+                const tw = ctx.measureText(txt).width + 14;
+                ctx.fillStyle = "#0f172a";
+                ctx.strokeStyle = "#fbbf24";
+                ctx.lineWidth = 1.5;
+                ctx.fillRect(mx - tw / 2, my - 12, tw, 22);
+                ctx.strokeRect(mx - tw / 2, my - 12, tw, 22);
+                ctx.fillStyle = "#fde047";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(txt, mx, my - 1);
+                ctx.restore();
+            }
+        }
+
+        function fpRender3dPreview() {
+            if (!fpState.open || fpState.viewMode === "2d") return;
+            const c3 = document.getElementById("fpCanvas3d");
+            if (c3) {
+                mapa3dSelecionadaId = fpState.selId || "";
+                mapa3dSelectedKind = fpState.selKind || "estante";
+                renderMapa3dFrame(performance.now(), c3);
+            }
+        }
+
+        function fpRenderAll() {
+            fpUpdateHeaderCount();
+            fpRender2d();
+            fpRender3dPreview();
+            fpRenderInspector();
+        }
+
+        function fpHitTest(wx, wz, cw, ch) {
+            const flMatch = (andar) => fpState.floor === "ALL" || String(Number(andar || 0)) === fpState.floor;
+            // 1. Checa alças de resize da estrutura selecionada
+            const sel = fpGetSelected();
+            if (sel && sel.kind === "estrutura" && !sel.obj.locked && flMatch(sel.obj.andar)) {
+                const fp = fpGetObjFootprint(sel.obj, "estrutura");
+                const c = fpWorldToScreen(fp.x, fp.z, cw, ch);
+                const m = fpWorldToScreen(wx, wz, cw, ch);
+                const hw = (fp.w * fpState.scale) / 2, hd = (fp.d * fpState.scale) / 2;
+                const corners = [
+                    { name: "nw", x: c.sx - hw, y: c.sy - hd },
+                    { name: "ne", x: c.sx + hw, y: c.sy - hd },
+                    { name: "se", x: c.sx + hw, y: c.sy + hd },
+                    { name: "sw", x: c.sx - hw, y: c.sy + hd }
+                ];
+                for (const h of corners) {
+                    if (Math.hypot(m.sx - h.x, m.sy - h.y) <= 10) return { mode: "resize", corner: h.name, kind: "estrutura", obj: sel.obj };
+                }
+            }
+            // 2. Estantes primeiro (topo)
+            for (let i = layout3dEstantes.length - 1; i >= 0; i--) {
+                const e = layout3dEstantes[i];
+                if (!flMatch(e.andar)) continue;
+                const fp = fpGetObjFootprint(e, "estante");
+                if (Math.abs(wx - fp.x) <= fp.w / 2 && Math.abs(wz - fp.z) <= fp.d / 2) return { mode: "move", kind: "estante", obj: e };
+            }
+            // 3. Estruturas (paredes/balcões/escadas antes de mezanino/zonas)
+            const ord = [
+                ...layout3dEstruturas.filter(s => s.type !== "ZONE" && s.type !== "MEZZANINE"),
+                ...layout3dEstruturas.filter(s => s.type === "MEZZANINE"),
+                ...layout3dEstruturas.filter(s => s.type === "ZONE")
+            ];
+            for (let i = ord.length - 1; i >= 0; i--) {
+                const s = ord[i];
+                if (!flMatch(s.andar)) continue;
+                const fp = fpGetObjFootprint(s, "estrutura");
+                const pad = s.type === "WALL" || s.type === "DOOR" ? 0.35 : 0;
+                if (Math.abs(wx - fp.x) <= fp.w / 2 + pad && Math.abs(wz - fp.z) <= fp.d / 2 + pad) return { mode: "move", kind: "estrutura", obj: s };
+            }
+            return null;
+        }
+
+        function fpComputeSnapAndGuides(targetObj, kind, rawX, rawZ) {
+            let nx = rawX, nz = rawZ;
+            const guides = [];
+            if (fpState.snap) {
+                nx = Math.round(nx * 2) / 2;
+                nz = Math.round(nz * 2) / 2;
+                // Guias inteligentes com vizinhos (tolerância 0.35m)
+                const tol = 0.35;
+                const todos = [
+                    ...layout3dEstantes.map(o => ({ o, k: "estante" })),
+                    ...layout3dEstruturas.filter(s => s.type !== "ZONE").map(o => ({ o, k: "estrutura" }))
+                ].filter(it => it.o.id !== targetObj.id);
+                let snappedX = false, snappedZ = false;
+                for (const it of todos) {
+                    const ofp = fpGetObjFootprint(it.o, it.k);
+                    if (!snappedX && Math.abs(rawX - ofp.x) <= tol) {
+                        nx = ofp.x; guides.push({ axis: "x", val: ofp.x }); snappedX = true;
+                    }
+                    if (!snappedZ && Math.abs(rawZ - ofp.z) <= tol) {
+                        nz = ofp.z; guides.push({ axis: "z", val: ofp.z }); snappedZ = true;
+                    }
+                    if (snappedX && snappedZ) break;
+                }
+            }
+            fpState.guides = guides;
+            return { x: Number(nx.toFixed(2)), z: Number(nz.toFixed(2)) };
+        }
+
+        function fpBindCanvasEvents() {
+            if (fpState.bound) return;
+            fpState.bound = true;
+            const c2 = document.getElementById("fpCanvas2d");
+            const c3 = document.getElementById("fpCanvas3d");
+            if (!c2) return;
+
+            let drag = null;
+            c2.addEventListener("contextmenu", e => e.preventDefault());
+            c2.addEventListener("wheel", e => {
+                e.preventDefault();
+                fpZoom2d(e.deltaY < 0 ? 1.12 : 0.89);
+            }, { passive: false });
+
+            c2.addEventListener("mousedown", e => {
+                const rect = c2.getBoundingClientRect();
+                const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+                const w = fpScreenToWorld(sx, sy, rect.width, rect.height);
+
+                if (e.button === 2 || e.button === 1 || e.shiftKey) {
+                    drag = { mode: "pan", startSx: sx, startSy: sy, origPanX: fpState.panX, origPanZ: fpState.panZ };
+                    c2.style.cursor = "grabbing";
+                    return;
+                }
+                if (fpState.tool === "ruler") {
+                    fpState.ruler = { x1: w.wx, z1: w.wz, x2: w.wx, z2: w.wz, active: true };
+                    drag = { mode: "ruler" };
+                    fpRender2d();
+                    return;
+                }
+                const hit = fpHitTest(w.wx, w.wz, rect.width, rect.height);
+                if (hit) {
+                    fpState.selId = hit.obj.id;
+                    fpState.selKind = hit.kind;
+                    if (!hit.obj.locked) {
+                        fpPushUndo();
+                        drag = {
+                            mode: hit.mode,
+                            corner: hit.corner,
+                            kind: hit.kind,
+                            obj: hit.obj,
+                            offX: w.wx - Number(hit.obj.x || 0),
+                            offZ: w.wz - Number(hit.obj.z || 0),
+                            origW: Number(hit.obj.w || 2),
+                            origD: Number(hit.obj.d || 1),
+                            startWx: w.wx,
+                            startWz: w.wz
+                        };
+                    }
+                    fpRenderAll();
+                } else {
+                    fpState.selId = "";
+                    fpState.selKind = "";
+                    drag = { mode: "pan", startSx: sx, startSy: sy, origPanX: fpState.panX, origPanZ: fpState.panZ };
+                    c2.style.cursor = "grabbing";
+                    fpRenderAll();
+                }
+            });
+
+            window.addEventListener("mousemove", e => {
+                if (!fpState.open) return;
+                const rect = c2.getBoundingClientRect();
+                const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+                const w = fpScreenToWorld(sx, sy, rect.width, rect.height);
+                const st = document.getElementById("fpCoordsStatus");
+                if (st && sx >= 0 && sy >= 0 && sx <= rect.width && sy <= rect.height) {
+                    st.textContent = `X: ${w.wx.toFixed(1)}m • Z: ${w.wz.toFixed(1)}m`;
+                }
+                if (!drag) return;
+                if (drag.mode === "pan") {
+                    fpState.panX = drag.origPanX - (sx - drag.startSx) / fpState.scale;
+                    fpState.panZ = drag.origPanZ - (sy - drag.startSy) / fpState.scale;
+                    fpRender2d();
+                } else if (drag.mode === "ruler" && fpState.ruler) {
+                    fpState.ruler.x2 = w.wx;
+                    fpState.ruler.z2 = w.wz;
+                    fpRender2d();
+                } else if (drag.mode === "move") {
+                    const snapped = fpComputeSnapAndGuides(drag.obj, drag.kind, w.wx - drag.offX, w.wz - drag.offZ);
+                    drag.obj.x = snapped.x;
+                    drag.obj.z = snapped.z;
+                    marcarCacheMetricas3dDirty();
+                    fpRender2d();
+                    fpRender3dPreview();
+                } else if (drag.mode === "resize") {
+                    const dx = (w.wx - drag.startWx) * (drag.corner.includes("e") ? 2 : -2);
+                    const dz = (w.wz - drag.startWz) * (drag.corner.includes("s") ? 2 : -2);
+                    let nw = Math.max(0.2, drag.origW + dx);
+                    let nd = Math.max(0.2, drag.origD + dz);
+                    if (fpState.snap) { nw = Math.round(nw * 4) / 4; nd = Math.round(nd * 4) / 4; }
+                    const rot = ((Number(drag.obj.rot || 0) % 360) + 360) % 360;
+                    if (rot === 90 || rot === 270) { drag.obj.d = Number(nw.toFixed(2)); drag.obj.w = Number(nd.toFixed(2)); }
+                    else { drag.obj.w = Number(nw.toFixed(2)); drag.obj.d = Number(nd.toFixed(2)); }
+                    fpRender2d();
+                    fpRender3dPreview();
+                }
+            });
+
+            window.addEventListener("mouseup", () => {
+                if (!drag) return;
+                const wasEdit = drag.mode === "move" || drag.mode === "resize";
+                drag = null;
+                fpState.guides = [];
+                c2.style.cursor = fpState.tool === "ruler" ? "crosshair" : "default";
+                if (wasEdit) fpRenderAll();
+                else fpRender2d();
+            });
+
+            // Orbit / Zoom no Preview 3D Ao Vivo (#fpCanvas3d)
+            if (c3) {
+                let d3 = null;
+                c3.addEventListener("wheel", e => {
+                    e.preventDefault();
+                    mapa3dCam.zoom = Math.max(0.55, Math.min(2.6, mapa3dCam.zoom * (e.deltaY < 0 ? 1.09 : 0.91)));
+                    fpRender3dPreview();
+                }, { passive: false });
+                c3.addEventListener("mousedown", e => {
+                    d3 = { x: e.clientX, y: e.clientY, yaw: mapa3dCam.yaw, pitch: mapa3dCam.pitch };
+                });
+                window.addEventListener("mousemove", e => {
+                    if (!d3 || !fpState.open) return;
+                    mapa3dCam.yaw = d3.yaw - (e.clientX - d3.x) * 0.006;
+                    mapa3dCam.pitch = Math.max(0.18, Math.min(1.42, d3.pitch + (e.clientY - d3.y) * 0.005));
+                    fpRender3dPreview();
+                });
+                window.addEventListener("mouseup", () => { d3 = null; });
+            }
+
+            // Atalhos de teclado no Estúdio Floorplanner
+            document.addEventListener("keydown", e => {
+                if (!fpState.open) return;
+                const tag = document.activeElement?.tagName;
+                const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+                if (e.key === "Escape") { e.preventDefault(); window.fecharFloorplannerStudio(); return; }
+                if (typing) return;
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); window.fpUndo(); }
+                else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); window.fpRedo(); }
+                else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") { e.preventDefault(); window.fpDuplicarSelecionado(); }
+                else if (e.key.toLowerCase() === "r") { e.preventDefault(); window.fpGirarSelecionado(); }
+                else if (e.key.toLowerCase() === "m") { e.preventDefault(); window.fpSetTool(fpState.tool === "ruler" ? "select" : "ruler"); }
+                else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); window.fpExcluirSelecionado(); }
+            });
+
+            window.addEventListener("resize", () => { if (fpState.open) fpRenderAll(); });
+        }
 
         // ================= FASE 3: ETIQUETAS QR CODE (ISO 18004) & LEITOR QR VIA CÂMERA =================
         function gerarSvgQrCode(texto, cellSize = 4) {
