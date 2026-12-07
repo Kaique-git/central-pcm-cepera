@@ -108,6 +108,42 @@
             .qr-print-thermal-page { break-after: page; page-break-after: always; display: flex; align-items: center; justify-content: center; }
             .qr-print-thermal-page:last-child { break-after: auto; page-break-after: auto; }
         }
+        /* Editor Visual Drag-and-Drop de Etiquetas QR */
+        .qrs-stage-bg {
+            background-color: #e2e8f0;
+            background-image:
+                linear-gradient(to right, rgba(15, 23, 42, 0.06) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+        .qrs-drag-el {
+            position: absolute;
+            box-sizing: border-box;
+            user-select: none;
+            touch-action: none;
+            cursor: grab;
+        }
+        .qrs-drag-el:hover {
+            outline: 1.5px dashed rgba(2, 132, 199, 0.65);
+            outline-offset: 1px;
+        }
+        .qrs-drag-el.is-selected {
+            outline: 2px solid #0284c7;
+            outline-offset: 1px;
+            background: rgba(56, 189, 248, 0.08);
+            z-index: 20 !important;
+        }
+        .qrs-drag-el:active { cursor: grabbing; }
+        .qrs-resize-handle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #ffffff;
+            border: 2px solid #0284c7;
+            border-radius: 3px;
+            z-index: 30;
+            touch-action: none;
+        }
 
         /* Modo Totem Balcão */
         body.totem-mode .totem-hide { display: none !important; }
@@ -2105,22 +2141,22 @@
 
     <!-- ==================== MODAL: ESTÚDIO DINÂMICO DE ETIQUETAS QR CODE (ADMIN MASTER) ==================== -->
     <div id="modalQrStudioMaster" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/70 z-[94] flex items-center justify-center p-2 sm:p-4">
-        <div class="bg-white w-full max-w-6xl rounded-3xl shadow-2xl border border-slate-200 max-h-[94vh] flex flex-col overflow-hidden text-xs">
+        <div class="bg-white w-full max-w-7xl rounded-3xl shadow-2xl border border-slate-200 max-h-[95vh] flex flex-col overflow-hidden text-xs">
             <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <div>
-                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">Admin Master • Estúdio Dinâmico de Etiquetas QR</span>
-                    <h3 class="text-base font-black text-white">Personalização Completa do QR Code &amp; Ícones por Rua / Área</h3>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">Admin Master • Estúdio Visual Drag-and-Drop de Etiquetas QR</span>
+                    <h3 class="text-base font-black text-white">Arraste, Redimensione e Personalize Cada Modelo de Etiqueta</h3>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button type="button" onclick="qrStudioResetarPadrao()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-extrabold">Restaurar Padrão</button>
-                    <button type="button" onclick="salvarQrStudioMasterNuvem()" class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black shadow-sm">Salvar na Nuvem</button>
+                    <button type="button" onclick="qrStudioResetarPadrao()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-extrabold">Restaurar Tudo</button>
+                    <button type="button" onclick="salvarQrStudioMasterNuvem()" class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black shadow-sm">Salvar Padrão na Nuvem</button>
                     <button type="button" onclick="fecharModalAlm('modalQrStudioMaster')" aria-label="Fechar" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center">✕</button>
                 </div>
             </div>
 
             <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
                 <!-- Coluna Esquerda: Checklist, Estilo e Regras por Rua/Área -->
-                <div class="lg:col-span-7 overflow-y-auto p-4 sm:p-5 space-y-4 border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50/60">
+                <div class="lg:col-span-5 overflow-y-auto p-4 space-y-4 border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50/60">
                     <!-- 1. Checklist de Campos -->
                     <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
                         <div class="flex items-center justify-between gap-2">
@@ -2312,55 +2348,93 @@
                     </div>
                 </div>
 
-                <!-- Coluna Direita: Prévia Ao Vivo de TODOS os 4 Modelos -->
-                <div class="lg:col-span-5 overflow-y-auto p-4 sm:p-5 bg-slate-100/80 space-y-3.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <div class="text-[11px] font-black uppercase tracking-wider text-slate-800">Prévia Ao Vivo • 4 Modelos de Mídia</div>
-                            <p class="text-[10px] font-semibold text-slate-500">Todos os modelos disponíveis em qualquer QR Code.</p>
+                <!-- Coluna Direita: Editor Visual Interativo Drag-and-Drop + Galeria Ao Vivo -->
+                <div class="lg:col-span-7 overflow-y-auto p-4 sm:p-5 bg-slate-100/90 space-y-4">
+                    <!-- Barra de Seleção do Modelo em Edição -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="text-[11px] font-black uppercase tracking-wider text-slate-900">Editor Visual Interativo — Clique e Arraste os Campos</div>
+                                <p class="text-[10px] font-semibold text-slate-500">Selecione qualquer campo dentro da etiqueta, arraste p/ posicionar, puxe a alça azul p/ ajustar a largura/tamanho ou use as setas do teclado.</p>
+                            </div>
+                            <select id="qrsPreviewRegraSel" onchange="qrStudioRenderPreview()" class="input-clean py-1 text-[11px] font-bold bg-slate-50 w-auto max-w-[200px]">
+                                <option value="">Sem regra (Padrão geral)</option>
+                            </select>
                         </div>
-                        <select id="qrsPreviewRegraSel" onchange="qrStudioRenderPreview()" class="input-clean py-1 text-[11px] font-bold bg-white w-auto max-w-[190px]">
-                            <option value="">Sem regra (Padrão geral)</option>
-                        </select>
+
+                        <!-- Abas dos 4 Modelos + Controles do Stage -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                            <div id="qrsEditorModelTabs" class="flex flex-wrap items-center gap-1">
+                                <button type="button" data-edfmt="TERMICA_100x25" onclick="qrStudioSelectEditModel('TERMICA_100x25')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border transition-colors">100 × 25 mm</button>
+                                <button type="button" data-edfmt="TERMICA_90x24" onclick="qrStudioSelectEditModel('TERMICA_90x24')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border transition-colors">90 × 24 mm</button>
+                                <button type="button" data-edfmt="TERMICA" onclick="qrStudioSelectEditModel('TERMICA')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border transition-colors">60 × 40 mm</button>
+                                <button type="button" data-edfmt="A4" onclick="qrStudioSelectEditModel('A4')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border transition-colors">Folha A4 (64×38)</button>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <select id="qrsEditorSampleKind" onchange="qrStudioRenderPreview()" class="px-2 py-1 rounded-lg bg-slate-50 border border-slate-300 text-[10px] font-extrabold text-slate-700">
+                                    <option value="PECA">Testar: Peça</option>
+                                    <option value="ESTANTE">Testar: Prateleira/Rua</option>
+                                </select>
+                                <button type="button" id="qrsBtnSnap" onclick="qrStudioToggleSnap()" class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-[10px] font-extrabold">Snap 0,5mm</button>
+                                <select id="qrsEditorZoom" onchange="qrStudioSetZoom(this.value)" class="px-2 py-1 rounded-lg bg-slate-50 border border-slate-300 text-[10px] font-extrabold text-slate-700">
+                                    <option value="1.3">Zoom 130%</option>
+                                    <option value="1.6" selected>Zoom 160%</option>
+                                    <option value="2.0">Zoom 200%</option>
+                                </select>
+                                <button type="button" onclick="qrStudioResetarLayoutModelo()" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-[10px] font-extrabold" title="Voltar posições padrão apenas deste modelo">Resetar Modelo</button>
+                            </div>
+                        </div>
+
+                        <!-- PALCO INTERATIVO (CANVAS DRAG & DROP EM MILÍMETROS REAIS) -->
+                        <div class="qrs-stage-bg rounded-2xl border border-slate-300 p-4 sm:p-5 flex flex-col items-center justify-center overflow-x-auto min-h-[190px]">
+                            <div id="qrsInteractiveStageWrap" class="inline-block"></div>
+                            <div id="qrsStageDimLabel" class="mt-2.5 text-[10px] font-mono font-bold text-slate-500"></div>
+                        </div>
+
+                        <!-- Chips de Seleção Rápida de Campos -->
+                        <div class="space-y-1">
+                            <div class="text-[10px] font-extrabold uppercase text-slate-500">Selecionar Campo (clique aqui ou direto na etiqueta):</div>
+                            <div id="qrsFieldQuickChips" class="flex flex-wrap items-center gap-1.5"></div>
+                        </div>
+
+                        <!-- Inspetor de Precisão do Elemento Selecionado -->
+                        <div id="qrsElemInspector" class="p-3 rounded-xl bg-sky-50/70 border border-sky-200"></div>
                     </div>
 
-                    <div class="space-y-3">
-                        <div class="space-y-1">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[10px] font-extrabold uppercase text-emerald-800">Modelo Térmica Longa — 100 × 25 mm</span>
-                                <span class="text-[9px] font-mono font-bold text-slate-400">100mm × 25mm</span>
-                            </div>
-                            <div id="qrsPreview100x25" class="p-3 rounded-2xl bg-white border border-slate-200 shadow-sm flex justify-center overflow-x-auto"></div>
+                    <!-- Galeria Ao Vivo dos 4 Modelos em Escala 1:1 -->
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-black uppercase tracking-wider text-slate-700">Prévia Real (Escala 1:1) — Clique em qualquer modelo p/ editar acima</span>
                         </div>
-                        <div class="space-y-1">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[10px] font-extrabold uppercase text-sky-800">Modelo Térmica Média — 90 × 24 mm</span>
-                                <span class="text-[9px] font-mono font-bold text-slate-400">90mm × 24mm</span>
+                        <div class="grid grid-cols-1 xl:grid-cols-2 gap-3">
+                            <div onclick="qrStudioSelectEditModel('TERMICA_100x25')" class="cursor-pointer p-3 rounded-2xl bg-white border border-slate-200 hover:border-emerald-400 shadow-sm space-y-1.5 transition-colors">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[10px] font-extrabold uppercase text-emerald-800">Térmica Longa — 100 × 25 mm</span>
+                                    <span class="text-[9px] font-mono font-bold text-slate-400">Editar ↑</span>
+                                </div>
+                                <div id="qrsPreview100x25" class="flex justify-center overflow-x-auto py-1"></div>
                             </div>
-                            <div id="qrsPreview90x24" class="p-3 rounded-2xl bg-white border border-slate-200 shadow-sm flex justify-center overflow-x-auto"></div>
-                        </div>
-                        <div class="space-y-1">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[10px] font-extrabold uppercase text-slate-600">Modelo Térmica Padrão — 60 × 40 mm</span>
-                                <span class="text-[9px] font-mono font-bold text-slate-400">60mm × 40mm</span>
+                            <div onclick="qrStudioSelectEditModel('TERMICA_90x24')" class="cursor-pointer p-3 rounded-2xl bg-white border border-slate-200 hover:border-sky-400 shadow-sm space-y-1.5 transition-colors">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[10px] font-extrabold uppercase text-sky-800">Térmica Média — 90 × 24 mm</span>
+                                    <span class="text-[9px] font-mono font-bold text-slate-400">Editar ↑</span>
+                                </div>
+                                <div id="qrsPreview90x24" class="flex justify-center overflow-x-auto py-1"></div>
                             </div>
-                            <div id="qrsPreviewTermica" class="p-3 rounded-2xl bg-white border border-slate-200 shadow-sm flex justify-center overflow-x-auto"></div>
-                        </div>
-                        <div class="space-y-1">
-                            <span class="text-[10px] font-extrabold uppercase text-slate-500">Modelo Folha A4 (Peça • Grade 3 col.)</span>
-                            <div id="qrsPreviewPecaA4" class="p-3 rounded-2xl bg-white border border-slate-200 shadow-sm"></div>
-                        </div>
-                        <div class="space-y-1">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-[10px] font-extrabold uppercase text-indigo-800">Prateleira / Rua (Endereçamento)</span>
-                                <select id="qrsPreviewEstanteFormato" onchange="qrStudioRenderPreview()" class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 text-[10px] font-extrabold text-slate-700">
-                                    <option value="TERMICA_100x25">100 × 25 mm</option>
-                                    <option value="TERMICA_90x24">90 × 24 mm</option>
-                                    <option value="TERMICA">60 × 40 mm</option>
-                                    <option value="A4">Folha A4</option>
-                                </select>
+                            <div onclick="qrStudioSelectEditModel('TERMICA')" class="cursor-pointer p-3 rounded-2xl bg-white border border-slate-200 hover:border-indigo-400 shadow-sm space-y-1.5 transition-colors">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[10px] font-extrabold uppercase text-slate-700">Térmica Padrão — 60 × 40 mm</span>
+                                    <span class="text-[9px] font-mono font-bold text-slate-400">Editar ↑</span>
+                                </div>
+                                <div id="qrsPreviewTermica" class="flex justify-center overflow-x-auto py-1"></div>
                             </div>
-                            <div id="qrsPreviewEstante" class="p-3 rounded-2xl bg-white border border-slate-200 shadow-sm flex justify-center overflow-x-auto"></div>
+                            <div onclick="qrStudioSelectEditModel('A4')" class="cursor-pointer p-3 rounded-2xl bg-white border border-slate-200 hover:border-indigo-400 shadow-sm space-y-1.5 transition-colors">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[10px] font-extrabold uppercase text-slate-700">Folha A4 (3 col. • 64 × 38 mm)</span>
+                                    <span class="text-[9px] font-mono font-bold text-slate-400">Editar ↑</span>
+                                </div>
+                                <div id="qrsPreviewPecaA4" class="flex justify-center overflow-x-auto py-1"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -10057,11 +10131,108 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
         ];
 
         const QR_FORMATO_META = {
-            A4:             { label: "Folha A4 (3 col.)",       wMm: 0,   hMm: 0,  isThermal: false },
-            TERMICA:        { label: "Térmica 60 × 40 mm",      wMm: 60,  hMm: 40, isThermal: true },
-            TERMICA_100x25: { label: "Térmica 100 × 25 mm",     wMm: 100, hMm: 25, isThermal: true, slim: true },
-            TERMICA_90x24:  { label: "Térmica 90 × 24 mm",      wMm: 90,  hMm: 24, isThermal: true, slim: true }
+            A4:             { label: "Folha A4 (64 × 38 mm)",  wMm: 64,  hMm: 38, isThermal: false },
+            TERMICA:        { label: "Térmica 60 × 40 mm",     wMm: 60,  hMm: 40, isThermal: true },
+            TERMICA_100x25: { label: "Térmica 100 × 25 mm",    wMm: 100, hMm: 25, isThermal: true, slim: true },
+            TERMICA_90x24:  { label: "Térmica 90 × 24 mm",     wMm: 90,  hMm: 24, isThermal: true, slim: true }
         };
+
+        const QR_ELEMENT_META = [
+            { key: "qr",       label: "QR Code",      isBox: true },
+            { key: "header",   label: "Cabeçalho",    isBox: false },
+            { key: "codigo",   label: "Código",       isBox: false },
+            { key: "titulo",   label: "Descrição",    isBox: false },
+            { key: "area",     label: "Área",         isBox: false },
+            { key: "endereco", label: "Endereço",     isBox: false },
+            { key: "selo",     label: "Selo / Tag",   isBox: false },
+            { key: "icon",     label: "Ícone Rua",    isBox: true },
+            { key: "minmax",   label: "Mín / Máx",    isBox: false },
+            { key: "maquinas", label: "Máquinas",     isBox: false },
+            { key: "rodape",   label: "Rodapé",       isBox: false }
+        ];
+
+        function getDefaultQrCanvasLayout(formato) {
+            if (formato === "TERMICA_100x25") {
+                return {
+                    qr:       { x: 2,  y: 2,    w: 21, h: 21 },
+                    header:   { x: 25, y: 1.4,  w: 64, fontSize: 6.2, align: "left", bold: true,  wrap: false },
+                    icon:     { x: 91, y: 1.4,  w: 7,  h: 7 },
+                    codigo:   { x: 25, y: 4.5,  w: 38, fontSize: 11,  align: "left", bold: true,  wrap: false },
+                    selo:     { x: 64, y: 5.0,  w: 26, fontSize: 6.0, align: "left", bold: true,  wrap: false },
+                    titulo:   { x: 25, y: 9.8,  w: 73, fontSize: 7.0, align: "left", bold: true,  wrap: true  },
+                    area:     { x: 25, y: 16.5, w: 30, fontSize: 6.0, align: "left", bold: true,  wrap: true  },
+                    endereco: { x: 56, y: 16.5, w: 42, fontSize: 6.0, align: "left", bold: true,  wrap: true  },
+                    minmax:   { x: 25, y: 21.0, w: 34, fontSize: 5.6, align: "left", bold: false, wrap: false },
+                    maquinas: { x: 60, y: 21.0, w: 38, fontSize: 5.6, align: "left", bold: false, wrap: false },
+                    rodape:   { x: 25, y: 21.2, w: 73, fontSize: 5.6, align: "left", bold: false, wrap: false }
+                };
+            }
+            if (formato === "TERMICA_90x24") {
+                return {
+                    qr:       { x: 2,  y: 2,    w: 20, h: 20 },
+                    header:   { x: 24, y: 1.2,  w: 56, fontSize: 5.8, align: "left", bold: true,  wrap: false },
+                    icon:     { x: 81.5, y: 1.2, w: 6.5, h: 6.5 },
+                    codigo:   { x: 24, y: 4.2,  w: 34, fontSize: 10.5, align: "left", bold: true, wrap: false },
+                    selo:     { x: 59, y: 4.7,  w: 22, fontSize: 5.6, align: "left", bold: true,  wrap: false },
+                    titulo:   { x: 24, y: 9.2,  w: 64, fontSize: 6.6, align: "left", bold: true,  wrap: true  },
+                    area:     { x: 24, y: 15.8, w: 26, fontSize: 5.6, align: "left", bold: true,  wrap: true  },
+                    endereco: { x: 51, y: 15.8, w: 37, fontSize: 5.6, align: "left", bold: true,  wrap: true  },
+                    minmax:   { x: 24, y: 20.2, w: 30, fontSize: 5.4, align: "left", bold: false, wrap: false },
+                    maquinas: { x: 55, y: 20.2, w: 33, fontSize: 5.4, align: "left", bold: false, wrap: false },
+                    rodape:   { x: 24, y: 20.4, w: 64, fontSize: 5.4, align: "left", bold: false, wrap: false }
+                };
+            }
+            if (formato === "TERMICA") {
+                return {
+                    header:   { x: 2.5, y: 1.8,  w: 47, fontSize: 6.2, align: "left", bold: true,  wrap: false },
+                    icon:     { x: 51,  y: 1.5,  w: 6.8, h: 6.8 },
+                    qr:       { x: 2.5, y: 6.5,  w: 20, h: 20 },
+                    codigo:   { x: 24.5, y: 6.8, w: 33, fontSize: 11,  align: "left", bold: true,  wrap: false },
+                    titulo:   { x: 24.5, y: 12.2, w: 33, fontSize: 6.8, align: "left", bold: true, wrap: true  },
+                    selo:     { x: 24.5, y: 22.0, w: 33, fontSize: 6.0, align: "left", bold: true, wrap: false },
+                    area:     { x: 2.5, y: 28.0, w: 55, fontSize: 6.2, align: "left", bold: true,  wrap: true  },
+                    endereco: { x: 2.5, y: 31.8, w: 55, fontSize: 6.2, align: "left", bold: true,  wrap: true  },
+                    minmax:   { x: 2.5, y: 35.8, w: 26, fontSize: 5.6, align: "left", bold: false, wrap: false },
+                    maquinas: { x: 29,  y: 35.8, w: 28.5, fontSize: 5.6, align: "left", bold: false, wrap: false },
+                    rodape:   { x: 2.5, y: 36.2, w: 55, fontSize: 5.6, align: "center", bold: false, wrap: false }
+                };
+            }
+            // A4 (64 × 38 mm)
+            return {
+                header:   { x: 2.5, y: 1.8,  w: 50, fontSize: 6.5, align: "left", bold: true,  wrap: false },
+                icon:     { x: 54.5, y: 1.5, w: 7,  h: 7 },
+                qr:       { x: 2.5, y: 6.4,  w: 20, h: 20 },
+                codigo:   { x: 24.5, y: 6.6, w: 37, fontSize: 11.5, align: "left", bold: true, wrap: false },
+                titulo:   { x: 24.5, y: 12.0, w: 37, fontSize: 7.0, align: "left", bold: true, wrap: true  },
+                selo:     { x: 24.5, y: 21.6, w: 37, fontSize: 6.2, align: "left", bold: true, wrap: false },
+                area:     { x: 2.5, y: 27.5, w: 59, fontSize: 6.4, align: "left", bold: true,  wrap: true  },
+                endereco: { x: 2.5, y: 31.2, w: 59, fontSize: 6.4, align: "left", bold: true,  wrap: true  },
+                minmax:   { x: 2.5, y: 34.4, w: 28, fontSize: 5.8, align: "left", bold: false, wrap: false },
+                maquinas: { x: 31,  y: 34.4, w: 30.5, fontSize: 5.8, align: "left", bold: false, wrap: false },
+                rodape:   { x: 2.5, y: 34.6, w: 59, fontSize: 5.8, align: "center", bold: false, wrap: false }
+            };
+        }
+
+        function getDefaultQrLayoutsAll() {
+            return {
+                A4: getDefaultQrCanvasLayout("A4"),
+                TERMICA: getDefaultQrCanvasLayout("TERMICA"),
+                TERMICA_100x25: getDefaultQrCanvasLayout("TERMICA_100x25"),
+                TERMICA_90x24: getDefaultQrCanvasLayout("TERMICA_90x24")
+            };
+        }
+
+        function getQrLayoutForFormat(cfg, formato) {
+            const fmtKey = QR_FORMATO_META[formato] ? formato : "A4";
+            const def = getDefaultQrCanvasLayout(fmtKey);
+            const saved = cfg?.layouts?.[fmtKey];
+            if (!saved || typeof saved !== "object") return def;
+            const merged = {};
+            for (const k of Object.keys(def)) {
+                merged[k] = { ...def[k], ...(saved[k] || {}) };
+            }
+            return merged;
+        }
 
         function getDefaultQrConfig() {
             return {
@@ -10077,13 +10248,14 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 showRodape: false,
                 headerTexto: "CEPÊRA • ALMOXARIFADO",
                 rodapeTexto: "Escaneie p/ retirar ou conferir",
-                defaultFormato: "A4", // A4 | TERMICA | TERMICA_100x25 | TERMICA_90x24
-                qrPos: "LEFT",       // LEFT | RIGHT | TOP
-                qrSize: "MD",        // SM | MD | LG
-                codeSize: "MD",      // SM | MD | LG
-                borderStyle: "ROUNDED", // ROUNDED | INDUSTRIAL | STRIPE
+                defaultFormato: "A4",
+                qrPos: "LEFT",
+                qrSize: "MD",
+                codeSize: "MD",
+                borderStyle: "ROUNDED",
                 accentColor: "#065f46",
-                regrasRua: []        // [{ id, alvo, selo, escopo, iconId, customImg, iconPos, cor }]
+                regrasRua: [],
+                layouts: getDefaultQrLayoutsAll()
             };
         }
 
@@ -10091,11 +10263,16 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             const def = getDefaultQrConfig();
             if (!raw || typeof raw !== "object") return def;
             const fmt = QR_FORMATO_META[raw.defaultFormato] ? raw.defaultFormato : def.defaultFormato;
+            const layouts = {};
+            for (const k of Object.keys(QR_FORMATO_META)) {
+                layouts[k] = getQrLayoutForFormat(raw, k);
+            }
             return {
                 ...def,
                 ...raw,
                 defaultFormato: fmt,
-                regrasRua: Array.isArray(raw.regrasRua) ? raw.regrasRua.filter(r => r && r.alvo) : []
+                regrasRua: Array.isArray(raw.regrasRua) ? raw.regrasRua.filter(r => r && r.alvo) : [],
+                layouts
             };
         }
 
@@ -10110,15 +10287,20 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
         let qrStudioDraft = null;
         let qrStudioSelectedIconId = "rolamento";
         let qrStudioCustomImgB64 = "";
+        let qrStudioEditFormat = "TERMICA_100x25";
+        let qrStudioSelectedEl = "codigo";
+        let qrStudioSnap = true;
+        let qrStudioZoom = 1.6;
+        let qrStudioEventsBound = false;
 
         function renderQrIconMarkup(regra, sizePx = 22) {
             if (!regra) return "";
             if (regra.customImg) {
-                return `<img src="${regra.customImg}" alt="${escapeHtml(regra.selo || regra.alvo)}" style="width:${sizePx}px;height:${sizePx}px;object-fit:contain;" />`;
+                return `<img src="${regra.customImg}" alt="${escapeHtml(regra.selo || regra.alvo)}" style="width:${sizePx}px;height:${sizePx}px;object-fit:contain;pointer-events:none;" />`;
             }
             const ic = QR_ICON_LIBRARY.find(x => x.id === regra.iconId);
             if (!ic) return "";
-            return `<svg width="${sizePx}" height="${sizePx}" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="display:block;flex-shrink:0;">${ic.svg}</svg>`;
+            return `<svg width="${sizePx}" height="${sizePx}" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="display:block;flex-shrink:0;pointer-events:none;">${ic.svg}</svg>`;
         }
 
         function resolverRegraQrItem(item, cfg) {
@@ -10128,7 +10310,6 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             const hay = normKey(`${item.rua || ""} ${item.area || ""} ${item.localizacao || ""} ${item.codigo || ""} ${item.titulo || ""}`);
             const ruaNorm = normKey(item.rua || "");
             const areaNorm = normKey(item.area || "");
-            // 1. Match exato de Rua ou Área primeiro
             for (const r of regras) {
                 if (r.escopo === "ESTANTE" && kind !== "ESTANTE") continue;
                 if (r.escopo === "PECA" && kind !== "PECA") continue;
@@ -10136,7 +10317,6 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 if (!alvo) continue;
                 if ((ruaNorm && ruaNorm === alvo) || (areaNorm && areaNorm === alvo)) return r;
             }
-            // 2. Match por inclusão em Rua/Área/Localização
             for (const r of regras) {
                 if (r.escopo === "ESTANTE" && kind !== "ESTANTE") continue;
                 if (r.escopo === "PECA" && kind !== "PECA") continue;
@@ -10146,140 +10326,186 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             return null;
         }
 
-        function montarHtmlCardEtiquetaQr(item, formato, cfgOverride = null) {
+        function getQrVisibleElementsForItem(item, cfg, regra) {
+            const list = [];
+            list.push("qr");
+            if (cfg.showHeader) list.push("header");
+            if (cfg.showCodigo) list.push("codigo");
+            if (cfg.showTitulo) list.push("titulo");
+            if (cfg.showArea && item.area) list.push("area");
+            if (cfg.showEndereco && (item.endereco || item.localizacao)) list.push("endereco");
+            const seloTxt = regra?.selo || item.selo || "";
+            if (cfg.showSelo && seloTxt) list.push("selo");
+            if (regra) list.push("icon");
+            if (cfg.showMinMax && item.kind !== "ESTANTE") list.push("minmax");
+            if (cfg.showMaquinas && item.maquinas) list.push("maquinas");
+            if (cfg.showRodape && cfg.rodapeTexto) list.push("rodape");
+            return list;
+        }
+
+        function montarHtmlCardEtiquetaQr(item, formato, cfgOverride = null, interactiveOpts = null) {
             const cfg = cfgOverride || qrLabelConfig;
+            const fmtKey = QR_FORMATO_META[formato] ? formato : "A4";
+            const fmtMeta = QR_FORMATO_META[fmtKey];
+            const layout = getQrLayoutForFormat(cfg, fmtKey);
             const svg = gerarSvgQrCode(item.payload, 4);
-            const fmtMeta = QR_FORMATO_META[formato] || QR_FORMATO_META.A4;
-            const isTerm = formato === "TERMICA";
-            const isSlim = Boolean(fmtMeta.slim);
             const regra = item._forceRegra !== undefined ? item._forceRegra : resolverRegraQrItem(item, cfg);
             const corDestaque = regra?.cor || cfg.accentColor || "#065f46";
+            const isEdit = Boolean(interactiveOpts?.interactive);
+            const selKey = interactiveOpts?.selectedKey || "";
 
-            const radiusCls = cfg.borderStyle === "INDUSTRIAL" ? "rounded-none" : (isSlim ? "rounded-lg" : "rounded-xl");
+            const radiusCls = cfg.borderStyle === "INDUSTRIAL" ? "rounded-none" : (fmtMeta.slim ? "rounded-lg" : "rounded-xl");
             const stripeStyle = cfg.borderStyle === "STRIPE"
-                ? `border-left:${isSlim ? "4px" : "5px"} solid ${corDestaque};`
+                ? `border-left:${fmtMeta.slim ? "3.5px" : "4.5px"} solid ${corDestaque};`
                 : "";
 
-            const locParts = [];
-            if (cfg.showArea && item.area) locParts.push(item.area);
-            if (cfg.showEndereco && item.endereco) locParts.push(item.endereco);
-            const locStr = locParts.length ? locParts.join(" • ") : (!item.area && !item.endereco && item.localizacao ? item.localizacao : "");
-
+            const visibleKeys = getQrVisibleElementsForItem(item, cfg, regra);
             const seloTxt = regra?.selo || item.selo || "";
             const iconPos = regra?.iconPos || "CORNER";
 
-            // ===== MODELOS TÉRMICOS SLIM (100 × 25 mm e 90 × 24 mm) =====
-            if (isSlim) {
-                const is100 = formato === "TERMICA_100x25";
-                const qrMm = is100 ? 20 : 19;
-                const flexDirSlim = cfg.qrPos === "RIGHT" ? "flex-row-reverse" : "flex-row";
-                const codeFs = cfg.codeSize === "SM" ? "10px" : (cfg.codeSize === "LG" ? "13px" : "11.5px");
-                const slimIconCorner = (regra && iconPos === "CORNER")
-                    ? `<div style="color:${corDestaque};border:1px solid ${corDestaque}33;background:${corDestaque}12;width:19px;height:19px;" class="rounded-md flex items-center justify-center shrink-0" title="${escapeHtml(regra.selo || regra.alvo)}">${renderQrIconMarkup(regra, 13)}</div>`
-                    : "";
-                const slimIconQrBadge = (regra && iconPos === "QR_BADGE")
-                    ? `<div style="position:absolute;right:-3px;bottom:-3px;background:#fff;border:1px solid ${corDestaque};color:${corDestaque};border-radius:9999px;padding:1px;">${renderQrIconMarkup(regra, 10)}</div>`
-                    : "";
-                const slimIconWatermark = (regra && iconPos === "WATERMARK")
-                    ? `<div style="position:absolute;right:4px;bottom:2px;opacity:0.12;color:${corDestaque};pointer-events:none;">${renderQrIconMarkup(regra, 30)}</div>`
+            const renderElWrap = (key, innerHtml, extraStyle = "", isBox = false) => {
+                const pos = layout[key];
+                if (!pos) return "";
+                const x = Number(pos.x || 0);
+                const y = Number(pos.y || 0);
+                const w = Number(pos.w || 20);
+                const hStyle = isBox ? `height:${Number(pos.h || pos.w || 10)}mm;` : "";
+                const align = pos.align || "left";
+                const wrapStyle = isBox
+                    ? ""
+                    : (pos.wrap !== false
+                        ? "white-space:normal;word-break:break-word;overflow-wrap:anywhere;"
+                        : "white-space:nowrap;");
+                const fsStyle = (!isBox && pos.fontSize) ? `font-size:${pos.fontSize}pt;` : "";
+                const fwStyle = (!isBox && pos.bold !== undefined) ? `font-weight:${pos.bold ? 800 : 600};` : "";
+                const isSel = isEdit && selKey === key;
+                const dragCls = isEdit ? `qrs-drag-el${isSel ? " is-selected" : ""}` : "";
+                const dataAttr = isEdit ? `data-qrs-el="${key}"` : "";
+                const handlesHtml = isSel
+                    ? (isBox
+                        ? `<div class="qrs-resize-handle" data-qrs-resize="wh" data-qrs-el="${key}" style="right:-5px;bottom:-5px;cursor:nwse-resize;" title="Arraste p/ redimensionar"></div>`
+                        : `<div class="qrs-resize-handle" data-qrs-resize="w" data-qrs-el="${key}" style="right:-5px;top:50%;transform:translateY(-50%);cursor:ew-resize;" title="Arraste p/ ajustar largura"></div>`)
                     : "";
 
-                const extraParts = [];
-                if (cfg.showMinMax && item.kind !== "ESTANTE") {
-                    extraParts.push(item.sem_controle_minmax ? "Sob Demanda" : `Mín:${item.minimo || 0}/Máx:${item.maximo || 0}`);
-                }
-                if (cfg.showMaquinas && item.maquinas) extraParts.push(item.maquinas);
-                if (cfg.showRodape && cfg.rodapeTexto) extraParts.push(cfg.rodapeTexto);
-                if (item.extra) extraParts.push(item.extra);
-                const extraInline = extraParts.join(" • ");
+                return `<div ${dataAttr} class="${dragCls}" style="position:absolute;left:${x}mm;top:${y}mm;width:${w}mm;${hStyle}text-align:${align};line-height:1.15;${fsStyle}${fwStyle}${wrapStyle}${extraStyle}">${innerHtml}${handlesHtml}</div>`;
+            };
 
-                return `
-                <div class="qr-label-card relative overflow-hidden bg-white border border-slate-300 ${radiusCls} flex ${flexDirSlim} items-center gap-2 shrink-0" style="width:${fmtMeta.wMm}mm;height:${fmtMeta.hMm}mm;padding:1.5mm 2.2mm;color:#0f172a;${stripeStyle}">
-                    ${slimIconWatermark}
-                    <div class="relative shrink-0 border border-slate-200 rounded p-0.5 bg-white flex items-center justify-center" style="width:${qrMm}mm;height:${qrMm}mm;">
-                        ${svg}
-                        ${slimIconQrBadge}
-                    </div>
-                    <div class="min-w-0 flex-1 flex flex-col justify-center leading-tight" style="gap:1px;">
-                        <div class="flex items-center justify-between gap-1 min-w-0">
-                            <div class="flex items-center gap-1 min-w-0">
-                                ${cfg.showCodigo ? `<span class="font-mono font-black text-slate-950 truncate" style="font-size:${codeFs};line-height:1.05;">${escapeHtml(item.codigo)}</span>` : ""}
-                                ${cfg.showUnidade && item.unidade ? `<span class="px-1 rounded bg-slate-100 border border-slate-200 font-extrabold text-slate-700 shrink-0" style="font-size:7px;">${escapeHtml(item.unidade)}</span>` : ""}
-                                ${cfg.showSelo && seloTxt ? `<span style="background:${corDestaque}18;color:${corDestaque};border:1px solid ${corDestaque}44;font-size:6.5px;" class="px-1 rounded font-black uppercase tracking-wider truncate max-w-[78px]">${escapeHtml(seloTxt)}</span>` : ""}
-                            </div>
-                            ${cfg.showHeader ? `<span class="font-black uppercase tracking-wider shrink-0 truncate max-w-[92px]" style="font-size:6.5px;color:${corDestaque};">${escapeHtml(cfg.headerTexto || "CEPÊRA")}</span>` : ""}
-                        </div>
-                        ${cfg.showTitulo ? `<div class="font-extrabold text-slate-800 truncate" style="font-size:${is100 ? "8.5px" : "8px"};line-height:1.15;">${escapeHtml(item.titulo)}</div>` : ""}
-                        ${locStr ? `<div class="font-mono font-bold text-indigo-800 truncate" style="font-size:7.5px;line-height:1.1;">${escapeHtml(locStr)}</div>` : ""}
-                        ${extraInline ? `<div class="font-bold text-slate-500 truncate" style="font-size:6.8px;line-height:1.05;">${escapeHtml(extraInline)}</div>` : ""}
-                    </div>
-                    ${slimIconCorner}
-                </div>`;
+            const parts = [];
+
+            // Marca d'água opcional (se regra escolher WATERMARK)
+            if (regra && iconPos === "WATERMARK") {
+                const icPos = layout.icon || { x: fmtMeta.wMm - 14, y: fmtMeta.hMm - 14, w: 12, h: 12 };
+                parts.push(renderElWrap(
+                    "icon",
+                    `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;opacity:0.16;color:${corDestaque};">${renderQrIconMarkup(regra, Math.round(Number(icPos.w || 12) * 3.4))}</div>`,
+                    "z-index:1;",
+                    true
+                ));
             }
 
-            // ===== MODELOS A4 (3 COLUNAS) E TÉRMICA PADRÃO (60 × 40 mm) =====
-            const qrPx = isTerm
-                ? (cfg.qrSize === "SM" ? 56 : (cfg.qrSize === "LG" ? 76 : 68))
-                : (cfg.qrSize === "SM" ? 64 : (cfg.qrSize === "LG" ? 96 : 80));
-            const codeCls = cfg.codeSize === "SM" ? "text-xs" : (cfg.codeSize === "LG" ? "text-lg" : "text-sm");
-            const isTop = cfg.qrPos === "TOP";
-            const isRight = cfg.qrPos === "RIGHT";
-            const flexDir = isTop ? "flex-col text-center" : (isRight ? "flex-row-reverse" : "flex-row");
+            // 1. QR Code
+            if (visibleKeys.includes("qr")) {
+                const badgeOnQr = (regra && iconPos === "QR_BADGE")
+                    ? `<div style="position:absolute;right:-2px;bottom:-2px;background:#fff;border:1.5px solid ${corDestaque};color:${corDestaque};border-radius:9999px;padding:1.5px;box-shadow:0 1px 2px rgba(0,0,0,0.14);">${renderQrIconMarkup(regra, 12)}</div>`
+                    : "";
+                parts.push(renderElWrap(
+                    "qr",
+                    `<div style="width:100%;height:100%;border:1px solid #e2e8f0;border-radius:4px;padding:1.5px;background:#fff;display:flex;align-items:center;justify-content:center;position:relative;box-sizing:border-box;">${svg}${badgeOnQr}</div>`,
+                    "z-index:4;",
+                    true
+                ));
+            }
 
-            const iconSvgCorner = (regra && iconPos === "CORNER")
-                ? `<div style="color:${corDestaque};border:1px solid ${corDestaque}33;background:${corDestaque}12;" class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" title="${escapeHtml(regra.selo || regra.alvo)}">${renderQrIconMarkup(regra, 18)}</div>`
-                : "";
-            const iconSvgQrBadge = (regra && iconPos === "QR_BADGE")
-                ? `<div style="position:absolute;right:-5px;bottom:-5px;background:#fff;border:1.5px solid ${corDestaque};color:${corDestaque};border-radius:9999px;padding:2px;box-shadow:0 1px 2px rgba(0,0,0,0.12);">${renderQrIconMarkup(regra, 14)}</div>`
-                : "";
-            const iconSvgWatermark = (regra && iconPos === "WATERMARK")
-                ? `<div style="position:absolute;right:6px;bottom:4px;opacity:0.12;color:${corDestaque};pointer-events:none;">${renderQrIconMarkup(regra, 44)}</div>`
-                : "";
+            // 2. Ícone da Rua/Área (CORNER ou livremente arrastável)
+            if (regra && iconPos !== "WATERMARK" && iconPos !== "QR_BADGE") {
+                const icPos = layout.icon || { x: fmtMeta.wMm - 9, y: 1.5, w: 7, h: 7 };
+                const pxIc = Math.max(10, Math.round(Number(icPos.w || 7) * 2.5));
+                parts.push(renderElWrap(
+                    "icon",
+                    `<div style="width:100%;height:100%;color:${corDestaque};border:1px solid ${corDestaque}33;background:${corDestaque}14;border-radius:5px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;" title="${escapeHtml(regra.selo || regra.alvo)}">${renderQrIconMarkup(regra, pxIc)}</div>`,
+                    "z-index:6;",
+                    true
+                ));
+            }
 
-            const minMaxLine = (cfg.showMinMax && item.kind !== "ESTANTE")
-                ? `<div class="text-[8px] font-bold text-slate-500 truncate">${item.sem_controle_minmax ? "Sob Demanda" : `Mín: ${item.minimo || 0} | Máx: ${item.maximo || 0}`}</div>`
-                : "";
-            const unLine = (cfg.showUnidade && item.unidade)
-                ? `<span class="px-1.5 py-0.2 rounded bg-slate-100 border border-slate-200 text-[8px] font-extrabold text-slate-700">${escapeHtml(item.unidade)}</span>`
-                : "";
-            const maqLine = (cfg.showMaquinas && item.maquinas)
-                ? `<div class="text-[8px] font-semibold text-slate-600 truncate">Aplic.: ${escapeHtml(item.maquinas)}</div>`
-                : "";
-            const seloLine = (cfg.showSelo && seloTxt)
-                ? `<span style="background:${corDestaque}18;color:${corDestaque};border:1px solid ${corDestaque}44;" class="inline-flex items-center px-1.5 py-0.2 rounded text-[8px] font-black uppercase tracking-wider">${escapeHtml(seloTxt)}</span>`
-                : "";
-            const rodapeLine = (cfg.showRodape && cfg.rodapeTexto)
-                ? `<div class="text-[7.5px] font-bold text-slate-400 pt-0.5 border-t border-slate-100 truncate">${escapeHtml(cfg.rodapeTexto)}</div>`
-                : "";
+            // 3. Cabeçalho
+            if (visibleKeys.includes("header")) {
+                parts.push(renderElWrap(
+                    "header",
+                    `<span style="text-transform:uppercase;letter-spacing:0.04em;color:${corDestaque};">${escapeHtml(cfg.headerTexto || "CEPÊRA • ALMOXARIFADO")}</span>`,
+                    "z-index:5;"
+                ));
+            }
 
-            const termStyle = isTerm ? "width:60mm;min-height:40mm;padding:2.5mm;" : "";
+            // 4. Código (+ Unidade inline se ativa)
+            if (visibleKeys.includes("codigo")) {
+                const unSpan = (cfg.showUnidade && item.unidade)
+                    ? ` <span style="display:inline-block;padding:0.5px 3px;border-radius:3px;background:#f1f5f9;border:1px solid #cbd5e1;font-size:6pt;font-weight:800;color:#334155;vertical-align:middle;">${escapeHtml(item.unidade)}</span>`
+                    : "";
+                parts.push(renderElWrap(
+                    "codigo",
+                    `<span style="font-family:'JetBrains Mono',monospace;color:#020617;letter-spacing:-0.02em;">${escapeHtml(item.codigo)}</span>${unSpan}`,
+                    "z-index:5;"
+                ));
+            }
 
+            // 5. Descrição / Título
+            if (visibleKeys.includes("titulo")) {
+                parts.push(renderElWrap(
+                    "titulo",
+                    `<span style="color:#1e293b;">${escapeHtml(item.titulo)}</span>`,
+                    "z-index:5;"
+                ));
+            }
+
+            // 6. Área Oficial
+            if (visibleKeys.includes("area")) {
+                parts.push(renderElWrap(
+                    "area",
+                    `<span style="font-family:'JetBrains Mono',monospace;color:#3730a3;">${escapeHtml(item.area)}</span>`,
+                    "z-index:5;"
+                ));
+            }
+
+            // 7. Endereço (Rua/Prédio/Nível)
+            if (visibleKeys.includes("endereco")) {
+                const endTxt = item.endereco || item.localizacao || "";
+                parts.push(renderElWrap(
+                    "endereco",
+                    `<span style="font-family:'JetBrains Mono',monospace;color:#3730a3;">${escapeHtml(endTxt)}</span>`,
+                    "z-index:5;"
+                ));
+            }
+
+            // 8. Selo / Tag da Rua ou Categoria
+            if (visibleKeys.includes("selo")) {
+                parts.push(renderElWrap(
+                    "selo",
+                    `<span style="display:inline-block;padding:0.5px 4px;border-radius:4px;background:${corDestaque}18;color:${corDestaque};border:1px solid ${corDestaque}44;text-transform:uppercase;letter-spacing:0.04em;">${escapeHtml(seloTxt)}</span>`,
+                    "z-index:6;"
+                ));
+            }
+
+            // 9. Mín / Máx
+            if (visibleKeys.includes("minmax")) {
+                const mmTxt = item.sem_controle_minmax ? "Sob Demanda" : `Mín: ${item.minimo || 0} | Máx: ${item.maximo || 0}`;
+                parts.push(renderElWrap("minmax", `<span style="color:#475569;">${escapeHtml(mmTxt)}</span>`, "z-index:5;"));
+            }
+
+            // 10. Máquinas
+            if (visibleKeys.includes("maquinas")) {
+                parts.push(renderElWrap("maquinas", `<span style="color:#475569;">Aplic.: ${escapeHtml(item.maquinas)}</span>`, "z-index:5;"));
+            }
+
+            // 11. Rodapé
+            if (visibleKeys.includes("rodape")) {
+                parts.push(renderElWrap("rodape", `<span style="color:#64748b;">${escapeHtml(cfg.rodapeTexto)}</span>`, "z-index:5;"));
+            }
+
+            const cardIdAttr = isEdit ? `id="qrsInteractiveCard" data-qrs-fmt="${fmtKey}"` : "";
             return `
-            <div class="qr-label-card relative overflow-hidden bg-white border border-slate-300 ${radiusCls} ${isTerm ? "" : "p-2.5"} flex ${flexDir} items-center gap-2.5 shrink-0" style="color:#0f172a;${termStyle}${stripeStyle}">
-                ${iconSvgWatermark}
-                <div class="relative shrink-0 border border-slate-200 rounded-lg p-1 bg-white flex items-center justify-center" style="width:${qrPx}px;height:${qrPx}px;">
-                    ${svg}
-                    ${iconSvgQrBadge}
-                </div>
-                <div class="min-w-0 flex-1 space-y-0.5 ${isTop ? "w-full" : ""}">
-                    ${(cfg.showHeader || iconSvgCorner) ? `
-                    <div class="flex items-center justify-between gap-1 ${isTop ? "justify-center" : ""}">
-                        ${cfg.showHeader ? `<span class="text-[8px] font-black uppercase tracking-wider truncate" style="color:${corDestaque};">${escapeHtml(cfg.headerTexto || "CEPÊRA • ALMOXARIFADO")}</span>` : `<span></span>`}
-                        ${iconSvgCorner}
-                    </div>` : ""}
-                    ${cfg.showCodigo ? `
-                    <div class="flex items-center gap-1.5 ${isTop ? "justify-center" : ""}">
-                        <span class="font-mono font-black ${codeCls} leading-tight text-slate-950 truncate">${escapeHtml(item.codigo)}</span>
-                        ${unLine}
-                    </div>` : ""}
-                    ${cfg.showTitulo ? `<div class="text-[10px] font-extrabold text-slate-800 leading-tight line-clamp-2">${escapeHtml(item.titulo)}</div>` : ""}
-                    ${locStr ? `<div class="text-[9px] font-mono font-bold text-indigo-800 truncate">${escapeHtml(locStr)}</div>` : ""}
-                    ${seloLine ? `<div class="pt-0.5">${seloLine}</div>` : ""}
-                    ${minMaxLine}
-                    ${maqLine}
-                    ${item.extra ? `<div class="text-[8px] font-bold text-slate-500 truncate">${escapeHtml(item.extra)}</div>` : ""}
-                    ${rodapeLine}
-                </div>
+            <div ${cardIdAttr} class="qr-label-card relative overflow-hidden bg-white border border-slate-300 ${radiusCls} shrink-0" style="width:${fmtMeta.wMm}mm;height:${fmtMeta.hMm}mm;color:#0f172a;${stripeStyle}">
+                ${parts.join("")}
             </div>`;
         }
 
@@ -10321,7 +10547,6 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
 
         window.renderPreviewEtiquetasQr = () => {
             const formato = document.getElementById("qrFormatoImpressao")?.value || "A4";
-            const fmtMeta = QR_FORMATO_META[formato] || QR_FORMATO_META.A4;
             const grid = document.getElementById("qrLabelsPreviewGrid");
             document.querySelectorAll("#qrFormatoQuickPills button[data-qrfmt]").forEach(btn => {
                 const active = btn.getAttribute("data-qrfmt") === formato;
@@ -10330,9 +10555,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     : "shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border bg-white hover:bg-slate-100 text-slate-700 border-slate-200 transition-colors";
             });
             if (!grid) return;
-            grid.className = fmtMeta.isThermal
-                ? "flex-1 overflow-y-auto p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-start justify-center gap-3"
-                : "flex-1 overflow-y-auto p-3 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3";
+            grid.className = "flex-1 overflow-y-auto p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-start justify-center gap-3";
             grid.innerHTML = qrModalItens.map(it => montarHtmlCardEtiquetaQr(it, formato)).join("");
         };
 
@@ -10402,8 +10625,8 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     `<div class="qr-print-thermal-page" style="width:${fmtMeta.wMm}mm;height:${fmtMeta.hMm}mm;">${montarHtmlCardEtiquetaQr(it, formato)}</div>`
                 ).join("");
             } else {
-                pageStyle.textContent = `@media print { @page { size: A4 portrait; margin: 8mm; } }`;
-                area.innerHTML = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:4px;">` +
+                pageStyle.textContent = `@media print { @page { size: A4 portrait; margin: 6mm; } }`;
+                area.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:3mm;padding:2mm;justify-content:flex-start;">` +
                     qrModalItens.map(it => montarHtmlCardEtiquetaQr(it, formato)).join("") + `</div>`;
             }
             window.print();
@@ -10429,7 +10652,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             box.innerHTML = `
                 <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700">Campos ativos (${campos.length}): <strong>${escapeHtml(campos.join(", ") || "Nenhum")}</strong></span>
                 <span class="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-800">Regras c/ Ícones por Rua/Área: <strong>${(c.regrasRua || []).length}</strong></span>
-                <span class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">Padrão: <strong>${escapeHtml(fmtLabel)}</strong> • 4 modelos ativos</span>`;
+                <span class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">Padrão: <strong>${escapeHtml(fmtLabel)}</strong> • Editor Visual Drag-and-Drop</span>`;
         }
 
         function qrStudioPopularDatalistAlvos() {
@@ -10510,7 +10733,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                         </div>
                         <div class="min-w-0">
                             <div class="text-xs font-black text-slate-900 truncate">${escapeHtml(r.alvo)} ${r.selo ? `<span class="text-[10px] font-extrabold text-indigo-700">• Selo: ${escapeHtml(r.selo)}</span>` : ""}</div>
-                            <div class="text-[10px] font-bold text-slate-500">Escopo: ${r.escopo === "ESTANTE" ? "Apenas Prateleira" : (r.escopo === "PECA" ? "Apenas Peças" : "Peças + Prateleira")} • Posição: ${r.iconPos === "QR_BADGE" ? "Selo no QR" : (r.iconPos === "WATERMARK" ? "Marca d'água" : "Canto Superior")}</div>
+                            <div class="text-[10px] font-bold text-slate-500">Escopo: ${r.escopo === "ESTANTE" ? "Apenas Prateleira" : (r.escopo === "PECA" ? "Apenas Peças" : "Peças + Prateleira")} • Posição: ${r.iconPos === "QR_BADGE" ? "Selo no QR" : (r.iconPos === "WATERMARK" ? "Marca d'água" : "Arrastável / Canto")}</div>
                         </div>
                     </div>
                     <button type="button" onclick="qrStudioRemoverRegraRua(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold shrink-0">Remover</button>
@@ -10544,8 +10767,9 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             qrStudioRenderRegrasLista();
             const selPrev = document.getElementById("qrsPreviewRegraSel");
             if (selPrev) selPrev.value = String(qrStudioDraft.regrasRua.length - 1);
+            qrStudioSelectedEl = "icon";
             qrStudioRenderPreview();
-            showToast(`Regra para "${alvo}" adicionada! Clique em "Salvar na Nuvem" para publicar.`, "success");
+            showToast(`Regra para "${alvo}" adicionada! Arraste o ícone se quiser e clique em "Salvar Padrão na Nuvem".`, "success");
         };
 
         window.qrStudioRemoverRegraRua = (idx) => {
@@ -10580,8 +10804,18 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             setVal("qrsDefaultFormato", c.defaultFormato || "A4");
         }
 
+        function qrStudioEnsureDraftLayout(fmt) {
+            if (!qrStudioDraft.layouts) qrStudioDraft.layouts = getDefaultQrLayoutsAll();
+            if (!qrStudioDraft.layouts[fmt]) qrStudioDraft.layouts[fmt] = getDefaultQrCanvasLayout(fmt);
+            return qrStudioDraft.layouts[fmt];
+        }
+
         window.qrStudioOnChange = () => {
             if (!qrStudioDraft) return;
+            const prevQrPos = qrStudioDraft.qrPos;
+            const prevQrSize = qrStudioDraft.qrSize;
+            const prevCodeSize = qrStudioDraft.codeSize;
+
             const getChk = (id) => Boolean(document.getElementById(id)?.checked);
             const getVal = (id, fb = "") => document.getElementById(id)?.value ?? fb;
             qrStudioDraft.showHeader = getChk("qrsShowHeader");
@@ -10602,6 +10836,29 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             qrStudioDraft.borderStyle = getVal("qrsBorderStyle", "ROUNDED");
             qrStudioDraft.accentColor = getVal("qrsAccentColor", "#065f46");
             qrStudioDraft.defaultFormato = getVal("qrsDefaultFormato", "A4");
+
+            // Atalhos rápidos de posição/tamanho refletem no modelo atualmente aberto no Editor Visual
+            const lay = qrStudioEnsureDraftLayout(qrStudioEditFormat);
+            const meta = QR_FORMATO_META[qrStudioEditFormat];
+            if (qrStudioDraft.qrSize !== prevQrSize && lay.qr) {
+                const maxQr = Math.max(12, meta.hMm - 4);
+                const sz = qrStudioDraft.qrSize === "SM" ? Math.min(16, maxQr) : (qrStudioDraft.qrSize === "LG" ? Math.min(24, maxQr) : Math.min(20, maxQr));
+                lay.qr.w = sz; lay.qr.h = sz;
+            }
+            if (qrStudioDraft.qrPos !== prevQrPos && lay.qr) {
+                if (qrStudioDraft.qrPos === "RIGHT") {
+                    lay.qr.x = Number((meta.wMm - lay.qr.w - 2).toFixed(1));
+                } else if (qrStudioDraft.qrPos === "TOP") {
+                    lay.qr.x = Number(((meta.wMm - lay.qr.w) / 2).toFixed(1));
+                    lay.qr.y = 2;
+                } else {
+                    lay.qr.x = 2;
+                }
+            }
+            if (qrStudioDraft.codeSize !== prevCodeSize && lay.codigo) {
+                lay.codigo.fontSize = qrStudioDraft.codeSize === "SM" ? 9.5 : (qrStudioDraft.codeSize === "LG" ? 13 : 11);
+            }
+
             qrStudioRenderPreview();
         };
 
@@ -10611,11 +10868,238 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             window.qrStudioOnChange();
         };
 
+        window.qrStudioSelectEditModel = (fmt) => {
+            if (!QR_FORMATO_META[fmt]) return;
+            qrStudioEditFormat = fmt;
+            qrStudioRenderPreview();
+        };
+
+        window.qrStudioToggleSnap = () => {
+            qrStudioSnap = !qrStudioSnap;
+            const b = document.getElementById("qrsBtnSnap");
+            if (b) b.className = qrStudioSnap
+                ? "px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-[10px] font-extrabold"
+                : "px-2 py-1 rounded-lg bg-slate-100 text-slate-500 border border-slate-300 text-[10px] font-extrabold";
+        };
+
+        window.qrStudioSetZoom = (val) => {
+            qrStudioZoom = Math.max(1.0, Math.min(2.4, Number(val) || 1.6));
+            qrStudioRenderPreview();
+        };
+
+        window.qrStudioSelectElement = (elKey) => {
+            qrStudioSelectedEl = elKey;
+            qrStudioRenderPreview();
+        };
+
+        window.qrStudioUpdateSelectedProp = (prop, val) => {
+            if (!qrStudioDraft || !qrStudioSelectedEl) return;
+            const lay = qrStudioEnsureDraftLayout(qrStudioEditFormat);
+            const el = lay[qrStudioSelectedEl];
+            if (!el) return;
+            const meta = QR_FORMATO_META[qrStudioEditFormat];
+            if (prop === "x") el.x = Number(Math.max(0, Math.min(meta.wMm - 3, Number(val) || 0)).toFixed(1));
+            else if (prop === "y") el.y = Number(Math.max(0, Math.min(meta.hMm - 2, Number(val) || 0)).toFixed(1));
+            else if (prop === "w") {
+                const nw = Number(Math.max(4, Math.min(meta.wMm - el.x, Number(val) || 10)).toFixed(1));
+                el.w = nw;
+                if (qrStudioSelectedEl === "qr" || qrStudioSelectedEl === "icon") el.h = Number(Math.min(meta.hMm - el.y, nw).toFixed(1));
+            }
+            else if (prop === "fontSize") el.fontSize = Number(Math.max(4.5, Math.min(20, Number(val) || 7)).toFixed(1));
+            else if (prop === "align") el.align = val;
+            else if (prop === "bold") el.bold = Boolean(val);
+            else if (prop === "wrap") el.wrap = Boolean(val);
+            qrStudioRenderPreview();
+        };
+
+        window.qrStudioResetarLayoutModelo = () => {
+            if (!qrStudioDraft) return;
+            if (!qrStudioDraft.layouts) qrStudioDraft.layouts = getDefaultQrLayoutsAll();
+            qrStudioDraft.layouts[qrStudioEditFormat] = getDefaultQrCanvasLayout(qrStudioEditFormat);
+            qrStudioRenderPreview();
+            showToast(`Posições do modelo ${QR_FORMATO_META[qrStudioEditFormat]?.label} restauradas!`, "info");
+        };
+
+        function qrStudioRenderInspector(visibleKeys) {
+            const chipsBox = document.getElementById("qrsFieldQuickChips");
+            const inspBox = document.getElementById("qrsElemInspector");
+            if (!qrStudioDraft) return;
+            const lay = qrStudioEnsureDraftLayout(qrStudioEditFormat);
+            if (!visibleKeys.includes(qrStudioSelectedEl)) {
+                qrStudioSelectedEl = visibleKeys[0] || "qr";
+            }
+
+            if (chipsBox) {
+                chipsBox.innerHTML = visibleKeys.map(k => {
+                    const m = QR_ELEMENT_META.find(x => x.key === k) || { label: k };
+                    const active = k === qrStudioSelectedEl;
+                    return `<button type="button" onclick="qrStudioSelectElement('${k}')" class="px-2 py-1 rounded-lg text-[10px] font-extrabold border transition-colors ${active ? "bg-sky-600 text-white border-sky-600 shadow-2xs" : "bg-white hover:bg-sky-50 text-slate-700 border-slate-200"}">${escapeHtml(m.label)}</button>`;
+                }).join("");
+            }
+
+            if (!inspBox) return;
+            const el = lay[qrStudioSelectedEl];
+            const elMeta = QR_ELEMENT_META.find(x => x.key === qrStudioSelectedEl);
+            if (!el || !elMeta) {
+                inspBox.innerHTML = `<div class="text-[11px] font-semibold text-slate-500">Clique em qualquer elemento na etiqueta acima para ajustar posição, largura e fonte.</div>`;
+                return;
+            }
+            const isBox = Boolean(elMeta.isBox);
+            inspBox.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-black uppercase">${escapeHtml(elMeta.label)}</span>
+                        <span class="text-[10px] font-bold text-slate-600">Arraste direto na etiqueta ou ajuste fino abaixo (setas do teclado movem 0,5mm)</span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
+                    <div>
+                        <label class="block text-[9px] font-extrabold uppercase text-slate-500 mb-0.5">Pos. X (mm)</label>
+                        <input type="number" step="0.5" value="${Number(el.x || 0)}" onchange="qrStudioUpdateSelectedProp('x', this.value)" class="input-clean py-1 px-2 text-xs font-mono font-bold bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-[9px] font-extrabold uppercase text-slate-500 mb-0.5">Pos. Y (mm)</label>
+                        <input type="number" step="0.5" value="${Number(el.y || 0)}" onchange="qrStudioUpdateSelectedProp('y', this.value)" class="input-clean py-1 px-2 text-xs font-mono font-bold bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-[9px] font-extrabold uppercase text-slate-500 mb-0.5">${isBox ? "Tam. (mm)" : "Largura (mm)"}</label>
+                        <input type="number" step="0.5" min="4" value="${Number(el.w || 20)}" onchange="qrStudioUpdateSelectedProp('w', this.value)" class="input-clean py-1 px-2 text-xs font-mono font-bold bg-white">
+                    </div>
+                    ${isBox ? `
+                    <div class="sm:col-span-3 text-[10px] font-semibold text-slate-600 pb-1">
+                        Puxe o quadradinho azul no canto inferior direito do ${escapeHtml(elMeta.label)} para redimensionar livremente.
+                    </div>` : `
+                    <div>
+                        <label class="block text-[9px] font-extrabold uppercase text-slate-500 mb-0.5">Fonte (pt)</label>
+                        <input type="number" step="0.2" min="4.5" max="20" value="${Number(el.fontSize || 7)}" onchange="qrStudioUpdateSelectedProp('fontSize', this.value)" class="input-clean py-1 px-2 text-xs font-mono font-bold bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-[9px] font-extrabold uppercase text-slate-500 mb-0.5">Alinhamento</label>
+                        <div class="grid grid-cols-3 gap-0.5">
+                            <button type="button" onclick="qrStudioUpdateSelectedProp('align','left')" class="py-1 rounded-lg border text-[10px] font-extrabold ${(el.align || 'left') === 'left' ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-slate-700 border-slate-300'}">Esq</button>
+                            <button type="button" onclick="qrStudioUpdateSelectedProp('align','center')" class="py-1 rounded-lg border text-[10px] font-extrabold ${el.align === 'center' ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-slate-700 border-slate-300'}">Cen</button>
+                            <button type="button" onclick="qrStudioUpdateSelectedProp('align','right')" class="py-1 rounded-lg border text-[10px] font-extrabold ${el.align === 'right' ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-slate-700 border-slate-300'}">Dir</button>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="inline-flex items-center gap-1.5 text-[10px] font-extrabold text-slate-700 cursor-pointer">
+                            <input type="checkbox" ${el.bold !== false ? "checked" : ""} onchange="qrStudioUpdateSelectedProp('bold', this.checked)" class="w-3.5 h-3.5 rounded accent-sky-600">
+                            <span>Negrito</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 text-[10px] font-extrabold text-slate-700 cursor-pointer" title="Quebra em várias linhas sem cortar texto">
+                            <input type="checkbox" ${el.wrap !== false ? "checked" : ""} onchange="qrStudioUpdateSelectedProp('wrap', this.checked)" class="w-3.5 h-3.5 rounded accent-sky-600">
+                            <span>Quebrar Linha</span>
+                        </label>
+                    </div>`}
+                </div>`;
+        }
+
+        function qrStudioBindDragEvents() {
+            if (qrStudioEventsBound) return;
+            qrStudioEventsBound = true;
+
+            let drag = null;
+            const stage = document.getElementById("qrsInteractiveStageWrap");
+            if (!stage) return;
+
+            stage.addEventListener("pointerdown", (e) => {
+                if (!qrStudioDraft) return;
+                const handleEl = e.target.closest("[data-qrs-resize]");
+                const elNode = e.target.closest("[data-qrs-el]");
+                if (!elNode) return;
+                e.preventDefault();
+                const cardEl = document.getElementById("qrsInteractiveCard");
+                if (!cardEl) return;
+                const elKey = elNode.getAttribute("data-qrs-el");
+                const resizeMode = handleEl ? handleEl.getAttribute("data-qrs-resize") : "";
+                const lay = qrStudioEnsureDraftLayout(qrStudioEditFormat);
+                const pos = lay[elKey];
+                if (!pos) return;
+
+                qrStudioSelectedEl = elKey;
+                const rect = cardEl.getBoundingClientRect();
+                const meta = QR_FORMATO_META[qrStudioEditFormat];
+                drag = {
+                    mode: resizeMode ? `resize_${resizeMode}` : "move",
+                    elKey,
+                    elNode: cardEl.querySelector(`.qrs-drag-el[data-qrs-el="${elKey}"]`),
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    origX: Number(pos.x || 0),
+                    origY: Number(pos.y || 0),
+                    origW: Number(pos.w || 15),
+                    origH: Number(pos.h || pos.w || 15),
+                    mmPerPxX: meta.wMm / Math.max(1, rect.width),
+                    mmPerPxY: meta.hMm / Math.max(1, rect.height),
+                    maxW: meta.wMm,
+                    maxH: meta.hMm,
+                    moved: false
+                };
+                // Destaca imediatamente sem destruir o DOM durante o drag
+                cardEl.querySelectorAll(".qrs-drag-el").forEach(n => n.classList.toggle("is-selected", n.getAttribute("data-qrs-el") === elKey));
+            });
+
+            window.addEventListener("pointermove", (e) => {
+                if (!drag || !qrStudioDraft) return;
+                const dxMm = (e.clientX - drag.startX) * drag.mmPerPxX;
+                const dyMm = (e.clientY - drag.startY) * drag.mmPerPxY;
+                if (Math.abs(e.clientX - drag.startX) > 2 || Math.abs(e.clientY - drag.startY) > 2) drag.moved = true;
+
+                const lay = qrStudioEnsureDraftLayout(qrStudioEditFormat);
+                const pos = lay[drag.elKey];
+                if (!pos) return;
+                const snapFn = (v) => qrStudioSnap ? Math.round(v * 2) / 2 : Number(v.toFixed(1));
+
+                if (drag.mode === "move") {
+                    const nx = Math.max(0, Math.min(drag.maxW - 3, snapFn(drag.origX + dxMm)));
+                    const ny = Math.max(0, Math.min(drag.maxH - 2, snapFn(drag.origY + dyMm)));
+                    pos.x = nx; pos.y = ny;
+                    if (drag.elNode) { drag.elNode.style.left = `${nx}mm`; drag.elNode.style.top = `${ny}mm`; }
+                } else if (drag.mode === "resize_w") {
+                    const nw = Math.max(6, Math.min(drag.maxW - pos.x, snapFn(drag.origW + dxMm)));
+                    pos.w = nw;
+                    if (drag.elNode) drag.elNode.style.width = `${nw}mm`;
+                } else if (drag.mode === "resize_wh") {
+                    const delta = Math.abs(dxMm) >= Math.abs(dyMm) ? dxMm : dyMm;
+                    const maxSide = Math.min(drag.maxW - pos.x, drag.maxH - pos.y);
+                    const ns = Math.max(4, Math.min(maxSide, snapFn(drag.origW + delta)));
+                    pos.w = ns; pos.h = ns;
+                    if (drag.elNode) { drag.elNode.style.width = `${ns}mm`; drag.elNode.style.height = `${ns}mm`; }
+                }
+
+                const dimLbl = document.getElementById("qrsStageDimLabel");
+                if (dimLbl) dimLbl.textContent = `${QR_FORMATO_META[qrStudioEditFormat].label} • ${drag.elKey.toUpperCase()}: X ${pos.x}mm • Y ${pos.y}mm • L ${pos.w}mm`;
+            });
+
+            window.addEventListener("pointerup", () => {
+                if (!drag) return;
+                drag = null;
+                qrStudioRenderPreview();
+            });
+
+            // Setas do teclado para ajuste fino (0,5mm ou 2mm com Shift)
+            document.addEventListener("keydown", (e) => {
+                const modal = document.getElementById("modalQrStudioMaster");
+                if (!modal || modal.hidden || modal.classList.contains("hidden") || !qrStudioDraft || !qrStudioSelectedEl) return;
+                const tag = document.activeElement?.tagName;
+                if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+                const step = e.shiftKey ? 2 : 0.5;
+                const lay = qrStudioEnsureDraftLayout(qrStudioEditFormat);
+                const pos = lay[qrStudioSelectedEl];
+                const meta = QR_FORMATO_META[qrStudioEditFormat];
+                if (!pos) return;
+                if (e.key === "ArrowLeft") { e.preventDefault(); pos.x = Number(Math.max(0, pos.x - step).toFixed(1)); qrStudioRenderPreview(); }
+                else if (e.key === "ArrowRight") { e.preventDefault(); pos.x = Number(Math.min(meta.wMm - 3, pos.x + step).toFixed(1)); qrStudioRenderPreview(); }
+                else if (e.key === "ArrowUp") { e.preventDefault(); pos.y = Number(Math.max(0, pos.y - step).toFixed(1)); qrStudioRenderPreview(); }
+                else if (e.key === "ArrowDown") { e.preventDefault(); pos.y = Number(Math.min(meta.hMm - 2, pos.y + step).toFixed(1)); qrStudioRenderPreview(); }
+            });
+        }
+
         window.qrStudioRenderPreview = () => {
             if (!qrStudioDraft) return;
             const idxStr = document.getElementById("qrsPreviewRegraSel")?.value ?? "";
             const regraTeste = idxStr !== "" ? (qrStudioDraft.regrasRua?.[Number(idxStr)] || null) : null;
-            const fmtEst = document.getElementById("qrsPreviewEstanteFormato")?.value || "TERMICA_100x25";
+            const sampleKind = document.getElementById("qrsEditorSampleKind")?.value || "PECA";
 
             const pecaSample = {
                 kind: "PECA",
@@ -10645,16 +11129,48 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 _forceRegra: regraTeste && regraTeste.escopo !== "PECA" ? regraTeste : null
             };
 
+            const activeSample = sampleKind === "ESTANTE" ? estanteSample : pecaSample;
+            const activeRegra = activeSample._forceRegra;
+            const visibleKeys = getQrVisibleElementsForItem(activeSample, qrStudioDraft, activeRegra);
+
+            // Atualiza abas de seleção de modelo
+            document.querySelectorAll("#qrsEditorModelTabs button[data-edfmt]").forEach(btn => {
+                const active = btn.getAttribute("data-edfmt") === qrStudioEditFormat;
+                btn.className = active
+                    ? "px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border bg-slate-900 text-white border-slate-900 shadow-2xs transition-colors"
+                    : "px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border bg-white hover:bg-slate-100 text-slate-700 border-slate-200 transition-colors";
+            });
+
+            // Palco Interativo Zoomado (exatamente proporcional em mm)
+            const stageWrap = document.getElementById("qrsInteractiveStageWrap");
+            const meta = QR_FORMATO_META[qrStudioEditFormat];
+            if (stageWrap && meta) {
+                const scaledW = (meta.wMm * qrStudioZoom).toFixed(2);
+                const scaledH = (meta.hMm * qrStudioZoom).toFixed(2);
+                stageWrap.innerHTML = `
+                    <div style="width:${scaledW}mm;height:${scaledH}mm;position:relative;box-shadow:0 10px 25px -8px rgba(15,23,42,0.22);border-radius:10px;">
+                        <div style="transform:scale(${qrStudioZoom});transform-origin:top left;width:${meta.wMm}mm;height:${meta.hMm}mm;">
+                            ${montarHtmlCardEtiquetaQr(activeSample, qrStudioEditFormat, qrStudioDraft, { interactive: true, selectedKey: qrStudioSelectedEl })}
+                        </div>
+                    </div>`;
+            }
+
+            const dimLbl = document.getElementById("qrsStageDimLabel");
+            if (dimLbl && meta) {
+                dimLbl.textContent = `${meta.label} (${meta.wMm} mm × ${meta.hMm} mm) • Zoom ${Math.round(qrStudioZoom * 100)}% • Clique e arraste qualquer elemento`;
+            }
+
+            qrStudioRenderInspector(visibleKeys);
+
+            // Mini Galeria Ao Vivo 1:1 dos 4 modelos
             const box100 = document.getElementById("qrsPreview100x25");
             const box90 = document.getElementById("qrsPreview90x24");
             const boxTerm = document.getElementById("qrsPreviewTermica");
             const boxA4 = document.getElementById("qrsPreviewPecaA4");
-            const boxEst = document.getElementById("qrsPreviewEstante");
-            if (box100) box100.innerHTML = montarHtmlCardEtiquetaQr(pecaSample, "TERMICA_100x25", qrStudioDraft);
-            if (box90) box90.innerHTML = montarHtmlCardEtiquetaQr(pecaSample, "TERMICA_90x24", qrStudioDraft);
-            if (boxTerm) boxTerm.innerHTML = montarHtmlCardEtiquetaQr(pecaSample, "TERMICA", qrStudioDraft);
-            if (boxA4) boxA4.innerHTML = montarHtmlCardEtiquetaQr(pecaSample, "A4", qrStudioDraft);
-            if (boxEst) boxEst.innerHTML = montarHtmlCardEtiquetaQr(estanteSample, fmtEst, qrStudioDraft);
+            if (box100) box100.innerHTML = montarHtmlCardEtiquetaQr(activeSample, "TERMICA_100x25", qrStudioDraft);
+            if (box90) box90.innerHTML = montarHtmlCardEtiquetaQr(activeSample, "TERMICA_90x24", qrStudioDraft);
+            if (boxTerm) boxTerm.innerHTML = montarHtmlCardEtiquetaQr(activeSample, "TERMICA", qrStudioDraft);
+            if (boxA4) boxA4.innerHTML = montarHtmlCardEtiquetaQr(activeSample, "A4", qrStudioDraft);
         };
 
         window.qrStudioResetarPadrao = () => {
@@ -10662,7 +11178,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             qrStudioSyncFormFromDraft();
             qrStudioRenderRegrasLista();
             qrStudioRenderPreview();
-            showToast("Padrão restaurado na prévia. Clique em Salvar na Nuvem para confirmar.", "info");
+            showToast("Todos os 4 modelos restaurados ao padrão sem cortes. Clique em Salvar Padrão na Nuvem para confirmar.", "info");
         };
 
         window.abrirModalQrStudioMaster = () => {
@@ -10671,12 +11187,14 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 window.abrirModalMasterAlm();
                 return;
             }
-            qrStudioDraft = JSON.parse(JSON.stringify(qrLabelConfig));
+            qrStudioDraft = normalizarQrConfig(JSON.parse(JSON.stringify(qrLabelConfig)));
             qrStudioCustomImgB64 = "";
+            qrStudioEditFormat = qrStudioDraft.defaultFormato && QR_FORMATO_META[qrStudioDraft.defaultFormato] ? qrStudioDraft.defaultFormato : "TERMICA_100x25";
             qrStudioPopularDatalistAlvos();
             qrStudioSyncFormFromDraft();
             qrStudioRenderIconPicker();
             qrStudioRenderRegrasLista();
+            qrStudioBindDragEvents();
             qrStudioRenderPreview();
             abrirModalAlm("modalQrStudioMaster");
         };
@@ -10698,7 +11216,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 await setDoc(refQrConfig, payload, { merge: true });
                 renderResumoQrStudioAdmin();
                 fecharModalAlm("modalQrStudioMaster");
-                showToast("Padrão de Etiquetas QR Code salvo na nuvem com sucesso!", "success");
+                showToast("Padrão de Etiquetas QR Code (incluindo posições arrastadas) salvo na nuvem!", "success");
             } catch (err) {
                 console.error("Erro ao salvar qr_layout:", err);
                 showToast("Salvo localmente, mas erro ao gravar na nuvem (verifique regras do Firestore).", "warn");
