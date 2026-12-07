@@ -2381,10 +2381,14 @@
                         <input type="number" id="editAcaoDuracao" min="5" max="1440" value="60" class="input-clean py-2 text-xs font-bold">
                     </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
                         <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Part Numbers / Peças do Manual</label>
                         <input type="text" id="editAcaoPartNumbers" oninput="atualizarCardAlmAcaoModal()" class="input-clean py-2 text-xs font-mono" placeholder="Ex: SKF 6204-2RS1 (PN M02001039) ou Cód. 1500236">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Ordem Zydon / O.S.</label>
+                        <input type="text" id="editAcaoOrdemZydon" class="input-clean py-2 text-xs font-mono font-bold" placeholder="Ex: OM 26313 / Zydon">
                     </div>
                     <div>
                         <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Causa Raiz / Justificativa Vinculada</label>
@@ -2817,6 +2821,159 @@
                     <button type="submit" id="btnSalvarAnaliseAqfEditor" class="btn-touch bg-indigo-600 hover:bg-indigo-700 text-white flex-1 justify-center text-xs shadow-sm">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                         <span>Salvar Análise no Estudo</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: FORMULÁRIO OFICIAL AQF-MTTR (RAE • 5PQ • MTTR • PLANO) ==================== -->
+    <div id="modalFormularioAqfOficial" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/65 z-[85] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-5xl sm:rounded-3xl rounded-t-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[94vh] overflow-y-auto space-y-4">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div class="min-w-0">
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-sky-700">Formulário Oficial Cepêra • Rev. 1</span>
+                    <h2 id="formAqfOficialTitulo" class="text-base sm:text-lg font-extrabold text-slate-900 truncate">Formulário AQF-MTTR</h2>
+                    <p id="formAqfOficialSubtitulo" class="text-[11px] font-semibold text-slate-500">Preenchimento estruturado de RAE, Clarificação do Fenômeno, Pontos a Observar (5 Porquês &amp; Plano) e Análise de MTTR.</p>
+                </div>
+                <button type="button" onclick="fecharModal('modalFormularioAqfOficial')" aria-label="Fechar" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Abas internas do formulário oficial -->
+            <div class="flex flex-wrap gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
+                <button type="button" id="btnTabAqfOf_rae" onclick="mudarAbaFormularioAqfOficial('rae')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition-colors bg-slate-900 text-white">1. RAE &amp; Fenômeno</button>
+                <button type="button" id="btnTabAqfOf_5pq" onclick="mudarAbaFormularioAqfOficial('5pq')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition-colors text-slate-700 hover:bg-white">2. Pontos a Observar (5 Porquês)</button>
+                <button type="button" id="btnTabAqfOf_mttr" onclick="mudarAbaFormularioAqfOficial('mttr')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition-colors text-slate-700 hover:bg-white">3. Análise de MTTR (12 Causas)</button>
+                <button type="button" id="btnTabAqfOf_plano" onclick="mudarAbaFormularioAqfOficial('plano')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition-colors text-slate-700 hover:bg-white">4. Pontos do Plano de Ação</button>
+            </div>
+
+            <form onsubmit="salvarFormularioAqfOficial(event)" class="space-y-4 text-xs">
+                <input type="hidden" id="formAqfOfEstudoId">
+
+                <!-- ABA 1: RAE -->
+                <div id="tabAqfOf_rae" class="space-y-3">
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-sky-800">Cabeçalho Operacional RAE</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                            <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Nº AQF / MTTR</label><input type="text" id="fqfNumAqf" class="input-clean py-1.5 text-xs font-mono font-bold" placeholder="Ex: AQF-2026-01"></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Ordem de Serviço (O.S.)</label><input type="text" id="fqfOs" class="input-clean py-1.5 text-xs font-mono font-bold" placeholder="Ex: 26313"></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Necessita AQF?</label><select id="fqfNecAqf" class="input-clean py-1.5 text-xs font-bold"><option value="Sim">Sim</option><option value="Não">Não</option></select></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Especialidade da Quebra</label><input type="text" id="fqfEsp" class="input-clean py-1.5 text-xs font-bold" placeholder="Mecânica / Elétrica / Automação"></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Área / Setor</label><input type="text" id="fqfArea" class="input-clean py-1.5 text-xs font-bold"></div>
+                            <div class="sm:col-span-2"><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Equipamento</label><input type="text" id="fqfEquip" class="input-clean py-1.5 text-xs font-bold"></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Componente / Subconjunto</label><input type="text" id="fqfComp" class="input-clean py-1.5 text-xs font-bold" placeholder="Ex: Bomba / Eixo / Sensor"></div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 pt-1">
+                            <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Início Quebra/Falha</label><input type="datetime-local" id="fqfDtQuebra" onchange="recalcularTemposRaeOficial()" class="input-clean py-1.5 text-[11px] font-mono"></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Início Intervenção</label><input type="datetime-local" id="fqfDtInterv" onchange="recalcularTemposRaeOficial()" class="input-clean py-1.5 text-[11px] font-mono"></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Retorno Operação</label><input type="datetime-local" id="fqfDtRetorno" onchange="recalcularTemposRaeOficial()" class="input-clean py-1.5 text-[11px] font-mono"></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Tempo Reparo (min)</label><input type="number" min="0" id="fqfTempoReparo" class="input-clean py-1.5 text-xs font-mono font-bold bg-white"></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Indisponib. MTTR (min)</label><input type="number" min="0" id="fqfTempoMttr" class="input-clean py-1.5 text-xs font-mono font-bold bg-white"></div>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-2xl bg-indigo-50/50 border border-indigo-200 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-900">Clarificação do Fenômeno (6 Perguntas)</div>
+                            <button type="button" onclick="montarFenomenoAutomaticoAqf()" class="px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-extrabold">Montar Fenômeno (6+1+2+3+5+4)</button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div><label class="block text-[10px] font-extrabold text-slate-600 mb-0.5">1 - O que? (Problema encontrado no modo de falha)</label><textarea id="fqfOQue" rows="2" class="input-clean py-1.5 text-xs bg-white" placeholder="Ex: rolamento travado, eixo quebrado, retentor danificado..."></textarea></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-600 mb-0.5">2 - Onde? (Localização no equipamento/componente)</label><textarea id="fqfOnde" rows="2" class="input-clean py-1.5 text-xs bg-white" placeholder="Ex: mancal dianteiro do motor, agitador traseiro..."></textarea></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-600 mb-0.5">3 - Quando? (Momento no processo/ciclo)</label><textarea id="fqfQuando" rows="2" class="input-clean py-1.5 text-xs bg-white" placeholder="Ex: em operação normal, retorno de parada, ajuste..."></textarea></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-600 mb-0.5">4 - Quem? (Habilidade/intervenção operador ou técnico)</label><textarea id="fqfQuem" rows="2" class="input-clean py-1.5 text-xs bg-white" placeholder="Ex: independe de habilidade, ajuste operacional, reparo anterior..."></textarea></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-600 mb-0.5">5 - Qual? (Tendência de reincidência histórica/futura)</label><textarea id="fqfQual" rows="2" class="input-clean py-1.5 text-xs bg-white" placeholder="Ex: reincidente há 3 meses / risco em máquinas similares..."></textarea></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-600 mb-0.5">6 - Como? (Mudança do estado normal para anormal)</label><textarea id="fqfComo" rows="2" class="input-clean py-1.5 text-xs bg-white" placeholder="Ex: desarme do motor por sobrecorrente, vazamento de óleo..."></textarea></div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase text-indigo-900 mb-1">FENÔMENO Consolidado (6 + 1 + 2 + 3 + 5 + 4)</label>
+                            <textarea id="fqfFenomeno" rows="2" class="input-clean py-2 text-xs font-bold bg-white border-indigo-300" placeholder="Descrição consolidada do fenômeno..."></textarea>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                            <label class="block text-[10px] font-extrabold uppercase text-slate-600">Ações Imediatas da Manutenção</label>
+                            <textarea id="fqfAcoesImediatas" rows="4" class="input-clean py-1.5 text-xs bg-white" placeholder="Ações executadas imediatamente no atendimento emergencial..."></textarea>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-extrabold uppercase text-slate-600">Materiais Utilizados</span>
+                                <button type="button" onclick="adicionarMaterialRaeOficial()" class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 text-[10px] font-extrabold text-slate-700 hover:bg-slate-100">+ Material</button>
+                            </div>
+                            <div id="fqfMateriaisLista" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+                        </div>
+                    </div>
+
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Manutentor</label><input type="text" id="fqfRegManutentor" class="input-clean py-1.5 text-xs bg-white"></div>
+                        <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Supervisor Manutenção</label><input type="text" id="fqfRegSupervisor" class="input-clean py-1.5 text-xs bg-white"></div>
+                        <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Coord. Manutenção</label><input type="text" id="fqfRegCoord" class="input-clean py-1.5 text-xs bg-white"></div>
+                        <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">PCM</label><input type="text" id="fqfRegPcm" class="input-clean py-1.5 text-xs bg-white"></div>
+                    </div>
+                </div>
+
+                <!-- ABA 2: PONTOS A OBSERVAR (5 PORQUÊS) -->
+                <div id="tabAqfOf_5pq" hidden class="hidden space-y-2.5">
+                    <div class="p-3 rounded-2xl bg-rose-50/70 border border-rose-200 text-[11px] font-semibold text-rose-900">
+                        Para cada resposta abaixo, avalie o porquê e registre a tratativa correspondente (alinhado à aba <strong>5 PORQUÊS</strong> do formulário padrão).
+                    </div>
+                    <div id="fqfPontos5PqLista" class="space-y-2"></div>
+                </div>
+
+                <!-- ABA 3: ANÁLISE DE MTTR (12 CAUSAS) -->
+                <div id="tabAqfOf_mttr" hidden class="hidden space-y-3">
+                    <div class="p-3 rounded-2xl bg-amber-50/80 border border-amber-200 text-[11px] font-semibold text-amber-900">
+                        Marque <strong>Sim</strong> ou <strong>Não</strong> para cada fator de tempo de reparo. Se marcar <strong>Sim</strong>, preencha a Identificação da Causa e a Ação de Bloqueio.
+                    </div>
+                    <div id="fqfMttrLista" class="space-y-2"></div>
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Controle • Manutentor</label><input type="text" id="fqfMttrManutentor" class="input-clean py-1.5 text-xs bg-white"></div>
+                        <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Controle • Supervisor</label><input type="text" id="fqfMttrSupervisor" class="input-clean py-1.5 text-xs bg-white"></div>
+                        <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Controle • Coord. Manut.</label><input type="text" id="fqfMttrCoord" class="input-clean py-1.5 text-xs bg-white"></div>
+                        <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Controle • PCM</label><input type="text" id="fqfMttrPcm" class="input-clean py-1.5 text-xs bg-white"></div>
+                    </div>
+                </div>
+
+                <!-- ABA 4: PONTOS A OBSERVAR (PLANO DE AÇÃO) -->
+                <div id="tabAqfOf_plano" hidden class="hidden space-y-3">
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">Pontos a Observar na Elaboração do Plano de Ação</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-1.5">
+                                <label class="block text-[11px] font-extrabold text-slate-800">Dentre as ações estabelecidas, existe ação de melhoria?</label>
+                                <p class="text-[10px] font-semibold text-slate-500">Se sim, inserir a ação de elaboração do RM.</p>
+                                <select id="fqfPlanoMelhoriaRm" class="input-clean py-1.5 text-xs font-bold">
+                                    <option value="">Não informado</option>
+                                    <option value="Sim">Sim — Elaborar RM</option>
+                                    <option value="Não">Não</option>
+                                </select>
+                            </div>
+                            <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-1.5">
+                                <label class="block text-[11px] font-extrabold text-slate-800">A ação gerada pode ser replicada em equipamentos similares?</label>
+                                <p class="text-[10px] font-semibold text-slate-500">Se sim, inserir a ação de replicação.</p>
+                                <select id="fqfPlanoReplicar" class="input-clean py-1.5 text-xs font-bold">
+                                    <option value="">Não informado</option>
+                                    <option value="Sim">Sim — Replicar em similares</option>
+                                    <option value="Não">Não</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                            <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Responsável pela Análise</label><input type="text" id="fqfPlanoResp" class="input-clean py-1.5 text-xs bg-white"></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Coordenador de Manutenção</label><input type="text" id="fqfPlanoCoord" class="input-clean py-1.5 text-xs bg-white"></div>
+                            <div><label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Data da Análise</label><input type="date" id="fqfPlanoData" class="input-clean py-1.5 text-xs font-mono bg-white"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="fecharModal('modalFormularioAqfOficial')" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 flex-1 justify-center text-xs">Fechar</button>
+                    <button type="submit" id="btnSalvarFormAqfOficial" class="btn-touch bg-sky-600 hover:bg-sky-700 text-white flex-1 justify-center text-xs shadow-sm">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        <span>Salvar Formulário no Estudo</span>
                     </button>
                 </div>
             </form>
@@ -5738,6 +5895,10 @@ service cloud.firestore {
             if (!Array.isArray(est.plano_acao)) est.plano_acao = [];
             if (!Array.isArray(est.sugestoes_melhorias)) est.sugestoes_melhorias = [];
             if (!Array.isArray(est.analises_complementares)) est.analises_complementares = [];
+            if (!est.rae_oficial || typeof est.rae_oficial !== "object") est.rae_oficial = {};
+            if (!Array.isArray(est.pontos_observar_5pq)) est.pontos_observar_5pq = [];
+            if (!est.mttr_checklist || typeof est.mttr_checklist !== "object") est.mttr_checklist = { itens: [], controle: {} };
+            if (!est.plano_pontos_observar || typeof est.plano_pontos_observar !== "object") est.plano_pontos_observar = {};
             if (!Array.isArray(est.aprovadores)) {
                 est.aprovadores = est.modo_livre_aprovacao ? [] : obterAprovadoresExigidosPorDisciplina(est.disciplina || est.equipe || "MECANICA");
             } else if (!est.aprovadores.length && !est.modo_livre_aprovacao) {
@@ -5747,6 +5908,30 @@ service cloud.firestore {
             }
             return est;
         }
+
+        const PONTOS_5PQ_AQF_DEFS = [
+            { id: "solicitacao_producao", pergunta: "Existia alguma solicitação da produção relacionada com o problema ocorrido?" },
+            { id: "detectado_inspecao", pergunta: "O problema foi detectado anteriormente em alguma inspeção?" },
+            { id: "relacao_limpeza", pergunta: "A limpeza da máquina/equipamento pode estar relacionada com o problema ocorrido?" },
+            { id: "relacao_lubrificacao", pergunta: "A Lubrificação pode ter relação com o problema ocorrido?" },
+            { id: "plano_preditiva", pergunta: "O Plano de Preditiva contempla algum item que poderia ter sinalizado o problema?" },
+            { id: "problema_reincidente", pergunta: "O problema é reincidente?" }
+        ];
+
+        const MTTR_CAUSAS_AQF_DEFS = [
+            { id: 1, grupo: "Comunicação", pergunta: "1. Houve interferência no tempo de comunicação à equipe de manutenção?" },
+            { id: 2, grupo: "Comunicação", pergunta: "2. Houve interferência no tempo de deslocamento e/ou disponibilidade da equipe de manutenção?" },
+            { id: 3, grupo: "Diagnóstico", pergunta: "3. Houve interferência no tempo de diagnóstico/solução da quebra?" },
+            { id: 4, grupo: "Execução", pergunta: "4. Houve interferência no tempo para se ter acesso ao local da quebra (Mantenabilidade)?" },
+            { id: 5, grupo: "Execução", pergunta: "5. Houve interferência no tempo de desmontagem/montagem (Mantenabilidade)?" },
+            { id: 6, grupo: "Execução", pergunta: "6. Houve interferência no tempo devido à necessidade de alguma adaptação?" },
+            { id: 7, grupo: "Execução", pergunta: "7. O técnico de manutenção não possuía as ferramentas necessárias e adequadas para a intervenção?" },
+            { id: 8, grupo: "Execução", pergunta: "8. Houve interferência no tempo devido à necessidade de buscar ajuda externa à Unidade?" },
+            { id: 9, grupo: "Execução", pergunta: "9. O acesso a manuais / desenhos / esquemas / backups de programas não foi eficaz?" },
+            { id: 10, grupo: "Execução", pergunta: "10. Houve interferência no tempo para busca de peças de reposição?" },
+            { id: 11, grupo: "Execução", pergunta: "11. Houve interferência no tempo devido ao turno e/ou mudança de turno?" },
+            { id: 12, grupo: "Execução", pergunta: "12. Houve interferência no tempo devido à necessidade da limpeza da máquina/local?" }
+        ];
 
         function computarEstatisticasExatasAtivoAqf(ativoNome, usarHistoricoCompleto = true) {
             const fonte = (usarHistoricoCompleto && bancoHistoricoOmsMap.size > 0)
@@ -13928,6 +14113,8 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             document.getElementById("editAcaoPeriodicidade").value = ac?.periodicidade || "Semanal";
             document.getElementById("editAcaoDuracao").value = Number(ac?.duracao_min || 60);
             document.getElementById("editAcaoPartNumbers").value = ac?.part_numbers || "";
+            const inpZydon = document.getElementById("editAcaoOrdemZydon");
+            if (inpZydon) inpZydon.value = ac?.ordem_zydon || "";
             document.getElementById("editAcaoCausa").value = ac?.causa_vinculada || est.cinco_porques?.causa_raiz || est.causa_raiz || "";
             const hCodAlm = document.getElementById("editAcaoCodigoAlm");
             if (hCodAlm) hCodAlm.value = ac?.codigo_peca_alm || "";
@@ -13965,6 +14152,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 periodicidade: document.getElementById("editAcaoPeriodicidade").value || "Pontual",
                 duracao_min: Math.max(5, Number(document.getElementById("editAcaoDuracao").value || 60)),
                 part_numbers: document.getElementById("editAcaoPartNumbers").value.trim() || "—",
+                ordem_zydon: (document.getElementById("editAcaoOrdemZydon")?.value || "").trim(),
                 codigo_peca_alm: (document.getElementById("editAcaoCodigoAlm")?.value || "").trim(),
                 causa_vinculada: document.getElementById("editAcaoCausa").value.trim() || "",
                 foto_base64: editAcaoFotoBase64Atual || "",
@@ -13983,6 +14171,273 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             fecharModal("modalEditarAcaoAqf");
             await salvarEstudoAqfPersistente(copia);
             showToast(idx >= 0 ? "Ação atualizada no Estudo AQF!" : "Nova ação adicionada ao Plano de Ação AQF!", "success");
+        };
+
+        // ================= FORMULÁRIO OFICIAL AQF-MTTR (RAE • 5PQ • MTTR • PLANO) =================
+        let _formAqfMateriais = [];
+        let _formAqfPontos5Pq = [];
+        let _formAqfMttrItens = [];
+
+        window.mudarAbaFormularioAqfOficial = (aba = "rae") => {
+            ["rae", "5pq", "mttr", "plano"].forEach(k => {
+                const painel = document.getElementById(`tabAqfOf_${k}`);
+                const btn = document.getElementById(`btnTabAqfOf_${k}`);
+                const ativo = k === aba;
+                if (painel) { painel.classList.toggle("hidden", !ativo); painel.hidden = !ativo; }
+                if (btn) {
+                    btn.className = ativo
+                        ? "px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition-colors bg-slate-900 text-white"
+                        : "px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition-colors text-slate-700 hover:bg-white";
+                }
+            });
+        };
+
+        function renderMateriaisRaeOficial() {
+            const box = document.getElementById("fqfMateriaisLista");
+            if (!box) return;
+            if (!_formAqfMateriais.length) {
+                box.innerHTML = `<div class="text-[11px] font-semibold text-slate-400 text-center py-3">Nenhum material registrado. Clique em + Material para adicionar.</div>`;
+                return;
+            }
+            box.innerHTML = _formAqfMateriais.map((m, i) => `
+                <div class="grid grid-cols-12 gap-1.5 items-center bg-white p-1.5 rounded-xl border border-slate-200">
+                    <input type="text" value="${escapeHtml(m.codigo || "")}" oninput="_formAqfMateriais[${i}].codigo=this.value" placeholder="Código" class="col-span-3 input-clean py-1 text-[11px] font-mono">
+                    <input type="text" value="${escapeHtml(m.descricao || "")}" oninput="_formAqfMateriais[${i}].descricao=this.value" placeholder="Descrição do material" class="col-span-6 input-clean py-1 text-[11px]">
+                    <input type="text" value="${escapeHtml(m.quantidade || "")}" oninput="_formAqfMateriais[${i}].quantidade=this.value" placeholder="Qtd" class="col-span-2 input-clean py-1 text-[11px] font-mono text-center">
+                    <button type="button" onclick="removerMaterialRaeOficial(${i})" class="col-span-1 text-rose-600 hover:bg-rose-50 rounded-lg py-1 font-extrabold text-xs" title="Remover">x</button>
+                </div>
+            `).join("");
+        }
+
+        window.adicionarMaterialRaeOficial = () => {
+            _formAqfMateriais.push({ codigo: "", descricao: "", quantidade: "1" });
+            renderMateriaisRaeOficial();
+        };
+
+        window.removerMaterialRaeOficial = (idx) => {
+            _formAqfMateriais.splice(idx, 1);
+            renderMateriaisRaeOficial();
+        };
+
+        window.recalcularTemposRaeOficial = () => {
+            const dq = document.getElementById("fqfDtQuebra")?.value;
+            const di = document.getElementById("fqfDtInterv")?.value;
+            const dr = document.getElementById("fqfDtRetorno")?.value;
+            if (di && dr) {
+                const diff = Math.round((new Date(dr).getTime() - new Date(di).getTime()) / 60000);
+                if (diff >= 0 && !Number.isNaN(diff)) document.getElementById("fqfTempoReparo").value = diff;
+            }
+            if (dq && dr) {
+                const diffM = Math.round((new Date(dr).getTime() - new Date(dq).getTime()) / 60000);
+                if (diffM >= 0 && !Number.isNaN(diffM)) document.getElementById("fqfTempoMttr").value = diffM;
+            }
+        };
+
+        window.montarFenomenoAutomaticoAqf = () => {
+            const p1 = (document.getElementById("fqfOQue")?.value || "").trim();
+            const p2 = (document.getElementById("fqfOnde")?.value || "").trim();
+            const p3 = (document.getElementById("fqfQuando")?.value || "").trim();
+            const p4 = (document.getElementById("fqfQuem")?.value || "").trim();
+            const p5 = (document.getElementById("fqfQual")?.value || "").trim();
+            const p6 = (document.getElementById("fqfComo")?.value || "").trim();
+            const partes = [p6, p1, p2, p3, p5, p4].filter(Boolean);
+            if (!partes.length) { showToast("Preencha ao menos algumas das 6 perguntas para montar o Fenômeno.", "info"); return; }
+            document.getElementById("fqfFenomeno").value = partes.join(" | ");
+        };
+
+        function renderPontos5PqOficial() {
+            const box = document.getElementById("fqfPontos5PqLista");
+            if (!box) return;
+            box.innerHTML = _formAqfPontos5Pq.map((pt, i) => `
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-extrabold text-slate-800">${escapeHtml(pt.pergunta)}</span>
+                        <select onchange="_formAqfPontos5Pq[${i}].resposta=this.value" class="input-clean py-1 px-2.5 text-[11px] font-extrabold w-auto bg-white">
+                            <option value="" ${!pt.resposta ? "selected" : ""}>Não avaliado</option>
+                            <option value="Sim" ${pt.resposta === "Sim" ? "selected" : ""}>Sim</option>
+                            <option value="Não" ${pt.resposta === "Não" ? "selected" : ""}>Não</option>
+                        </select>
+                    </div>
+                    <input type="text" value="${escapeHtml(pt.tratativa || "")}" oninput="_formAqfPontos5Pq[${i}].tratativa=this.value" placeholder="Por quê / Tratativa observada para este ponto..." class="input-clean py-1.5 text-[11px] bg-white">
+                </div>
+            `).join("");
+        }
+
+        function renderMttrChecklistOficial() {
+            const box = document.getElementById("fqfMttrLista");
+            if (!box) return;
+            box.innerHTML = _formAqfMttrItens.map((it, i) => {
+                const isSim = it.resposta === "Sim";
+                return `
+                <div class="p-3 rounded-2xl ${isSim ? "bg-amber-50/70 border border-amber-300" : "bg-slate-50 border border-slate-200"} space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <span class="inline-block px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 text-[9px] font-extrabold uppercase mr-1.5">${escapeHtml(it.grupo)}</span>
+                            <span class="text-[11px] font-extrabold text-slate-800">${escapeHtml(it.pergunta)}</span>
+                        </div>
+                        <select onchange="_formAqfMttrItens[${i}].resposta=this.value; renderMttrChecklistOficial();" class="input-clean py-1 px-2.5 text-[11px] font-extrabold w-auto bg-white">
+                            <option value="" ${!it.resposta ? "selected" : ""}>—</option>
+                            <option value="Sim" ${it.resposta === "Sim" ? "selected" : ""}>Sim</option>
+                            <option value="Não" ${it.resposta === "Não" ? "selected" : ""}>Não</option>
+                        </select>
+                    </div>
+                    ${isSim ? `
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5 pt-1">
+                        <input type="text" value="${escapeHtml(it.causa || "")}" oninput="_formAqfMttrItens[${i}].causa=this.value" placeholder="Identificação da Causa *" class="sm:col-span-3 input-clean py-1 text-[11px] bg-white">
+                        <input type="text" value="${escapeHtml(it.acao_bloqueio || "")}" oninput="_formAqfMttrItens[${i}].acao_bloqueio=this.value" placeholder="Ações de Bloqueio *" class="sm:col-span-4 input-clean py-1 text-[11px] bg-white">
+                        <input type="text" value="${escapeHtml(it.quem || "")}" oninput="_formAqfMttrItens[${i}].quem=this.value" placeholder="Quem" class="sm:col-span-2 input-clean py-1 text-[11px] bg-white">
+                        <input type="text" value="${escapeHtml(it.quando || "")}" oninput="_formAqfMttrItens[${i}].quando=this.value" placeholder="Quando" class="sm:col-span-2 input-clean py-1 text-[11px] bg-white">
+                        <select onchange="_formAqfMttrItens[${i}].status=this.value" class="sm:col-span-1 input-clean py-1 text-[10px] font-bold bg-white">
+                            <option value="Pendente" ${it.status !== "Concluído" ? "selected" : ""}>Pend.</option>
+                            <option value="Concluído" ${it.status === "Concluído" ? "selected" : ""}>Ok</option>
+                        </select>
+                    </div>` : ""}
+                </div>`;
+            }).join("");
+        }
+
+        window.abrirModalFormularioAqfOficial = (estudoId, abaInicial = "rae") => {
+            const est = estudosAqf.find(e => e.id === estudoId);
+            if (!est) return;
+            const ro = est.rae_oficial || {};
+            const cl = ro.clarificacao || {};
+            const reg = ro.registro || {};
+            const mttrChk = est.mttr_checklist || {};
+            const ctrl = mttrChk.controle || {};
+            const plObs = est.plano_pontos_observar || {};
+
+            document.getElementById("formAqfOfEstudoId").value = estudoId;
+            document.getElementById("formAqfOficialTitulo").innerText = `Formulário AQF-MTTR — ${est.ativo}`;
+
+            document.getElementById("fqfNumAqf").value = ro.numero_aqf_mttr || "";
+            document.getElementById("fqfOs").value = ro.ordem_servico || (est.analise_mttr?.top5_paradas?.[0]?.om || "");
+            document.getElementById("fqfNecAqf").value = ro.necessita_aqf || "Sim";
+            document.getElementById("fqfEsp").value = ro.especialidade_quebra || est.disciplina || "MECANICA";
+            document.getElementById("fqfArea").value = ro.area || est.setor || "";
+            document.getElementById("fqfEquip").value = ro.equipamento || est.ativo || "";
+            document.getElementById("fqfComp").value = ro.componente || "";
+            document.getElementById("fqfDtQuebra").value = ro.inicio_quebra_dt || "";
+            document.getElementById("fqfDtInterv").value = ro.inicio_intervencao_dt || "";
+            document.getElementById("fqfDtRetorno").value = ro.retorno_operacao_dt || "";
+            document.getElementById("fqfTempoReparo").value = ro.tempo_reparo_min ?? (est.rae?.maior_parada_min || "");
+            document.getElementById("fqfTempoMttr").value = ro.indisponibilidade_mttr_min ?? (est.rae?.mttr_min || "");
+
+            document.getElementById("fqfOQue").value = cl.o_que || "";
+            document.getElementById("fqfOnde").value = cl.onde || "";
+            document.getElementById("fqfQuando").value = cl.quando || "";
+            document.getElementById("fqfQuem").value = cl.quem || "";
+            document.getElementById("fqfQual").value = cl.qual || "";
+            document.getElementById("fqfComo").value = cl.como || "";
+            document.getElementById("fqfFenomeno").value = cl.fenomeno || est.cinco_porques?.falha_dominante || "";
+            document.getElementById("fqfAcoesImediatas").value = ro.acoes_imediatas || "";
+            document.getElementById("fqfRegManutentor").value = reg.manutentor || "";
+            document.getElementById("fqfRegSupervisor").value = reg.supervisor_manutencao || "";
+            document.getElementById("fqfRegCoord").value = reg.coord_manutencao || "";
+            document.getElementById("fqfRegPcm").value = reg.pcm || est.criado_por || "";
+
+            _formAqfMateriais = Array.isArray(ro.materiais_utilizados) ? JSON.parse(JSON.stringify(ro.materiais_utilizados)) : [];
+            renderMateriaisRaeOficial();
+
+            const map5 = new Map((est.pontos_observar_5pq || []).map(x => [x.id, x]));
+            _formAqfPontos5Pq = PONTOS_5PQ_AQF_DEFS.map(d => ({
+                id: d.id,
+                pergunta: d.pergunta,
+                resposta: map5.get(d.id)?.resposta || "",
+                tratativa: map5.get(d.id)?.tratativa || ""
+            }));
+            renderPontos5PqOficial();
+
+            const mapM = new Map((mttrChk.itens || []).map(x => [Number(x.id), x]));
+            _formAqfMttrItens = MTTR_CAUSAS_AQF_DEFS.map(d => ({
+                id: d.id,
+                grupo: d.grupo,
+                pergunta: d.pergunta,
+                resposta: mapM.get(d.id)?.resposta || "",
+                causa: mapM.get(d.id)?.causa || "",
+                acao_bloqueio: mapM.get(d.id)?.acao_bloqueio || "",
+                quem: mapM.get(d.id)?.quem || "",
+                quando: mapM.get(d.id)?.quando || "",
+                status: mapM.get(d.id)?.status || "Pendente"
+            }));
+            renderMttrChecklistOficial();
+
+            document.getElementById("fqfMttrManutentor").value = ctrl.manutentor || "";
+            document.getElementById("fqfMttrSupervisor").value = ctrl.supervisor_manutencao || "";
+            document.getElementById("fqfMttrCoord").value = ctrl.coord_manutencao || "";
+            document.getElementById("fqfMttrPcm").value = ctrl.pcm || "";
+
+            document.getElementById("fqfPlanoMelhoriaRm").value = plObs.existe_melhoria_rm || "";
+            document.getElementById("fqfPlanoReplicar").value = plObs.pode_replicar_similares || "";
+            document.getElementById("fqfPlanoResp").value = plObs.responsavel_analise || est.criado_por || "";
+            document.getElementById("fqfPlanoCoord").value = plObs.coordenador_manutencao || "";
+            document.getElementById("fqfPlanoData").value = plObs.data_analise || (est.gerado_em ? String(est.gerado_em).slice(0, 10) : "");
+
+            mudarAbaFormularioAqfOficial(abaInicial);
+            abrirModal("modalFormularioAqfOficial");
+        };
+
+        window.salvarFormularioAqfOficial = async (e) => {
+            e.preventDefault();
+            const estudoId = document.getElementById("formAqfOfEstudoId").value;
+            const est = estudosAqf.find(x => x.id === estudoId);
+            if (!est) return;
+            const copia = JSON.parse(JSON.stringify(est));
+
+            copia.rae_oficial = {
+                numero_aqf_mttr: document.getElementById("fqfNumAqf").value.trim(),
+                ordem_servico: document.getElementById("fqfOs").value.trim(),
+                necessita_aqf: document.getElementById("fqfNecAqf").value,
+                especialidade_quebra: document.getElementById("fqfEsp").value.trim(),
+                area: document.getElementById("fqfArea").value.trim(),
+                equipamento: document.getElementById("fqfEquip").value.trim(),
+                componente: document.getElementById("fqfComp").value.trim(),
+                inicio_quebra_dt: document.getElementById("fqfDtQuebra").value,
+                inicio_intervencao_dt: document.getElementById("fqfDtInterv").value,
+                retorno_operacao_dt: document.getElementById("fqfDtRetorno").value,
+                tempo_reparo_min: Number(document.getElementById("fqfTempoReparo").value || 0),
+                indisponibilidade_mttr_min: Number(document.getElementById("fqfTempoMttr").value || 0),
+                clarificacao: {
+                    o_que: document.getElementById("fqfOQue").value.trim(),
+                    onde: document.getElementById("fqfOnde").value.trim(),
+                    quando: document.getElementById("fqfQuando").value.trim(),
+                    quem: document.getElementById("fqfQuem").value.trim(),
+                    qual: document.getElementById("fqfQual").value.trim(),
+                    como: document.getElementById("fqfComo").value.trim(),
+                    fenomeno: document.getElementById("fqfFenomeno").value.trim()
+                },
+                acoes_imediatas: document.getElementById("fqfAcoesImediatas").value.trim(),
+                materiais_utilizados: _formAqfMateriais.filter(m => m.codigo?.trim() || m.descricao?.trim()),
+                registro: {
+                    manutentor: document.getElementById("fqfRegManutentor").value.trim(),
+                    supervisor_manutencao: document.getElementById("fqfRegSupervisor").value.trim(),
+                    coord_manutencao: document.getElementById("fqfRegCoord").value.trim(),
+                    pcm: document.getElementById("fqfRegPcm").value.trim()
+                },
+                atualizado_por: usuarioLogado?.nome || "PCM",
+                atualizado_em: new Date().toISOString()
+            };
+
+            copia.pontos_observar_5pq = _formAqfPontos5Pq.map(p => ({ ...p }));
+            copia.mttr_checklist = {
+                itens: _formAqfMttrItens.map(it => ({ ...it })),
+                controle: {
+                    manutentor: document.getElementById("fqfMttrManutentor").value.trim(),
+                    supervisor_manutencao: document.getElementById("fqfMttrSupervisor").value.trim(),
+                    coord_manutencao: document.getElementById("fqfMttrCoord").value.trim(),
+                    pcm: document.getElementById("fqfMttrPcm").value.trim()
+                }
+            };
+            copia.plano_pontos_observar = {
+                existe_melhoria_rm: document.getElementById("fqfPlanoMelhoriaRm").value,
+                pode_replicar_similares: document.getElementById("fqfPlanoReplicar").value,
+                responsavel_analise: document.getElementById("fqfPlanoResp").value.trim(),
+                coordenador_manutencao: document.getElementById("fqfPlanoCoord").value.trim(),
+                data_analise: document.getElementById("fqfPlanoData").value
+            };
+
+            fecharModal("modalFormularioAqfOficial");
+            await salvarEstudoAqfPersistente(copia);
+            showToast("Formulário Oficial AQF-MTTR salvo no estudo!", "success");
         };
 
         window.removerAcaoAqf = (estudoId, acaoId) => {
@@ -15569,6 +16024,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                             ${!restritoSup && !st.liberado ? `<button type="button" onclick="cobrarAprovadoresPendentesAqf('${est.id}')" class="btn-touch bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs py-2 px-3">${SVG_ICO.mail}<span>Cobrar Pendentes</span></button>` : ""}
                             ${!restritoSup && st.status === "AJUSTE_SOLICITADO" ? `<button type="button" onclick="reenviarEstudoParaAprovacaoAqf('${est.id}')" class="btn-touch bg-sky-600 hover:bg-sky-700 text-white text-xs py-2 px-3">${SVG_ICO.refresh}<span>Reenviar p/ Aprovação</span></button>` : ""}
                             <button type="button" onclick="toggleOcultarEstudoAqf('${est.id}')" class="btn-touch ${isOculto ? "bg-slate-800 hover:bg-slate-900 text-white" : "bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200"} text-xs py-2 px-3" title="${isOculto ? "Restaurar estudo para a lista principal" : "Ocultar estudo da sua tela para evitar poluição visual"}">${isOculto ? SVG_ICO.eye : SVG_ICO.eyeOff}<span>${isOculto ? "Reexibir" : "Ocultar"}</span></button>
+                            <button type="button" onclick="abrirModalFormularioAqfOficial('${est.id}', 'rae')" class="btn-touch bg-sky-600 hover:bg-sky-700 text-white text-xs py-2 px-3">${SVG_ICO.edit}<span>Formulário AQF-MTTR</span></button>
                             <button type="button" onclick="exportarEstudoAqfMarkdown('${est.id}')" class="btn-touch bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-xs py-2 px-3">${SVG_ICO.doc}<span>Baixar .MD</span></button>
                             <button type="button" onclick="imprimirEstudoAqfA4('${est.id}')" class="btn-touch bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs py-2 px-3">${SVG_ICO.print}<span>PDF / A4</span></button>
                             ${!restritoSup ? `<button type="button" onclick="excluirEstudoAqfPersistido('${est.id}')" class="btn-touch bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs py-2 px-2.5" title="Excluir Estudo AQF" aria-label="Excluir Estudo AQF">${SVG_ICO.trash}</button>` : ""}
@@ -15657,6 +16113,26 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                             <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200"><div class="text-[10px] font-extrabold text-slate-500 uppercase">Severidades</div><div class="text-[11px] font-extrabold text-slate-800 font-mono mt-1">G:${sev.GRAVE || 0} • M:${sev.MODERADA || 0} • L:${sev.LEVE || 0}</div></div>
                         </div>
                         ${rae.resumo_executivo ? `<p class="text-xs font-semibold text-slate-700 bg-slate-50 p-3 rounded-2xl border border-slate-200 leading-relaxed">${escapeHtml(rae.resumo_executivo)}</p>` : ""}
+                        ${(() => {
+                            const ro = est.rae_oficial || {};
+                            const cl = ro.clarificacao || {};
+                            const temRo = ro.numero_aqf_mttr || ro.ordem_servico || ro.componente || cl.fenomeno || ro.acoes_imediatas || (ro.materiais_utilizados || []).length;
+                            if (!temRo) return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-50/70 border border-sky-200 text-[11px] font-semibold text-sky-900"><span>Clarificação do Fenômeno (6 perguntas), Ações Imediatas e Materiais do RAE ainda não preenchidos.</span><button type="button" onclick="abrirModalFormularioAqfOficial('${est.id}', 'rae')" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-[10px] font-extrabold shrink-0">Preencher RAE</button></div>`;
+                            return `<div class="p-3.5 rounded-2xl bg-sky-50/50 border border-sky-200 space-y-2 text-xs">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-2 text-[10px] font-extrabold uppercase text-sky-900">
+                                        <span>Dados Oficiais RAE</span>
+                                        ${ro.numero_aqf_mttr ? `<span class="px-2 py-0.5 rounded-full bg-white border border-sky-200 font-mono">Nº ${escapeHtml(ro.numero_aqf_mttr)}</span>` : ""}
+                                        ${ro.ordem_servico ? `<span class="px-2 py-0.5 rounded-full bg-white border border-sky-200 font-mono">O.S. ${escapeHtml(ro.ordem_servico)}</span>` : ""}
+                                        ${ro.componente ? `<span class="px-2 py-0.5 rounded-full bg-white border border-sky-200">Comp: ${escapeHtml(ro.componente)}</span>` : ""}
+                                    </div>
+                                    <button type="button" onclick="abrirModalFormularioAqfOficial('${est.id}', 'rae')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-sky-100 text-sky-800 border border-sky-200 text-[10px] font-extrabold">Editar RAE</button>
+                                </div>
+                                ${cl.fenomeno ? `<div class="p-2.5 rounded-xl bg-white border border-sky-200"><span class="text-[10px] font-extrabold uppercase text-indigo-800 block">Fenômeno (6+1+2+3+5+4):</span><span class="font-bold text-slate-800">${escapeHtml(cl.fenomeno)}</span></div>` : ""}
+                                ${ro.acoes_imediatas ? `<div class="text-[11px] font-semibold text-slate-700"><strong>Ações Imediatas:</strong> ${escapeHtml(ro.acoes_imediatas)}</div>` : ""}
+                                ${(ro.materiais_utilizados || []).length ? `<div class="text-[11px] font-semibold text-slate-700"><strong>Materiais:</strong> ${ro.materiais_utilizados.map(m => `${escapeHtml(m.codigo ? `[${m.codigo}] ` : "")}${escapeHtml(m.descricao)} (${escapeHtml(m.quantidade || "1")})`).join(" • ")}</div>` : ""}
+                            </div>`;
+                        })()}
                     </div>
 
                     <!-- SEÇÕES 2 E 3: ISHIKAWA 6M + 5 PORQUÊS -->
@@ -15696,6 +16172,14 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                                 <div class="text-[10px] font-extrabold uppercase text-sky-400">Causa Raiz Consolidada</div>
                                 <div class="font-bold leading-snug">${escapeHtml(pqs.causa_raiz || est.causa_raiz || "")}</div>
                             </div>
+                            ${(() => {
+                                const pts = (est.pontos_observar_5pq || []).filter(p => p.resposta || p.tratativa);
+                                if (!pts.length) return `<button type="button" onclick="abrirModalFormularioAqfOficial('${est.id}', '5pq')" class="w-full py-1.5 px-3 rounded-xl bg-white hover:bg-rose-50 text-rose-800 border border-dashed border-rose-300 text-[10px] font-extrabold">+ Preencher 6 Pontos a Observar (5 Porquês)</button>`;
+                                return `<div class="p-2.5 rounded-xl bg-white border border-rose-200 space-y-1">
+                                    <div class="flex items-center justify-between"><span class="text-[10px] font-extrabold uppercase text-rose-800">Pontos a Observar (${pts.length}/6)</span><button type="button" onclick="abrirModalFormularioAqfOficial('${est.id}', '5pq')" class="text-[10px] font-extrabold text-rose-700 hover:underline">Editar</button></div>
+                                    ${pts.map(p => `<div class="text-[10px] text-slate-700"><strong>${escapeHtml(p.resposta || "—")}:</strong> ${escapeHtml(p.pergunta)}${p.tratativa ? ` <em>(${escapeHtml(p.tratativa)})</em>` : ""}</div>`).join("")}
+                                </div>`;
+                            })()}
                         </div>
                     </div>
 
@@ -15720,7 +16204,10 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
 
                     <!-- SEÇÃO 4: ANÁLISE DE MTTR + TOP 5 PARADAS MAIS LONGAS + INTERPRETAÇÃO -->
                     <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">4. Análise de MTTR &amp; Top 5 Paradas Mais Longas</div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800">4. Análise de MTTR &amp; Top 5 Paradas Mais Longas</div>
+                            <button type="button" onclick="abrirModalFormularioAqfOficial('${est.id}', 'mttr')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white hover:bg-amber-50 text-amber-900 border border-amber-300 text-[10px] font-extrabold">${SVG_ICO.edit}<span>Checklist 12 Causas MTTR</span></button>
+                        </div>
                         ${(mttrObj.top5_paradas || []).length ? `
                             <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                                 <table class="w-full text-left border-collapse text-xs">
@@ -15737,6 +16224,15 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                                 </table>
                             </div>` : ""}
                         ${mttrObj.interpretacao ? `<div class="p-3.5 rounded-xl bg-white border-l-4 border-amber-500 text-xs font-semibold text-slate-700 leading-relaxed"><strong class="text-slate-900 uppercase text-[10px] block mb-1">Interpretação Executiva do MTTR:</strong>${escapeHtml(mttrObj.interpretacao)}</div>` : ""}
+                        ${(() => {
+                            const sims = (est.mttr_checklist?.itens || []).filter(i => i.resposta === "Sim");
+                            const aval = (est.mttr_checklist?.itens || []).filter(i => i.resposta);
+                            if (!aval.length) return "";
+                            return `<div class="p-3 rounded-xl bg-white border border-amber-200 space-y-1.5 text-[11px]">
+                                <div class="font-extrabold text-amber-900 uppercase text-[10px]">Questionário Oficial MTTR (${aval.length}/12 avaliadas • ${sims.length} interferência(s) "Sim")</div>
+                                ${sims.length ? sims.map(s => `<div class="p-2 rounded-lg bg-amber-50/70 border border-amber-200"><strong>${escapeHtml(s.pergunta)}</strong><br><span class="text-slate-700">Causa: ${escapeHtml(s.causa || "—")} • Bloqueio: ${escapeHtml(s.acao_bloqueio || "—")} • Quem: ${escapeHtml(s.quem || "—")} (${escapeHtml(s.quando || "—")}) [${escapeHtml(s.status || "Pendente")}]</span></div>`).join("") : `<div class="text-emerald-700 font-bold">Nenhuma interferência apontada nas causas avaliadas.</div>`}
+                            </div>`;
+                        })()}
                     </div>
 
                     <!-- SEÇÃO 5: PLANO DE AÇÃO 5W2H (EDITÁVEL + TRAVA DE APROVAÇÃO PARALELA!) -->
@@ -15747,10 +16243,21 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                                 <p class="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5 flex-wrap">${st.liberado ? `${SVG_ICO.check}<span>Estudo 100% aprovado! Edite se necessário e dispare cada ação em 1 clique para Preventivas, Rota ou Agenda.</span>` : `${SVG_ICO.lock}<span>Você já pode editar, adicionar ou justificar a não execução de ações. Os botões de envio aos módulos serão liberados após todas as aprovações.</span>`}</p>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="abrirModalFormularioAqfOficial('${est.id}', 'plano')" class="btn-touch bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs py-1.5 px-3">${SVG_ICO.edit}<span>Pontos do Plano (RM/Replicação)</span></button>
                                 <button type="button" onclick="abrirModalEditarAcaoAqf('${est.id}', '')" class="btn-touch bg-white hover:bg-sky-50 text-sky-800 border border-sky-200 text-xs py-1.5 px-3">${SVG_ICO.plus}<span>Adicionar Ação</span></button>
                                 ${st.liberado && acoes.some(a => !a.descartada && !a.enviada_em) ? `<button type="button" onclick="desdobrarTodasAcoesAprovadasAqf('${est.id}')" class="btn-touch bg-emerald-600 hover:bg-emerald-700 text-white text-xs py-1.5 px-3 shadow-xs">${SVG_ICO.bolt}<span>Enviar Todas Pendentes</span></button>` : ""}
                             </div>
                         </div>
+                        ${(() => {
+                            const po = est.plano_pontos_observar || {};
+                            if (!po.existe_melhoria_rm && !po.pode_replicar_similares && !po.responsavel_analise) return "";
+                            return `<div class="flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-white border border-emerald-200 text-[10px] font-bold text-slate-700">
+                                ${po.existe_melhoria_rm ? `<span>Melhoria (RM): <strong class="text-emerald-800">${escapeHtml(po.existe_melhoria_rm)}</strong></span>` : ""}
+                                ${po.pode_replicar_similares ? `<span>• Replicar em similares: <strong class="text-emerald-800">${escapeHtml(po.pode_replicar_similares)}</strong></span>` : ""}
+                                ${po.responsavel_analise ? `<span>• Resp.: <strong>${escapeHtml(po.responsavel_analise)}</strong></span>` : ""}
+                                ${po.coordenador_manutencao ? `<span>• Coord.: <strong>${escapeHtml(po.coordenador_manutencao)}</strong></span>` : ""}
+                            </div>`;
+                        })()}
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                             ${acoes.map((ac, aIdx) => {
@@ -15768,6 +16275,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                                                 ${descartada ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold uppercase">${SVG_ICO.xCircle}<span>Apagada / Não Seguida</span></span>` : `<span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold ${tCls}">${escapeHtml(ac.tipo || "AÇÃO")}</span>`}
                                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[9px] font-extrabold">${SVG_ICO.clock}<span>${escapeHtml(ac.prazo || "7 dias")}</span></span>
                                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[9px] font-extrabold">${SVG_ICO.user}<span>${escapeHtml(ac.responsavel_funcao || ac.equipe)}</span></span>
+                                                ${ac.ordem_zydon ? `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 text-[9px] font-mono font-extrabold">Zydon/OS: ${escapeHtml(ac.ordem_zydon)}</span>` : ""}
                                             </div>
                                             <div class="inline-flex items-center gap-1">
                                                 ${descartada ? `
@@ -16229,6 +16737,17 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                         <div class="kpi">Severidades<b>G:${sev.GRAVE || 0} M:${sev.MODERADA || 0} L:${sev.LEVE || 0}</b></div>
                     </div>
                     <div>${escapeHtml(rae.resumo_executivo || "")}</div>
+                    ${(() => {
+                        const ro = est.rae_oficial || {};
+                        const cl = ro.clarificacao || {};
+                        if (!ro.numero_aqf_mttr && !ro.ordem_servico && !cl.fenomeno && !ro.acoes_imediatas) return "";
+                        return `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #cbd5e1">
+                            <div><strong>Nº AQF/MTTR:</strong> ${escapeHtml(ro.numero_aqf_mttr || "—")} • <strong>O.S.:</strong> ${escapeHtml(ro.ordem_servico || "—")} • <strong>Componente:</strong> ${escapeHtml(ro.componente || "—")}</div>
+                            ${cl.fenomeno ? `<div style="margin-top:3px"><strong>Fenômeno (6+1+2+3+5+4):</strong> ${escapeHtml(cl.fenomeno)}</div>` : ""}
+                            ${ro.acoes_imediatas ? `<div style="margin-top:3px"><strong>Ações Imediatas:</strong> ${escapeHtml(ro.acoes_imediatas)}</div>` : ""}
+                            ${(ro.materiais_utilizados || []).length ? `<div style="margin-top:3px"><strong>Materiais:</strong> ${ro.materiais_utilizados.map(m => `${escapeHtml(m.codigo ? `[${m.codigo}] ` : "")}${escapeHtml(m.descricao)} (${escapeHtml(m.quantidade || "1")})`).join(" • ")}</div>` : ""}
+                        </div>`;
+                    })()}
                 </div>
 
                 <div class="box">
@@ -16241,6 +16760,11 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     <div><strong>Falha Dominante:</strong> ${escapeHtml(pqs.falha_dominante || "")}</div>
                     <ol>${(Array.isArray(pqs.passos) ? pqs.passos : []).map(p => `<li><strong>${escapeHtml(p.pergunta)}</strong> — ${escapeHtml(p.resposta)}</li>`).join("")}</ol>
                     <div style="margin-top:5px;padding:6px;background:#e2e8f0;border-radius:4px"><strong>CAUSA RAIZ:</strong> ${escapeHtml(pqs.causa_raiz || est.causa_raiz || "")}</div>
+                    ${(() => {
+                        const pts = (est.pontos_observar_5pq || []).filter(p => p.resposta || p.tratativa);
+                        if (!pts.length) return "";
+                        return `<div style="margin-top:5px"><strong>Pontos a Observar:</strong><ul>${pts.map(p => `<li><strong>${escapeHtml(p.resposta || "—")}:</strong> ${escapeHtml(p.pergunta)}${p.tratativa ? ` (${escapeHtml(p.tratativa)})` : ""}</li>`).join("")}</ul></div>`;
+                    })()}
                 </div>
 
                 ${(Array.isArray(est.analises_complementares) ? est.analises_complementares : []).map((c, ci) => {
@@ -17457,6 +17981,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     "modalParecerAprovacaoAqf",
                     "modalJustificarDescarteAcaoAqf",
                     "modalAnaliseAqfEditor",
+                    "modalFormularioAqfOficial",
                     "modalZoomFotoAcaoAqf",
                     "deleteOverlay"
                 ].forEach(fecharModal);
