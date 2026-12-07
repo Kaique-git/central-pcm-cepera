@@ -1402,21 +1402,41 @@
                 </div>
             </div>
 
-            <!-- MATRIZ DE PERMISSÕES GRANULARES DO PERFIL ALMOXARIFADO -->
-            <div class="glass-card rounded-3xl p-5 space-y-4">
+            <!-- MATRIZ DE PERMISSÕES GRANULARES & ABAS VISÍVEIS (ADMIN MASTER) -->
+            <div class="glass-card rounded-3xl p-5 space-y-5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h3 class="text-sm font-black text-slate-900">2. Permissões Granulares da Equipe de Almoxarifado (Admin Master)</h3>
-                        <p class="text-xs font-semibold text-slate-500">Admin / Gerente (ex: Kaique, Jhonatan) sempre têm controle total. Defina abaixo exatamente o que o perfil <strong>Almoxarifado</strong> (e cada colaborador individual) pode fazer.</p>
+                        <h3 class="text-sm font-black text-slate-900">2. Permissões Granulares &amp; Abas Visíveis (Admin Master)</h3>
+                        <p class="text-xs font-semibold text-slate-500">Admin / Gerente (ex: Kaique, Jhonatan) sempre têm controle total. Defina abaixo as <strong>abas visíveis</strong> e as <strong>ações permitidas</strong> para o cargo Almoxarifado ou para qualquer colaborador individual.</p>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <select id="govAlvoSelect" onchange="renderMatrizPermissoesAlm()" class="input-clean py-2 text-xs font-extrabold w-auto min-w-[240px]">
                             <option value="__PADRAO__">Padrão do Cargo: Almoxarifado</option>
                         </select>
                         <button type="button" id="btnSalvarGovernancaAlm" onclick="salvarGovernancaAlm()" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-xs py-2 px-4">Salvar Permissões</button>
                     </div>
                 </div>
-                <div id="gridPermissoesAlm" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs"></div>
+
+                <!-- 2A. ABAS VISÍVEIS -->
+                <div class="space-y-2.5 pt-1 border-t border-slate-100">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="text-[11px] font-black uppercase tracking-wider text-indigo-900">Abas Visíveis para este Alvo</div>
+                            <p class="text-[11px] font-semibold text-slate-500">Desmarque qualquer aba abaixo para ocultá-la completamente do menu superior e bloquear acesso direto para este usuário.</p>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="govMarcarTodasAbas(true)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-extrabold">Mostrar Todas</button>
+                            <button type="button" id="btnLimparExcecaoAbasAlm" hidden onclick="limparExcecaoUsuarioAlm()" class="hidden px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold">Restaurar Padrão do Usuário</button>
+                        </div>
+                    </div>
+                    <div id="gridAbasVisiveisAlm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div>
+                </div>
+
+                <!-- 2B. FUNÇÕES GRANULARES -->
+                <div class="space-y-2.5 pt-2 border-t border-slate-100">
+                    <div class="text-[11px] font-black uppercase tracking-wider text-slate-700">Funções &amp; Ações Permitidas Dentro das Abas</div>
+                    <div id="gridPermissoesAlm" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs"></div>
+                </div>
             </div>
 
             <!-- 3. CENTRAL DE E-MAILS & RELATÓRIOS AUTOMÁTICOS (POWER AUTOMATE — ADMIN MASTER) -->
@@ -2780,6 +2800,30 @@
             sincronizar_sankhya: false
         };
 
+        const ABAS_VISIVEIS_DEFS = [
+            { key: "pedido",     titulo: "Pedir Peças",          desc: "Requisição de peças, carrinho e acompanhamento de pedidos." },
+            { key: "fila",       titulo: "Fila Separação",       desc: "Fila viva de separação, entregas e saídas no balcão." },
+            { key: "estoque",    titulo: "Estoque",              desc: "Consulta de saldo físico, localização, edição e etiquetas QR." },
+            { key: "mapa3d",     titulo: "Mapa 3D",              desc: "Visualização digital 3D das ruas, prateleiras e localização." },
+            { key: "inventario", titulo: "Inventário",           desc: "Sessões de contagem cíclica e auditoria de estoque." },
+            { key: "compras",    titulo: "Compras & Mín/Máx",    desc: "Solicitações de compra (S.C.), faltas e excessos." },
+            { key: "aprovacoes", titulo: "Aprovações",           desc: "Central de validação PCM/Almoxarifado (cadastros e Mín/Máx)." },
+            { key: "sankhya",    titulo: "Sankhya",              desc: "Catálogo geral ERP Sankhya (14.628+ itens)." },
+            { key: "movs",       titulo: "Movimentações",        desc: "Histórico de entradas/saídas, ranking e sobressalentes." }
+        ];
+
+        const DEFAULT_ABAS_ALMOX = {
+            pedido: true,
+            fila: true,
+            estoque: true,
+            mapa3d: true,
+            inventario: true,
+            compras: true,
+            aprovacoes: true,
+            sankhya: true,
+            movs: true
+        };
+
         // ================= ESTADO GLOBAL =================
         const memStore = {};
         const safeStorage = {
@@ -2795,7 +2839,12 @@
 
         let usuarioLogado = null;
         let customMasterHash = null;
-        let governancaCfg = { padrao_almoxarifado: { ...DEFAULT_PERMS_ALMOX }, por_usuario: {} };
+        let governancaCfg = {
+            padrao_almoxarifado: { ...DEFAULT_PERMS_ALMOX },
+            por_usuario: {},
+            abas_padrao_almoxarifado: { ...DEFAULT_ABAS_ALMOX },
+            abas_por_usuario: {}
+        };
         let notifAlmCfg = {
             webhook_custom: "",
             fallback_email: "pcm@cepera.com.br",
@@ -3108,13 +3157,42 @@
             return Boolean(usuarioLogado && (isAdminRole(usuarioLogado.role) || usuarioLogado.isMaster) && safeSession.get("cepera_admin_master_auth") === getActiveMasterHash());
         }
 
+        function getOverrideUsuarioGov(mapaPorUsuario, u) {
+            if (!mapaPorUsuario || !u) return null;
+            const keys = [
+                String(u.id || "").trim(),
+                String(u.user || "").trim(),
+                String(u.login || "").trim(),
+                String(u.email || "").trim()
+            ].filter(Boolean);
+            for (const k of keys) {
+                if (mapaPorUsuario[k]) return mapaPorUsuario[k];
+            }
+            const uNorms = new Set([...keys, String(u.nome || "")].map(normKey).filter(Boolean));
+            for (const [k, val] of Object.entries(mapaPorUsuario)) {
+                if (uNorms.has(normKey(k))) return val;
+            }
+            // Match via funcionariosList quando o login trouxe user mas a chave salva foi o doc id (ou vice-versa)
+            if (Array.isArray(funcionariosList) && funcionariosList.length) {
+                const fMatch = funcionariosList.find(f =>
+                    (f.id && uNorms.has(normKey(f.id))) ||
+                    (f.user && uNorms.has(normKey(f.user))) ||
+                    (f.nome && uNorms.has(normKey(f.nome)))
+                );
+                if (fMatch) {
+                    if (fMatch.id && mapaPorUsuario[fMatch.id]) return mapaPorUsuario[fMatch.id];
+                    if (fMatch.user && mapaPorUsuario[fMatch.user]) return mapaPorUsuario[fMatch.user];
+                }
+            }
+            return null;
+        }
+
         function temPermissaoAlm(permKey) {
             if (!usuarioLogado) return false;
             if (usuarioLogado.isMaster || isAdminRole(usuarioLogado.role)) return true;
+            const override = getOverrideUsuarioGov(governancaCfg?.por_usuario, usuarioLogado);
+            if (override && typeof override[permKey] === "boolean") return override[permKey];
             if (isAlmoxRole(usuarioLogado.role)) {
-                const uid = String(usuarioLogado.id || usuarioLogado.user || "");
-                const override = governancaCfg?.por_usuario?.[uid];
-                if (override && typeof override[permKey] === "boolean") return override[permKey];
                 const padrao = governancaCfg?.padrao_almoxarifado || DEFAULT_PERMS_ALMOX;
                 return Boolean(padrao[permKey]);
             }
@@ -3122,6 +3200,46 @@
                 return permKey === "editar_localizacao_foto" || permKey === "editar_minmax";
             }
             return false;
+        }
+
+        function getAbasPadraoParaCargo(role) {
+            const isAlm = isAlmoxRole(role);
+            if (isAlm) {
+                return { ...DEFAULT_ABAS_ALMOX, ...(governancaCfg?.abas_padrao_almoxarifado || {}) };
+            }
+            return {
+                pedido: true,
+                fila: true,
+                estoque: true,
+                mapa3d: true,
+                inventario: false,
+                compras: true,
+                aprovacoes: false,
+                sankhya: true,
+                movs: true
+            };
+        }
+
+        function podeVerAbaAlm(tabId) {
+            if (!usuarioLogado) return false;
+            const isAdm = isAdminRole(usuarioLogado.role) || Boolean(usuarioLogado.isMaster);
+            if (tabId === "admin") return isAdm;
+            if (isAdm) return true;
+
+            const overrideAbas = getOverrideUsuarioGov(governancaCfg?.abas_por_usuario, usuarioLogado);
+            if (overrideAbas && typeof overrideAbas[tabId] === "boolean") {
+                return overrideAbas[tabId];
+            }
+
+            if (isAlmoxRole(usuarioLogado.role)) {
+                const padraoAbas = governancaCfg?.abas_padrao_almoxarifado || DEFAULT_ABAS_ALMOX;
+                if (typeof padraoAbas[tabId] === "boolean") return padraoAbas[tabId];
+                return true;
+            }
+
+            if (tabId === "aprovacoes") return false;
+            if (tabId === "inventario") return temPermissaoAlm("executar_inventario");
+            return true;
         }
 
         function lerSessaoCentral() {
@@ -3145,25 +3263,22 @@
             const inits = nome.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "PC";
             document.getElementById("userAvatarInitials").textContent = inits;
 
-            const isAdm = isAdminRole(role) || Boolean(usuarioLogado?.isMaster);
-            const isAlm = isAlmoxRole(role);
-            const podeVerAdmin = isAdm;
-            const tabAdmin = document.getElementById("tabBtnAdmin");
-            if (tabAdmin) {
-                tabAdmin.classList.toggle("hidden", !podeVerAdmin);
-                tabAdmin.toggleAttribute("hidden", !podeVerAdmin);
-            }
-            const podeVerAprov = isAdm || isAlm;
-            const tabAprov = document.getElementById("tabBtnAprovacoes");
-            if (tabAprov) {
-                tabAprov.classList.toggle("hidden", !podeVerAprov);
-                tabAprov.toggleAttribute("hidden", !podeVerAprov);
-            }
-            const podeVerInv = isAdm || isAlm || temPermissaoAlm("executar_inventario");
-            const tabInv = document.getElementById("tabBtnInventario");
-            if (tabInv) {
-                tabInv.classList.toggle("hidden", !podeVerInv);
-                tabInv.toggleAttribute("hidden", !podeVerInv);
+            const todasAbas = ["pedido", "fila", "estoque", "mapa3d", "inventario", "compras", "aprovacoes", "sankhya", "movs", "admin"];
+            todasAbas.forEach(t => {
+                const pode = podeVerAbaAlm(t);
+                const btn = document.querySelector(`.nav-tab[data-tab="${t}"]`);
+                if (btn) {
+                    btn.classList.toggle("hidden", !pode);
+                    btn.toggleAttribute("hidden", !pode);
+                }
+            });
+
+            // Se a aba atual foi ocultada para este usuário, redireciona automaticamente para a primeira aba visível
+            if (!podeVerAbaAlm(currentTab)) {
+                const primeiraVisivel = todasAbas.find(t => t !== "admin" && podeVerAbaAlm(t));
+                if (primeiraVisivel && primeiraVisivel !== currentTab) {
+                    window.switchAlmTab(primeiraVisivel);
+                }
             }
 
             const btnSd = document.getElementById("btnSaidaDiretaBalcao");
@@ -3226,16 +3341,8 @@
 
         // ================= NAVEGAÇÃO & MODOS =================
         window.switchAlmTab = (tab) => {
-            if (tab === "admin" && !isAdminRole(usuarioLogado?.role) && !usuarioLogado?.isMaster) {
-                showToast("Acesso restrito ao perfil Admin / PCM.", "error");
-                return;
-            }
-            if (tab === "aprovacoes" && !isAdminRole(usuarioLogado?.role) && !isAlmoxRole(usuarioLogado?.role) && !usuarioLogado?.isMaster) {
-                showToast("Acesso restrito ao PCM e Almoxarifado.", "error");
-                return;
-            }
-            if (tab === "inventario" && !temPermissaoAlm("executar_inventario") && !isAdminRole(usuarioLogado?.role) && !isAlmoxRole(usuarioLogado?.role)) {
-                showToast("Acesso restrito ao PCM e Almoxarifado.", "error");
+            if (!podeVerAbaAlm(tab)) {
+                showToast(tab === "admin" ? "Acesso restrito ao perfil Admin / PCM." : "Esta aba está oculta ou restrita para o seu perfil.", "error");
                 return;
             }
             currentTab = tab;
@@ -5886,24 +5993,101 @@
             const sel = document.getElementById("govAlvoSelect");
             if (!sel) return;
             const prev = sel.value || "__PADRAO__";
-            const almoxUsers = funcionariosList.filter(f => isAlmoxRole(f.role));
-            sel.innerHTML = `<option value="__PADRAO__">Padrão do Cargo: Almoxarifado</option>` +
-                almoxUsers.map(u => `<option value="${escapeHtml(u.id || u.user)}">Exceção Individual: ${escapeHtml(u.nome || u.user)}</option>`).join("");
-            sel.value = prev;
+            const sortByNome = (a, b) => String(a.nome || a.user || "").localeCompare(String(b.nome || b.user || ""), "pt-BR");
+            const almoxUsers = funcionariosList.filter(f => isAlmoxRole(f.role) && !isAdminRole(f.role)).sort(sortByNome);
+            const outrosUsers = funcionariosList.filter(f => !isAlmoxRole(f.role) && !isAdminRole(f.role) && !f.isMaster).sort(sortByNome);
+
+            const hasExcecao = (u) => {
+                const k = String(u.id || u.user || "");
+                return Boolean(governancaCfg?.por_usuario?.[k] || governancaCfg?.abas_por_usuario?.[k]);
+            };
+            const optHtml = (u) => {
+                const k = String(u.id || u.user || "");
+                const tagEx = hasExcecao(u) ? " ★" : "";
+                const roleTxt = u.role ? ` (${u.role})` : "";
+                return `<option value="${escapeHtml(k)}">${escapeHtml(u.nome || u.user)}${escapeHtml(roleTxt)}${tagEx}</option>`;
+            };
+
+            let html = `<option value="__PADRAO__">Padrão do Cargo: Almoxarifado</option>`;
+            if (almoxUsers.length) {
+                html += `<optgroup label="Equipe Almoxarifado (Exceção Individual)">${almoxUsers.map(optHtml).join("")}</optgroup>`;
+            }
+            if (outrosUsers.length) {
+                html += `<optgroup label="Demais Colaboradores (Manutenção / Supervisores / Outros)">${outrosUsers.map(optHtml).join("")}</optgroup>`;
+            }
+            sel.innerHTML = html;
+            if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+            else sel.value = "__PADRAO__";
         }
+
+        window.govMarcarTodasAbas = (visivel) => {
+            if (!isAdminMasterAtivo()) { showToast("Desbloqueie o Admin Master para editar.", "warn"); return; }
+            document.querySelectorAll(".gov-aba-chk").forEach(chk => { chk.checked = Boolean(visivel); });
+        };
+
+        window.limparExcecaoUsuarioAlm = async () => {
+            if (!isAdminMasterAtivo()) { showToast("Desbloqueie o Admin Master para restaurar.", "error"); return; }
+            const alvo = document.getElementById("govAlvoSelect")?.value || "__PADRAO__";
+            if (alvo === "__PADRAO__") return;
+            if (governancaCfg.por_usuario) delete governancaCfg.por_usuario[alvo];
+            if (governancaCfg.abas_por_usuario) delete governancaCfg.abas_por_usuario[alvo];
+            governancaCfg.atualizado_por = usuarioLogado?.nome || "Admin Master";
+            governancaCfg.atualizado_em = new Date().toISOString();
+            try { await setDoc(refGovernanca, governancaCfg); } catch (_) {}
+            atualizarUIUsuarioPermissoes();
+            renderMatrizPermissoesAlm();
+            showToast("Exceção individual removida — usuário voltou ao padrão do cargo!", "success");
+        };
 
         window.renderMatrizPermissoesAlm = () => {
             popularSelectAlvosGovernanca();
             const grid = document.getElementById("gridPermissoesAlm");
+            const gridAbas = document.getElementById("gridAbasVisiveisAlm");
             const btnSave = document.getElementById("btnSalvarGovernancaAlm");
+            const btnLimpar = document.getElementById("btnLimparExcecaoAbasAlm");
             if (!grid) return;
             const alvo = document.getElementById("govAlvoSelect")?.value || "__PADRAO__";
             const masterOn = isAdminMasterAtivo();
             if (btnSave) btnSave.disabled = !masterOn;
 
+            const userAlvoObj = alvo === "__PADRAO__"
+                ? null
+                : funcionariosList.find(f => String(f.id || f.user || "") === alvo) || null;
+            const temExcecaoAtiva = alvo !== "__PADRAO__" && Boolean(governancaCfg?.por_usuario?.[alvo] || governancaCfg?.abas_por_usuario?.[alvo]);
+            if (btnLimpar) {
+                btnLimpar.classList.toggle("hidden", !temExcecaoAtiva);
+                btnLimpar.toggleAttribute("hidden", !temExcecaoAtiva);
+            }
+
+            // 1. Renderiza Abas Visíveis
+            if (gridAbas) {
+                const padraoCargoAbas = alvo === "__PADRAO__"
+                    ? { ...DEFAULT_ABAS_ALMOX, ...(governancaCfg.abas_padrao_almoxarifado || {}) }
+                    : getAbasPadraoParaCargo(userAlvoObj?.role || "Almoxarifado");
+                const abasEfetivas = alvo === "__PADRAO__"
+                    ? padraoCargoAbas
+                    : { ...padraoCargoAbas, ...(governancaCfg.abas_por_usuario?.[alvo] || {}) };
+
+                gridAbas.innerHTML = ABAS_VISIVEIS_DEFS.map(aba => {
+                    const visivel = abasEfetivas[aba.key] !== false;
+                    return `
+                    <label class="flex items-start gap-2.5 p-3 rounded-2xl border ${visivel ? "bg-indigo-50/70 border-indigo-200" : "bg-rose-50/50 border-rose-200"} ${masterOn ? "cursor-pointer" : "opacity-75"} transition-colors">
+                        <input type="checkbox" data-aba-key="${aba.key}" ${visivel ? "checked" : ""} ${masterOn ? "" : "disabled"} class="gov-aba-chk mt-0.5 w-4 h-4 rounded accent-indigo-600 shrink-0">
+                        <div class="min-w-0 flex-1 space-y-0.5">
+                            <div class="flex items-center justify-between gap-1.5">
+                                <span class="font-extrabold text-slate-900 truncate">${escapeHtml(aba.titulo)}</span>
+                                <span class="px-1.5 py-0.2 rounded-full text-[9px] font-black uppercase shrink-0 ${visivel ? "bg-indigo-100 text-indigo-800" : "bg-rose-100 text-rose-700"}">${visivel ? "Visível" : "Oculta"}</span>
+                            </div>
+                            <div class="text-[10.5px] font-medium text-slate-600 leading-snug">${escapeHtml(aba.desc)}</div>
+                        </div>
+                    </label>`;
+                }).join("");
+            }
+
+            // 2. Renderiza Funções Granulares
             const basePerms = alvo === "__PADRAO__"
                 ? (governancaCfg.padrao_almoxarifado || DEFAULT_PERMS_ALMOX)
-                : { ...(governancaCfg.padrao_almoxarifado || DEFAULT_PERMS_ALMOX), ...(governancaCfg.por_usuario?.[alvo] || {}) };
+                : { ...(isAlmoxRole(userAlvoObj?.role) ? (governancaCfg.padrao_almoxarifado || DEFAULT_PERMS_ALMOX) : {}), ...(governancaCfg.por_usuario?.[alvo] || {}) };
 
             grid.innerHTML = PERMISSOES_DEFS.map(def => {
                 const checked = Boolean(basePerms[def.key]);
@@ -5921,19 +6105,34 @@
         window.salvarGovernancaAlm = async () => {
             if (!isAdminMasterAtivo()) { showToast("Desbloqueie o Admin Master para salvar permissões.", "error"); return; }
             const alvo = document.getElementById("govAlvoSelect")?.value || "__PADRAO__";
-            const mapa = {};
-            document.querySelectorAll(".gov-perm-chk").forEach(chk => { mapa[chk.dataset.permKey] = Boolean(chk.checked); });
-            if (alvo === "__PADRAO__") governancaCfg.padrao_almoxarifado = mapa;
-            else {
+            const mapaPerms = {};
+            document.querySelectorAll(".gov-perm-chk").forEach(chk => { mapaPerms[chk.dataset.permKey] = Boolean(chk.checked); });
+            const mapaAbas = {};
+            let totalAbasVisiveis = 0;
+            document.querySelectorAll(".gov-aba-chk").forEach(chk => {
+                const v = Boolean(chk.checked);
+                mapaAbas[chk.dataset.abaKey] = v;
+                if (v) totalAbasVisiveis++;
+            });
+            if (totalAbasVisiveis === 0) {
+                showToast("Mantenha pelo menos 1 aba visível para o usuário conseguir usar o módulo.", "warn");
+                return;
+            }
+            if (alvo === "__PADRAO__") {
+                governancaCfg.padrao_almoxarifado = mapaPerms;
+                governancaCfg.abas_padrao_almoxarifado = mapaAbas;
+            } else {
                 if (!governancaCfg.por_usuario) governancaCfg.por_usuario = {};
-                governancaCfg.por_usuario[alvo] = mapa;
+                if (!governancaCfg.abas_por_usuario) governancaCfg.abas_por_usuario = {};
+                governancaCfg.por_usuario[alvo] = mapaPerms;
+                governancaCfg.abas_por_usuario[alvo] = mapaAbas;
             }
             governancaCfg.atualizado_por = usuarioLogado?.nome || "Admin Master";
             governancaCfg.atualizado_em = new Date().toISOString();
             try { await setDoc(refGovernanca, governancaCfg); } catch (_) {}
             atualizarUIUsuarioPermissoes();
             renderMatrizPermissoesAlm();
-            showToast("Permissões granulares salvas na nuvem!", "success");
+            showToast("Permissões e abas visíveis salvas na nuvem!", "success");
         };
 
         window.copiarRegrasFirestoreAlm = async () => {
@@ -11250,7 +11449,9 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                         const d = snap.data() || {};
                         governancaCfg = {
                             padrao_almoxarifado: { ...DEFAULT_PERMS_ALMOX, ...(d.padrao_almoxarifado || {}) },
-                            por_usuario: d.por_usuario || {}
+                            por_usuario: d.por_usuario || {},
+                            abas_padrao_almoxarifado: { ...DEFAULT_ABAS_ALMOX, ...(d.abas_padrao_almoxarifado || {}) },
+                            abas_por_usuario: d.abas_por_usuario || {}
                         };
                         atualizarUIUsuarioPermissoes();
                         if (currentTab === "admin") renderMatrizPermissoesAlm();
@@ -11268,6 +11469,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 onSnapshot(colFunc, snap => {
                     funcionariosList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                     popularDatalists();
+                    atualizarUIUsuarioPermissoes();
                     if (currentTab === "admin") renderMatrizPermissoesAlm();
                     marcarStreamNuvemPronto("func");
                 }, () => marcarStreamNuvemPronto("func"));
