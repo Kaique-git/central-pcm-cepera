@@ -164,6 +164,27 @@
     </style>
 </head>
 <body class="bg-slate-50 text-slate-900">
+    <!-- ==================== BLOQUEIO DE SEGURANÇA ATÉ CONEXÃO REAL COM O BANCO ==================== -->
+    <div id="almBootGateOverlay" class="fixed inset-0 z-[200] bg-slate-900/95 flex flex-col items-center justify-center p-6 text-white select-none">
+        <div class="w-full max-w-md bg-slate-800/95 border border-slate-700 rounded-3xl p-6 text-center space-y-4 shadow-2xl">
+            <div class="flex justify-center">
+                <svg class="w-11 h-11 text-emerald-400 alm-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.22" stroke-width="3"></circle>
+                    <path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>
+                </svg>
+            </div>
+            <div class="space-y-1">
+                <div class="text-base font-black tracking-tight text-white">Conectando ao Banco do Almoxarifado...</div>
+                <div id="almBootGateMsg" class="text-xs font-semibold text-slate-300">Aguardando sincronização do Estoque, Fila e Árvore de Ativos (0/5)...</div>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-700 overflow-hidden">
+                <div id="almBootGateBar" class="h-full bg-emerald-400 rounded-full transition-all duration-200" style="width:10%"></div>
+            </div>
+            <div class="text-[11px] font-semibold text-slate-400">A tela só será liberada após a conexão confirmada com a nuvem para evitar pedidos sem saldo.</div>
+            <button type="button" id="btnAlmBootRetry" hidden onclick="location.reload()" class="hidden w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Recarregar Conexão</button>
+        </div>
+    </div>
+
     <!-- ==================== CABEÇALHO SUPERIOR ==================== -->
     <header class="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-2xs">
         <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -9069,28 +9090,42 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             }
 
             let portalReadyAlmEnviado = false;
-            const cloudStreamsRequired = ["estoque", "pedidos", "func", "governanca"];
+            const cloudStreamsRequired = ["estoque", "linhas", "pedidos", "func", "governanca"];
             const cloudStreamsReady = new Set();
+            function atualizarGateAlm(loadedReq, totalReq, statusTxt) {
+                const pct = Math.max(10, Math.min(100, Math.round((loadedReq / Math.max(1, totalReq)) * 100)));
+                const msgEl = document.getElementById("almBootGateMsg");
+                const barEl = document.getElementById("almBootGateBar");
+                if (msgEl && statusTxt) msgEl.textContent = statusTxt;
+                if (barEl) barEl.style.width = `${pct}%`;
+            }
             function marcarStreamNuvemPronto(chave) {
                 if (!chave) return;
                 cloudStreamsReady.add(chave);
+                const loadedReq = cloudStreamsRequired.filter(k => cloudStreamsReady.has(k)).length;
+                const totalReq = cloudStreamsRequired.length;
+                const txt = `Sincronizando banco de dados (${loadedReq}/${totalReq})...`;
+                atualizarGateAlm(loadedReq, totalReq, txt);
                 try {
                     if (window.parent && window.parent !== window && !portalReadyAlmEnviado) {
                         window.parent.postMessage({
                             type: "CEPERA_APP_SYNC_STATUS",
-                            loaded: cloudStreamsReady.size,
-                            total: cloudStreamsRequired.length,
-                            text: `Conectando à nuvem (${cloudStreamsReady.size}/${cloudStreamsRequired.length})...`
+                            loaded: loadedReq,
+                            total: totalReq,
+                            text: txt
                         }, "*");
                     }
                 } catch (_) {}
-                if (cloudStreamsRequired.every(k => cloudStreamsReady.has(k))) {
+                if (loadedReq >= totalReq) {
                     notificarPortalProntoAlm("Almoxarifado conectado à nuvem!");
                 }
             }
             function notificarPortalProntoAlm(statusTxt = "Almoxarifado conectado à nuvem!") {
                 if (portalReadyAlmEnviado) return;
                 portalReadyAlmEnviado = true;
+                atualizarGateAlm(cloudStreamsRequired.length, cloudStreamsRequired.length, statusTxt);
+                const gate = document.getElementById("almBootGateOverlay");
+                if (gate) { gate.classList.add("hidden"); gate.hidden = true; }
                 try {
                     if (window.parent && window.parent !== window) {
                         window.parent.postMessage({ type: "CEPERA_APP_SYNC_STATUS", loaded: cloudStreamsRequired.length, total: cloudStreamsRequired.length, text: statusTxt }, "*");
@@ -9098,8 +9133,14 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     }
                 } catch (_) {}
             }
-            // Fallback de segurança apenas para rede totalmente offline (15s)
-            setTimeout(() => notificarPortalProntoAlm("Almoxarifado pronto!"), 15000);
+            // Se demorar mais de 15s, NÃO libera a tela vazia: exibe botão para reconectar com segurança
+            setTimeout(() => {
+                if (!portalReadyAlmEnviado) {
+                    atualizarGateAlm(cloudStreamsRequired.filter(k => cloudStreamsReady.has(k)).length, cloudStreamsRequired.length, "Conexão lenta com o Firestore — aguardando confirmação do estoque...");
+                    const btn = document.getElementById("btnAlmBootRetry");
+                    if (btn) { btn.hidden = false; btn.classList.remove("hidden"); }
+                }
+            }, 15000);
 
             // Dispara Auth anônima e Catálogo Sankhya em paralelo sem bloquear os listeners do Firestore!
             signInAnonymously(auth).catch(() => {});
@@ -9185,7 +9226,8 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     linhasArvore = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                     popularSelectsArvore();
                     if (currentTab === "movs" && movsSubTab === "sobressalentes") renderSobressalentesMaquina();
-                }, () => {});
+                    marcarStreamNuvemPronto("linhas");
+                }, () => marcarStreamNuvemPronto("linhas"));
 
                 onSnapshot(colFunc, snap => {
                     funcionariosList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -9212,10 +9254,15 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     } else {
                         renderAbaAtual();
                     }
-                    if (!snap.metadata?.fromCache) {
+                    if (!snap.metadata?.fromCache || estoqueList.length > 0) {
                         requestAnimationFrame(() => requestAnimationFrame(() => marcarStreamNuvemPronto("estoque")));
                     }
-                }, () => { setSyncBadge(false); marcarStreamNuvemPronto("estoque"); });
+                }, () => {
+                    setSyncBadge(false);
+                    atualizarGateAlm(0, cloudStreamsRequired.length, "Erro ao conectar ao banco do Estoque. Verifique sua internet e recarregue.");
+                    const btn = document.getElementById("btnAlmBootRetry");
+                    if (btn) { btn.hidden = false; btn.classList.remove("hidden"); }
+                });
 
                 onSnapshot(colPedidos, snap => {
                     pedidosList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
