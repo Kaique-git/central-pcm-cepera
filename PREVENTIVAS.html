@@ -1748,13 +1748,14 @@
 
                 <!-- Opções de Compartilhamento e Adaptação -->
                 <div class="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-3">
-                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">2. Opções de Compartilhamento &amp; Código Individual</div>
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">2. Opções de Compartilhamento &amp; Proteção Anti-Duplicidade</div>
                     <div class="space-y-3">
                         <div>
                             <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Modo de Compartilhamento</label>
-                            <select id="clonePlModoOperacao" class="input-clean py-2 text-xs font-extrabold">
-                                <option value="criar_ou_sincronizar">Clonar p/ Novos &amp; Sincronizar Checklist nos que já Compartilham</option>
-                                <option value="sempre_novo">Criar Sempre um Novo Plano em cada Equipamento</option>
+                            <select id="clonePlModoOperacao" onchange="renderListaEquipamentosClonePlano()" class="input-clean py-2 text-xs font-extrabold">
+                                <option value="criar_ou_sincronizar">Sincronizar nos que já possuem plano &amp; Criar apenas nos novos (Sem duplicar)</option>
+                                <option value="apenas_novos">Pular os que já possuem plano &amp; Criar apenas nos novos (Não sobrescrever)</option>
+                                <option value="sempre_novo">Forçar novo plano adicional mesmo se já existir (pode gerar duplicidade)</option>
                             </select>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1778,6 +1779,7 @@
                             <span>Adaptar automaticamente o título do plano com o nome de cada equipamento destino (mantendo códigos de plano individuais e únicos)</span>
                         </label>
                     </div>
+                    <div id="clonePlResumoAcao" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-bold text-slate-700"></div>
                 </div>
             </form>
 
@@ -6329,10 +6331,104 @@
                 || null;
         }
 
-        function obterCatalogoEquipamentosParaClonePlano(planoOrigem = null) {
+        function encontrarConjuntoCompativelNoEquipamento(eq, conjBase) {
+            if (!conjBase) return '';
+            const lista = Array.isArray(eq?.conjuntosArr) ? eq.conjuntosArr : [...(eq?.conjuntos || [])];
+            const cKey = normKey(conjBase);
+            if (!cKey) return conjBase;
+            const exato = lista.find(c => normKey(c) === cKey);
+            if (exato) return exato;
+            const parecido = lista.find(c => {
+                const k = normKey(c);
+                return k.length >= 3 && (k.includes(cKey) || cKey.includes(k));
+            });
+            return parecido || conjBase;
+        }
+
+        function conjuntosSaoCompativeisClone(conjA, conjB) {
+            const a = normKey(conjA || '');
+            const b = normKey(conjB || '');
+            if (!a && !b) return true;
+            if (!a || !b) return false;
+            if (a === b) return true;
+            const minLen = Math.min(a.length, b.length);
+            return minLen >= 4 && (a.includes(b) || b.includes(a));
+        }
+
+        function encontrarPlanoExistenteDestino(planoOrigem, eq, conjFinal, subFinal, todosPl) {
+            if (!planoOrigem || !eq) return null;
+            const grpId = planoOrigem.grupoPlanoCompartilhadoId || (planoOrigem.id ? `grp_pl_${planoOrigem.id}` : '');
+            const cAlvo = normKey(conjFinal || '');
+            const sAlvo = normKey(subFinal || '');
+            const discOrig = normKey(planoOrigem.disciplina || '');
+            const perOrig = normKey(planoOrigem.periodicidade || '');
+            const titOrig = normKey(planoOrigem.titulo || '');
+            const titAdapt = normKey(adaptarTituloPlanoParaEquipamentoDestino(planoOrigem.titulo, planoOrigem.equipamento, eq.equipamento));
+
+            const candidatos = (Array.isArray(todosPl) ? todosPl : []).filter(p =>
+                p.id !== planoOrigem.id &&
+                normKey(p.setor) === normKey(eq.setor) &&
+                normKey(p.maquina) === normKey(eq.maquina) &&
+                normKey(p.equipamento) === normKey(eq.equipamento)
+            );
+            if (!candidatos.length) return null;
+
+            // 1. Já pertence ao mesmo grupo compartilhado (ou foi clonado deste plano) no mesmo conjunto/subconjunto
+            const porGrupoExato = candidatos.find(p =>
+                ((grpId && p.grupoPlanoCompartilhadoId === grpId) || p.planoOrigemCloneId === planoOrigem.id) &&
+                conjuntosSaoCompativeisClone(p.conjunto, conjFinal) &&
+                (!sAlvo || !normKey(p.subconjunto) || normKey(p.subconjunto) === sAlvo)
+            );
+            if (porGrupoExato) return { plano: porGrupoExato, motivo: 'grupo' };
+
+            const porGrupo = candidatos.find(p =>
+                (grpId && p.grupoPlanoCompartilhadoId === grpId) || p.planoOrigemCloneId === planoOrigem.id
+            );
+            if (porGrupo) return { plano: porGrupo, motivo: 'grupo' };
+
+            // 2. Já existe plano neste equipamento para o mesmo Conjunto (ou conjunto parecido) + Subconjunto + mesma Disciplina
+            if (cAlvo) {
+                const mesmoConjDisc = candidatos.find(p =>
+                    conjuntosSaoCompativeisClone(p.conjunto, conjFinal) &&
+                    normKey(p.subconjunto || '') === sAlvo &&
+                    (!discOrig || !normKey(p.disciplina) || normKey(p.disciplina) === discOrig)
+                );
+                if (mesmoConjDisc) return { plano: mesmoConjDisc, motivo: 'conjunto' };
+
+                // Mesmo conjunto/subconjunto com mesma periodicidade ou título parecido (mesmo se disciplina diferir)
+                const mesmoConjPer = candidatos.find(p =>
+                    conjuntosSaoCompativeisClone(p.conjunto, conjFinal) &&
+                    normKey(p.subconjunto || '') === sAlvo &&
+                    ((perOrig && normKey(p.periodicidade) === perOrig) || normKey(p.titulo) === titAdapt || normKey(p.titulo) === titOrig)
+                );
+                if (mesmoConjPer) return { plano: mesmoConjPer, motivo: 'conjunto' };
+            }
+
+            // 3. Mesmo título (adaptado ou original) ou equipamento inteiro (sem conjunto) com mesma disciplina + periodicidade
+            const porTitulo = candidatos.find(p => {
+                const pt = normKey(p.titulo || '');
+                return pt && (pt === titAdapt || pt === titOrig);
+            });
+            if (porTitulo) return { plano: porTitulo, motivo: 'titulo' };
+
+            if (!cAlvo) {
+                const equipInteiro = candidatos.find(p =>
+                    !normKey(p.conjunto || '') &&
+                    (!discOrig || normKey(p.disciplina || '') === discOrig) &&
+                    (!perOrig || normKey(p.periodicidade || '') === perOrig)
+                );
+                if (equipInteiro) return { plano: equipInteiro, motivo: 'conjunto' };
+            }
+
+            return null;
+        }
+
+        function obterCatalogoEquipamentosParaClonePlano(planoOrigem = null, conjOverride = null, subOverride = null) {
             const map = new Map();
             const radOrigem = extrairRadicalEquipamentoPrev(planoOrigem?.equipamento || '');
-            const conjOrigem = normKey(planoOrigem?.conjunto || '');
+            const conjBaseRef = conjOverride !== null ? conjOverride : (planoOrigem?.conjunto || '');
+            const subBaseRef = subOverride !== null ? subOverride : (planoOrigem?.subconjunto || '');
+            const conjOrigem = normKey(conjBaseRef);
 
             assetNodes.forEach(n => {
                 if (!n.area || !n.maquina || !n.equipamento) return;
@@ -6379,35 +6475,38 @@
                         subconjuntos: new Set(pl.subconjunto ? [pl.subconjunto] : []),
                         nodes: []
                     });
+                } else {
+                    const entry = map.get(key);
+                    if (pl.conjunto) entry.conjuntos.add(pl.conjunto);
+                    if (pl.subconjunto) entry.subconjuntos.add(pl.subconjunto);
                 }
             });
 
             const keyOrigem = planoOrigem ? `${normKey(planoOrigem.setor)}||${normKey(planoOrigem.maquina)}||${normKey(planoOrigem.equipamento)}` : '';
-            const grpId = planoOrigem?.grupoPlanoCompartilhadoId || (planoOrigem?.id ? `grp_pl_${planoOrigem.id}` : '');
             const todosPl = getPlanosPreventiva();
 
             return [...map.values()].map(eq => {
                 const ehOrigem = (eq.key === keyOrigem);
+                const conjuntosArr = [...eq.conjuntos];
+                const subconjuntosArr = [...eq.subconjuntos];
                 const radEq = extrairRadicalEquipamentoPrev(eq.equipamento);
                 const temMesmoRadical = Boolean(radOrigem && radEq && (radEq === radOrigem || normKey(eq.equipamento).includes(radOrigem)));
-                const temMesmoConjunto = Boolean(conjOrigem && [...eq.conjuntos].some(c => normKey(c) === conjOrigem));
+                const temMesmoConjunto = Boolean(conjOrigem && conjuntosArr.some(c => conjuntosSaoCompativeisClone(c, conjBaseRef)));
                 const ehParecido = !ehOrigem && (temMesmoRadical || temMesmoConjunto);
-                const planoCompartilhadoExistente = todosPl.find(p =>
-                    p.id !== planoOrigem?.id &&
-                    normKey(p.setor) === normKey(eq.setor) &&
-                    normKey(p.maquina) === normKey(eq.maquina) &&
-                    normKey(p.equipamento) === normKey(eq.equipamento) &&
-                    ((grpId && p.grupoPlanoCompartilhadoId === grpId) || p.planoOrigemCloneId === planoOrigem?.id)
-                ) || null;
+                const conjCompat = conjBaseRef ? encontrarConjuntoCompativelNoEquipamento({ conjuntosArr }, conjBaseRef) : '';
+                const matchExist = ehOrigem ? null : encontrarPlanoExistenteDestino(planoOrigem, eq, conjCompat, conjCompat ? subBaseRef : '', todosPl);
+                const planoCompartilhadoExistente = matchExist?.plano || null;
 
                 return {
                     ...eq,
-                    conjuntosArr: [...eq.conjuntos],
-                    subconjuntosArr: [...eq.subconjuntos],
+                    conjuntosArr,
+                    subconjuntosArr,
                     ehOrigem,
                     ehParecido,
                     temMesmoRadical,
                     temMesmoConjunto,
+                    conjCompat,
+                    planoExistenteDestino: matchExist,
                     planoCompartilhadoExistente
                 };
             }).sort((a, b) => {
@@ -6425,6 +6524,8 @@
             document.getElementById('clonePlConjuntoAlvo').value = p.conjunto || '';
             const subInp = document.getElementById('clonePlSubconjuntoAlvo');
             if (subInp) subInp.value = p.subconjunto || '';
+            const modoSel = document.getElementById('clonePlModoOperacao');
+            if (modoSel) modoSel.value = 'criar_ou_sincronizar';
             const chkArvore = document.getElementById('clonePlCriarNaArvore');
             if (chkArvore) chkArvore.checked = true;
             const chkAutoTit = document.getElementById('clonePlAutoTitulo');
@@ -6443,9 +6544,10 @@
                     <div class="text-[11px] font-semibold text-slate-600">Ativo Base: <strong>${escapeHtml([p.setor, p.maquina, p.equipamento, p.conjunto, p.subconjunto].filter(Boolean).join(' › '))}</strong></div>`;
             }
 
-            const catalogo = obterCatalogoEquipamentosParaClonePlano(p);
-            const parecidos = catalogo.filter(eq => eq.ehParecido);
-            clonePlanoEquipSelecionados = new Set(parecidos.map(eq => eq.key));
+            const catalogo = obterCatalogoEquipamentosParaClonePlano(p, p.conjunto || '', p.subconjunto || '');
+            // Pré-seleciona automaticamente apenas equipamentos parecidos que AINDA NÃO possuem plano compatível (evitando duplicidade/sobrescrita acidental)
+            const parecidosNovos = catalogo.filter(eq => eq.ehParecido && !eq.planoExistenteDestino);
+            clonePlanoEquipSelecionados = new Set(parecidosNovos.map(eq => eq.key));
 
             const setores = [...new Set(catalogo.map(x => x.setor).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
             const selSetor = document.getElementById('clonePlFiltroSetor');
@@ -6473,7 +6575,9 @@
         window.renderListaEquipamentosClonePlano = () => {
             const p = getPlanosPreventiva().find(x => x.id === document.getElementById('clonePlOrigemId')?.value);
             if (!p) return;
-            const catalogo = obterCatalogoEquipamentosParaClonePlano(p);
+            const { conjBase: conjPreview, subBase: subPreview } = lerAlvoConjuntoSubconjuntoClonePlano();
+            const modoOp = document.getElementById('clonePlModoOperacao')?.value || 'criar_ou_sincronizar';
+            const catalogo = obterCatalogoEquipamentosParaClonePlano(p, conjPreview, subPreview);
             const mapPorKey = new Map(catalogo.map(eq => [eq.key, eq]));
 
             const selCountEl = document.getElementById('clonePlSelCount');
@@ -6494,6 +6598,34 @@
                             <button type="button" onclick="toggleEquipamentoClonePlano(${kJs}, false)" class="text-rose-300 hover:text-white font-extrabold">✕</button>
                         </span>`;
                     }).join('');
+                }
+            }
+
+            // Resumo ao vivo da ação anti-duplicidade
+            const resumoAcaoEl = document.getElementById('clonePlResumoAcao');
+            if (resumoAcaoEl) {
+                let prevNovos = 0, prevExist = 0;
+                for (const k of clonePlanoEquipSelecionados) {
+                    const eq = mapPorKey.get(k);
+                    if (!eq || eq.ehOrigem) continue;
+                    if (eq.planoExistenteDestino) prevExist++;
+                    else prevNovos++;
+                }
+                if (!prevNovos && !prevExist) {
+                    const parecidosComPlano = catalogo.filter(eq => eq.ehParecido && eq.planoExistenteDestino).length;
+                    resumoAcaoEl.className = 'p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-bold text-slate-600';
+                    resumoAcaoEl.innerHTML = parecidosComPlano
+                        ? `Todos os ${parecidosComPlano} equipamento(s) parecido(s) já possuem plano neste conjunto. Marque manualmente abaixo apenas se desejar <strong>sincronizar o checklist</strong> neles (sem duplicar).`
+                        : `Selecione um ou mais equipamentos destino acima para visualizar o resumo da operação.`;
+                } else if (modoOp === 'sempre_novo' && prevExist > 0) {
+                    resumoAcaoEl.className = 'p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-[11px] font-bold text-rose-800';
+                    resumoAcaoEl.innerHTML = `Atenção: <strong>${prevExist}</strong> equipamento(s) selecionado(s) já possuem plano compatível e receberão um <strong>novo plano duplicado</strong> neste modo. Recomendamos usar <em>"Sincronizar nos que já possuem plano"</em>.`;
+                } else if (modoOp === 'apenas_novos') {
+                    resumoAcaoEl.className = 'p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-900';
+                    resumoAcaoEl.innerHTML = `Proteção ativa: <strong>${prevNovos}</strong> novo(s) plano(s) a criar${prevExist ? ` • <strong>${prevExist}</strong> equipamento(s) que já possuem plano serão <strong>pulados</strong> (zero duplicidade)` : ''}.`;
+                } else {
+                    resumoAcaoEl.className = 'p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-[11px] font-bold text-sky-900';
+                    resumoAcaoEl.innerHTML = `Proteção anti-duplicidade ativa: <strong>${prevNovos}</strong> novo(s) plano(s) a criar • <strong>${prevExist}</strong> plano(s) existente(s) serão <strong>sincronizados e vinculados</strong> (zero duplicidade).`;
                 }
             }
 
@@ -6518,17 +6650,22 @@
                 return;
             }
 
-            const { conjBase: conjPreview, subBase: subPreview } = lerAlvoConjuntoSubconjuntoClonePlano();
             const criarNaArvorePreview = document.getElementById('clonePlCriarNaArvore')?.checked !== false;
 
             listBox.innerHTML = filtrados.map(eq => {
                 const isSel = clonePlanoEquipSelecionados.has(eq.key);
                 const kJs = JSON.stringify(eq.key).replace(/"/g, '&quot;');
-                const conjPrevEq = conjPreview ? (eq.conjuntosArr.find(c => normKey(c) === normKey(conjPreview)) || conjPreview) : '';
+                const conjPrevEq = conjPreview ? encontrarConjuntoCompativelNoEquipamento(eq, conjPreview) : '';
                 const subPrevEq = conjPrevEq ? subPreview : '';
                 const nodePrevExist = conjPrevEq ? encontrarNodeAtivoEquipamentoClone(eq, conjPrevEq, subPrevEq) : null;
                 const vaiCriarNaArvore = !eq.ehOrigem && criarNaArvorePreview && Boolean(conjPrevEq) && !nodePrevExist;
                 const labelCriar = subPrevEq ? `${conjPrevEq} › ${subPrevEq}` : conjPrevEq;
+                const existInfo = eq.planoExistenteDestino;
+                const badgeExistHtml = existInfo
+                    ? (existInfo.motivo === 'grupo'
+                        ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold" title="Já vinculado a este grupo compartilhado (${escapeHtml(existInfo.plano.codigo)}). Será apenas sincronizado, sem duplicar.">Já compartilha (${escapeHtml(existInfo.plano.codigo)})</span>`
+                        : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-extrabold" title="Já existe o plano ${escapeHtml(existInfo.plano.codigo)} (${escapeHtml(existInfo.plano.conjunto || 'Equipamento')}). Não criará duplicata — será sincronizado ou pulado.">Já possui plano (${escapeHtml(existInfo.plano.codigo)}) • Sem duplicar</span>`)
+                    : '';
                 return `
                 <label class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border ${eq.ehOrigem ? 'bg-slate-100 border-slate-200 opacity-70' : (isSel ? 'bg-sky-50/90 border-sky-400' : 'bg-white border-slate-200 hover:border-slate-300')} ${eq.ehOrigem ? 'cursor-not-allowed' : 'cursor-pointer'} transition-colors">
                     <div class="flex items-center gap-2.5 min-w-0">
@@ -6542,7 +6679,7 @@
                         ${eq.ehOrigem ? `<span class="px-2 py-0.5 rounded-full bg-slate-800 text-white text-[10px] font-extrabold">Ativo de Origem</span>` : ''}
                         ${eq.ehParecido ? `<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-300 text-[10px] font-extrabold">★ Equipamento Parecido</span>` : ''}
                         ${vaiCriarNaArvore ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold" title="Será criado automaticamente na Árvore de Ativos: ${escapeHtml(labelCriar)}">+ Criará na Árvore</span>` : ''}
-                        ${eq.planoCompartilhadoExistente ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold">Já possui (${escapeHtml(eq.planoCompartilhadoExistente.codigo)})</span>` : ''}
+                        ${badgeExistHtml}
                     </div>
                 </label>`;
             }).join('');
@@ -6560,14 +6697,19 @@
         window.selecionarEquipamentosParecidosClonePlano = () => {
             const p = getPlanosPreventiva().find(x => x.id === document.getElementById('clonePlOrigemId')?.value);
             if (!p) return;
-            const catalogo = obterCatalogoEquipamentosParaClonePlano(p);
-            const parecidos = catalogo.filter(eq => eq.ehParecido);
-            parecidos.forEach(eq => clonePlanoEquipSelecionados.add(eq.key));
+            const { conjBase, subBase } = lerAlvoConjuntoSubconjuntoClonePlano();
+            const catalogo = obterCatalogoEquipamentosParaClonePlano(p, conjBase, subBase);
+            const parecidosNovos = catalogo.filter(eq => eq.ehParecido && !eq.planoExistenteDestino);
+            const parecidosTodos = catalogo.filter(eq => eq.ehParecido);
+            const alvo = parecidosNovos.length ? parecidosNovos : parecidosTodos;
+            alvo.forEach(eq => clonePlanoEquipSelecionados.add(eq.key));
             renderListaEquipamentosClonePlano();
-            if (!parecidos.length) {
-                showToast('Nenhum outro equipamento com radical de nome idêntico foi encontrado; selecione manualmente na lista.', 'info');
+            if (!parecidosTodos.length) {
+                showToast('Nenhum outro equipamento com radical de nome ou conjunto parecido foi encontrado; selecione manualmente na lista.', 'info');
+            } else if (parecidosNovos.length) {
+                showToast(`${parecidosNovos.length} equipamento(s) parecido(s) sem plano selecionado(s)!`, 'info');
             } else {
-                showToast(`${parecidos.length} equipamento(s) parecido(s) selecionado(s)!`, 'info');
+                showToast(`Todos os ${parecidosTodos.length} equipamento(s) parecido(s) já possuem plano — selecionados para sincronização sem duplicar.`, 'info');
             }
         };
 
@@ -6641,10 +6783,10 @@
                 return showToast('Selecione ao menos 1 equipamento destino para clonar/compartilhar o plano.', 'error');
             }
 
-            const catalogo = obterCatalogoEquipamentosParaClonePlano(pOrigem);
+            const { conjBase, subBase } = lerAlvoConjuntoSubconjuntoClonePlano();
+            const catalogo = obterCatalogoEquipamentosParaClonePlano(pOrigem, conjBase, subBase);
             const mapPorKey = new Map(catalogo.map(eq => [eq.key, eq]));
             const modoOp = document.getElementById('clonePlModoOperacao')?.value || 'criar_ou_sincronizar';
-            const { conjBase, subBase } = lerAlvoConjuntoSubconjuntoClonePlano();
             const criarNaArvore = document.getElementById('clonePlCriarNaArvore')?.checked !== false;
             const autoTitulo = document.getElementById('clonePlAutoTitulo')?.checked !== false;
             const grpId = pOrigem.grupoPlanoCompartilhadoId || `grp_pl_${pOrigem.id}`;
@@ -6652,7 +6794,8 @@
             const btn = document.getElementById('btnConfirmarClonarPlanoEquip');
             if (btn) { btn.disabled = true; btn.innerText = 'Clonando / Compartilhando...'; }
 
-            const usadosCodigos = new Set(getPlanosPreventiva().map(pl => normalizarCodigoPlanoKey(pl.codigo)).filter(Boolean));
+            const planosAtivosLote = [...getPlanosPreventiva()];
+            const usadosCodigos = new Set(planosAtivosLote.map(pl => normalizarCodigoPlanoKey(pl.codigo)).filter(Boolean));
             const baseCodLimpo = String(pOrigem.codigo || 'PM-001').replace(/-COPIA(?:-\d+)?$/i, '').trim() || 'PM-001';
             let seqClone = 1;
             const gerarCodigoUnicoLote = () => {
@@ -6677,6 +6820,7 @@
 
             let criados = 0;
             let sincronizados = 0;
+            let pulados = 0;
             let ativosCriadosNaArvore = 0;
             const agora = new Date().toISOString();
             const autor = usuarioLogado?.nome || 'PCM';
@@ -6695,13 +6839,22 @@
                     if (!eq || eq.ehOrigem) continue;
 
                     const conjFinal = conjBase
-                        ? (eq.conjuntosArr.find(c => normKey(c) === normKey(conjBase)) || conjBase)
+                        ? encontrarConjuntoCompativelNoEquipamento(eq, conjBase)
                         : '';
 
                     let nodeDestino = conjFinal ? encontrarNodeAtivoEquipamentoClone(eq, conjFinal, subBase) : null;
                     const subFinal = conjFinal
                         ? (subBase ? (nodeDestino?.subconjunto || subBase) : '')
                         : '';
+
+                    // Verificação anti-duplicidade em tempo real usando conjunto/subconjunto finais e lista viva do lote
+                    const matchDestino = encontrarPlanoExistenteDestino(pOrigem, eq, conjFinal, subFinal, planosAtivosLote);
+                    const planoDestinoExistente = matchDestino?.plano || null;
+
+                    if (modoOp === 'apenas_novos' && planoDestinoExistente) {
+                        pulados++;
+                        continue;
+                    }
 
                     const critLinhaDest = getClasseLinhaAtivo(eq.setor, eq.maquina).classe || eq.criticidade_linha || pOrigem.criticidadeLinha || '';
 
@@ -6780,14 +6933,16 @@
                     const checklistClonado = (Array.isArray(pOrigem.checklist) ? pOrigem.checklist : []).map(it => ({ ...it }));
                     const docsClonados = (Array.isArray(pOrigem.documentosVinculados) ? pOrigem.documentosVinculados : []).map(d => ({ ...d }));
 
-                    if (modoOp === 'criar_ou_sincronizar' && eq.planoCompartilhadoExistente) {
-                        await updateDoc(doc(db, 'ag_manutencao', eq.planoCompartilhadoExistente.id), {
+                    if (modoOp !== 'sempre_novo' && planoDestinoExistente) {
+                        const conjSinc = planoDestinoExistente.conjunto || conjFinal;
+                        const subSinc = planoDestinoExistente.subconjunto || subFinal;
+                        await updateDoc(doc(db, 'ag_manutencao', planoDestinoExistente.id), {
                             titulo: tituloDest,
                             revisao: pOrigem.revisao || 'Rev. 01',
-                            ativoId: ativoIdDest,
-                            tag: tagDest,
-                            conjunto: conjFinal,
-                            subconjunto: subFinal,
+                            ativoId: ativoIdDest || planoDestinoExistente.ativoId || '',
+                            tag: tagDest || planoDestinoExistente.tag || '',
+                            conjunto: conjSinc,
+                            subconjunto: subSinc,
                             modoAgendamento: pOrigem.modoAgendamento || 'fixo',
                             periodicidade: pOrigem.periodicidade || 'Mensal',
                             prioridade: getPrioridadePlanoDoc(pOrigem) || 'P3',
@@ -6807,11 +6962,12 @@
                             atualizadoPor: autor,
                             atualizadoEm: agora
                         });
+                        planoDestinoExistente.grupoPlanoCompartilhadoId = grpId;
                         sincronizados++;
                     } else {
                         const codigoIndividual = gerarCodigoUnicoLote();
                         const { id: _ignoreId, ...restOrigem } = pOrigem;
-                        await addDoc(colManutencao, {
+                        const payloadNovo = {
                             ...restOrigem,
                             kind: 'plano_preventiva',
                             codigo: codigoIndividual,
@@ -6832,7 +6988,9 @@
                             criadoEm: agora,
                             atualizadoPor: autor,
                             atualizadoEm: agora
-                        });
+                        };
+                        const novoRef = await addDoc(colManutencao, payloadNovo);
+                        planosAtivosLote.push({ id: novoRef.id, ...payloadNovo });
                         criados++;
                     }
                 }
@@ -6840,9 +6998,10 @@
                 fecharModal('modalClonarPlanoEquipamentos');
                 const partesToast = [];
                 if (criados) partesToast.push(`${criados} novo(s) plano(s) criado(s)`);
-                if (sincronizados) partesToast.push(`${sincronizados} sincronizado(s)`);
+                if (sincronizados) partesToast.push(`${sincronizados} plano(s) existente(s) sincronizado(s) sem duplicar`);
+                if (pulados) partesToast.push(`${pulados} já existente(s) pulado(s)`);
                 if (ativosCriadosNaArvore) partesToast.push(`${ativosCriadosNaArvore} conjunto/subconjunto(s) criado(s) na Árvore de Ativos`);
-                showToast(`Plano compartilhado com sucesso! ${partesToast.join(' • ')}.`, 'success');
+                showToast(`Plano compartilhado com sucesso! ${partesToast.join(' • ') || 'Nenhuma alteração necessária'}.`, 'success');
             } catch (err) {
                 showToast('Erro ao clonar/compartilhar plano para os equipamentos selecionados.', 'error');
             } finally {
