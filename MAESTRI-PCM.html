@@ -5753,25 +5753,29 @@ service cloud.firestore {
                 if (exig.length) est.aprovadores = exig;
                 else est.modo_livre_aprovacao = true;
             }
-            const autoComp = gerarComplementosAqfAutomaticos(est);
-            if (!est.rae.clarificacao_fenomeno || !est.rae.clarificacao_fenomeno.fenomeno) {
-                est.rae.clarificacao_fenomeno = autoComp.clarificacao_fenomeno;
-            }
-            if (!est.cinco_porques || typeof est.cinco_porques !== "object") est.cinco_porques = { falha_dominante: "", passos: [], causa_raiz: est.causa_raiz || "" };
-            if (!Array.isArray(est.cinco_porques.pontos_observar) || !est.cinco_porques.pontos_observar.length) {
-                est.cinco_porques.pontos_observar = autoComp.pontos_observar_5pq;
-            }
-            if (!est.analise_mttr || typeof est.analise_mttr !== "object") est.analise_mttr = { top5_paradas: [], interpretacao: "" };
-            if (!Array.isArray(est.analise_mttr.causas_interferencia) || !est.analise_mttr.causas_interferencia.length) {
-                est.analise_mttr.causas_interferencia = autoComp.causas_mttr;
-            }
-            if (!est.plano_verificacoes || typeof est.plano_verificacoes !== "object" || !est.plano_verificacoes.existe_melhoria_rm) {
-                est.plano_verificacoes = autoComp.plano_verificacoes;
+            try {
+                const autoComp = gerarComplementosAqfAutomaticos(est);
+                if (!est.rae.clarificacao_fenomeno || !est.rae.clarificacao_fenomeno.fenomeno) {
+                    est.rae.clarificacao_fenomeno = autoComp.clarificacao_fenomeno;
+                }
+                if (!est.cinco_porques || typeof est.cinco_porques !== "object") est.cinco_porques = { falha_dominante: "", passos: [], causa_raiz: est.causa_raiz || "" };
+                if (!Array.isArray(est.cinco_porques.pontos_observar) || !est.cinco_porques.pontos_observar.length) {
+                    est.cinco_porques.pontos_observar = autoComp.pontos_observar_5pq;
+                }
+                if (!est.analise_mttr || typeof est.analise_mttr !== "object") est.analise_mttr = { top5_paradas: [], interpretacao: "" };
+                if (!Array.isArray(est.analise_mttr.causas_interferencia) || !est.analise_mttr.causas_interferencia.length) {
+                    est.analise_mttr.causas_interferencia = autoComp.causas_mttr;
+                }
+                if (!est.plano_verificacoes || typeof est.plano_verificacoes !== "object" || !est.plano_verificacoes.existe_melhoria_rm) {
+                    est.plano_verificacoes = autoComp.plano_verificacoes;
+                }
+            } catch (errAuto) {
+                console.warn("Aviso gerarComplementosAqfAutomaticos:", errAuto);
             }
             return est;
         }
 
-        const PONTOS_5PQ_AQF_DEFS = [
+        var PONTOS_5PQ_AQF_DEFS = [
             { id: "solicitacao_producao", pergunta: "Existia alguma solicitação da produção relacionada com o problema ocorrido?" },
             { id: "detectado_inspecao", pergunta: "O problema foi detectado anteriormente em alguma inspeção?" },
             { id: "relacao_limpeza", pergunta: "A limpeza da máquina/equipamento pode estar relacionada com o problema ocorrido?" },
@@ -5780,7 +5784,7 @@ service cloud.firestore {
             { id: "problema_reincidente", pergunta: "O problema é reincidente?" }
         ];
 
-        const MTTR_CAUSAS_AQF_DEFS = [
+        var MTTR_CAUSAS_AQF_DEFS = [
             { id: 1, grupo: "Comunicação", pergunta: "1. Houve interferência no tempo de comunicação à equipe de manutenção?" },
             { id: 2, grupo: "Comunicação", pergunta: "2. Houve interferência no tempo de deslocamento e/ou disponibilidade da equipe de manutenção?" },
             { id: 3, grupo: "Diagnóstico", pergunta: "3. Houve interferência no tempo de diagnóstico/solução da quebra?" },
@@ -5802,7 +5806,7 @@ service cloud.firestore {
             const falhaDom = est?.cinco_porques?.falha_dominante || top1.problema || `Falha funcional em ${comp}`;
             const falhasQtd = Number(est?.rae?.falhas_qtd || 0);
             const mttr = Number(est?.rae?.mttr_min || 0);
-            const txtAll = normText(`${falhaDom} ${top1.servico || ""} ${est?.ishikawa_6m?.MEIO_AMBIENTE || ""} ${est?.ishikawa_6m?.MATERIAL || ""} ${est?.base_tecnica?.lubrificacao?.situacao_rota || ""}`);
+            const txtAll = normKey(`${falhaDom} ${top1.servico || ""} ${est?.ishikawa_6m?.MEIO_AMBIENTE || ""} ${est?.ishikawa_6m?.MATERIAL || ""} ${est?.base_tecnica?.lubrificacao?.situacao_rota || ""}`);
             const temLub = /lubrif|graxa|oleo|rolamento|mancal|atrito|desgaste/.test(txtAll);
             const temLimp = /limpez|residu|sujeir|cip|lavag|umidad|contamin/.test(txtAll);
             const temPeca = /peca|rolamento|retentor|correia|sensor|valvula|cilindro|substit|troca/.test(txtAll);
