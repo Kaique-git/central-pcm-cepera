@@ -412,12 +412,15 @@
                         <!-- Coluna Esquerda: Alertas Prioritários (Vencidas + Próximos 7 dias) -->
                         <div class="xl:col-span-7 space-y-5">
                             <div class="glass-card p-5 rounded-3xl space-y-4">
-                                <div class="flex items-center justify-between gap-2">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div>
                                         <span class="text-[10px] font-extrabold uppercase tracking-widest text-rose-600">Ação Imediata</span>
                                         <h2 class="text-sm font-extrabold text-slate-900">Preventivas Atrasadas & Vencendo Hoje</h2>
                                     </div>
-                                    <span id="cockpitCountCriticos" class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700">0</span>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" id="btnMasterConcluirTodasAtrasadas" hidden onclick="masterConcluirTodasAtrasadasOk()" class="hidden px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shadow-sm transition-colors" title="Admin Master: concluir todas as preventivas atrasadas listadas marcando 100% das etapas como OK">✓ Concluir Todas OK (Master)</button>
+                                        <span id="cockpitCountCriticos" class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700">0</span>
+                                    </div>
                                 </div>
                                 <div id="cockpitListaAtrasadas" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1"></div>
                             </div>
@@ -3866,6 +3869,18 @@
                 </div>
             `).join('');
 
+            const masterAtivoCockpit = isAdminMasterAtivo();
+            window._cockpitAtrasadasIdsAtuais = atrasadasEHoje.map(o => o.id);
+            const btnMasterTodas = document.getElementById('btnMasterConcluirTodasAtrasadas');
+            if (btnMasterTodas) {
+                const mostrarBtnTodas = masterAtivoCockpit && atrasadasEHoje.length > 0;
+                btnMasterTodas.hidden = !mostrarBtnTodas;
+                btnMasterTodas.classList.toggle('hidden', !mostrarBtnTodas);
+                if (mostrarBtnTodas && !btnMasterTodas.disabled) {
+                    btnMasterTodas.innerText = `✓ Concluir Todas OK (${atrasadasEHoje.length})`;
+                }
+            }
+
             const boxAtras = document.getElementById('cockpitListaAtrasadas');
             boxAtras.innerHTML = atrasadasEHoje.length ? atrasadasEHoje.map(o => {
                 const st = getStatusEfetivo(o, hojeStr);
@@ -3887,7 +3902,8 @@
                             <div class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(o.titulo || 'Preventiva')}</div>
                             <div class="text-[11px] font-semibold text-slate-600 truncate">${escapeHtml([o.setor, o.maquina, o.equipamento, o.subconjunto].filter(Boolean).join(' › ') || o.equipe || '—')} • Resp: <strong>${escapeHtml(o.responsavel || 'Não definido')}</strong></div>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
+                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                            ${masterAtivoCockpit ? `<button type="button" onclick="masterConcluirOrdemOkRapido('${o.id}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold" title="Admin Master: concluir esta ordem imediatamente com todas as etapas OK">✓ OK</button>` : ''}
                             <button type="button" onclick="abrirModalExecutarPreventiva('${o.id}')" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold">Executar</button>
                             <button type="button" onclick="abrirModalReprogramar('${o.id}')" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-extrabold">Reprogramar</button>
                         </div>
@@ -3968,6 +3984,86 @@
                         }
                     </div>`;
             }).join('') : `<div class="p-4 text-center rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">Todos os ativos com periodicidade cadastrada já possuem preventiva futura agendada!</div>`;
+        };
+
+        function montarPayloadConclusaoOkMaster(ordem, agoraIso, hojeStr, planosPorId) {
+            const plano = ordem.planoId ? planosPorId.get(ordem.planoId) : null;
+            const baseChecklist = plano && Array.isArray(plano.checklist) && plano.checklist.length
+                ? mesclarChecklistVivoOrdem(plano.checklist, ordem.checklistExec, ordem.status)
+                : (Array.isArray(ordem.checklistExec) ? ordem.checklistExec : []);
+            const checklistTudoOk = baseChecklist.map(it => ({
+                id: it.id || uid(),
+                tarefa: String(it.tarefa || '').trim(),
+                criterio: String(it.criterio || '').trim(),
+                peca: String(it.peca || '').trim(),
+                critico: Boolean(it.critico),
+                status: 'ok',
+                obs: String(it.obs || '').trim()
+            }));
+            const autor = usuarioLogado?.nome || ordem.responsavel || 'Admin Master';
+            return {
+                status: 'concluido',
+                checklistExec: checklistTudoOk,
+                duracaoRealMin: Number(ordem.duracaoRealMin) || Number(ordem.duracaoEstimadaMin) || 60,
+                obsExecucao: ordem.obsExecucao || 'Concluída 100% OK em todas as etapas via Admin Master.',
+                iniciadoEm: ordem.iniciadoEm || agoraIso,
+                executadoPor: autor,
+                executadoEm: agoraIso,
+                dataConclusao: hojeStr,
+                atualizadoPor: autor,
+                atualizadoEm: agoraIso
+            };
+        }
+
+        window.masterConcluirOrdemOkRapido = (ordemId) => {
+            if (!exigirAdminMasterPrev()) return;
+            const o = getOrdensPreventiva().find(x => x.id === ordemId);
+            if (!o) { showToast('Ordem preventiva não encontrada.', 'error'); return; }
+            const planosPorId = new Map(getPlanosPreventiva().map(p => [p.id, p]));
+            const msg = `Concluir "${o.titulo || 'Preventiva'}" (${formatPeriodoDatasOrdemBR(o)}) marcando 100% das etapas do checklist como OK?`;
+            pedirConfirmacaoExclusao('Concluir Preventiva 100% OK (Admin Master)', msg, async () => {
+                const agoraIso = new Date().toISOString();
+                const hojeStr = getHojeStr();
+                await updateDoc(doc(db, 'ag_manutencao', o.id), montarPayloadConclusaoOkMaster(o, agoraIso, hojeStr, planosPorId));
+                showToast('Preventiva concluída com 100% das etapas marcadas como OK!', 'success');
+            });
+        };
+
+        window.masterConcluirTodasAtrasadasOk = () => {
+            if (!exigirAdminMasterPrev()) return;
+            const ids = Array.isArray(window._cockpitAtrasadasIdsAtuais) ? window._cockpitAtrasadasIdsAtuais : [];
+            const mapaOrdens = new Map(getOrdensPreventiva().map(o => [o.id, o]));
+            const alvos = ids.map(id => mapaOrdens.get(id)).filter(o => o && o.status !== 'concluido' && o.status !== 'cancelado');
+            if (!alvos.length) {
+                showToast('Não há preventivas atrasadas pendentes na lista atual.', 'info');
+                return;
+            }
+            const msg = `Deseja concluir TODAS as ${alvos.length} preventiva(s) atrasada(s)/de hoje listadas neste painel, marcando status CONCLUÍDO e todas as etapas do checklist como ✓ OK?`;
+            pedirConfirmacaoExclusao(`Concluir ${alvos.length} Preventiva(s) 100% OK (Admin Master)`, msg, async () => {
+                const btn = document.getElementById('btnMasterConcluirTodasAtrasadas');
+                if (btn) { btn.disabled = true; btn.innerText = `Concluindo 0/${alvos.length}...`; }
+                const planosPorId = new Map(getPlanosPreventiva().map(p => [p.id, p]));
+                const agoraIso = new Date().toISOString();
+                const hojeStr = getHojeStr();
+                let concluidas = 0;
+                const CHUNK = 15;
+                try {
+                    for (let i = 0; i < alvos.length; i += CHUNK) {
+                        const lote = alvos.slice(i, i + CHUNK);
+                        await Promise.all(lote.map(o =>
+                            updateDoc(doc(db, 'ag_manutencao', o.id), montarPayloadConclusaoOkMaster(o, agoraIso, hojeStr, planosPorId))
+                        ));
+                        concluidas += lote.length;
+                        if (btn) btn.innerText = `Concluindo ${concluidas}/${alvos.length}...`;
+                    }
+                    showToast(`${concluidas} preventiva(s) concluída(s) com 100% das etapas marcadas como OK!`, 'success');
+                } catch (err) {
+                    console.error('Erro ao concluir atrasadas em lote:', err);
+                    showToast(`Concluídas ${concluidas}/${alvos.length}. Ocorreu um erro em parte do lote — tente novamente para finalizar o restante.`, 'error');
+                } finally {
+                    if (btn) { btn.disabled = false; btn.innerText = '✓ Concluir Todas OK (Master)'; }
+                }
+            });
         };
 
         window.copiarResumoWhatsApp = async () => {
