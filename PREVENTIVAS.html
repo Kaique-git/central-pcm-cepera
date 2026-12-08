@@ -3342,25 +3342,36 @@
             abrirModal('modalZoomFoto');
         };
 
-        function pedirConfirmacaoExclusao(titulo, msg, fn) {
+        let pendingDeleteOpts = null;
+        function pedirConfirmacaoExclusao(titulo, msg, fn, opts = null) {
             document.getElementById('deleteTitle').innerText = titulo;
             document.getElementById('deleteMsg').innerText = msg;
             pendingDeleteFn = fn;
+            pendingDeleteOpts = opts || null;
+            const btn = document.getElementById('btnConfirmarExclusao');
+            if (btn) {
+                btn.innerText = opts?.confirmLabel || 'Excluir';
+                btn.className = `btn-touch flex-1 text-white text-xs ${opts?.confirmColorClass || 'bg-rose-600 hover:bg-rose-700'}`;
+            }
             abrirModal('deleteOverlay');
         }
 
         window.executarExclusaoConfirmada = async () => {
             if (!pendingDeleteFn) return;
             const btn = document.getElementById('btnConfirmarExclusao');
-            btn.disabled = true; btn.innerText = 'Excluindo...';
+            const opts = pendingDeleteOpts;
+            btn.disabled = true; btn.innerText = opts?.loadingLabel || 'Excluindo...';
             try {
                 await pendingDeleteFn();
                 fecharModal('deleteOverlay');
             } catch (e) {
-                showToast('Erro ao excluir registro.', 'error');
+                showToast(opts?.errorMsg || 'Erro ao executar ação.', 'error');
             } finally {
-                btn.disabled = false; btn.innerText = 'Excluir';
+                btn.disabled = false;
+                btn.innerText = 'Excluir';
+                btn.className = 'btn-touch flex-1 bg-rose-600 hover:bg-rose-700 text-white text-xs';
                 pendingDeleteFn = null;
+                pendingDeleteOpts = null;
             }
         };
 
@@ -4026,6 +4037,11 @@
                 const hojeStr = getHojeStr();
                 await updateDoc(doc(db, 'ag_manutencao', o.id), montarPayloadConclusaoOkMaster(o, agoraIso, hojeStr, planosPorId));
                 showToast('Preventiva concluída com 100% das etapas marcadas como OK!', 'success');
+            }, {
+                confirmLabel: '✓ Confirmar e Concluir OK',
+                loadingLabel: 'Concluindo...',
+                confirmColorClass: 'bg-emerald-600 hover:bg-emerald-700',
+                errorMsg: 'Erro ao concluir preventiva.'
             });
         };
 
@@ -4063,6 +4079,11 @@
                 } finally {
                     if (btn) { btn.disabled = false; btn.innerText = '✓ Concluir Todas OK (Master)'; }
                 }
+            }, {
+                confirmLabel: `✓ Concluir ${alvos.length} OK`,
+                loadingLabel: 'Concluindo...',
+                confirmColorClass: 'bg-emerald-600 hover:bg-emerald-700',
+                errorMsg: 'Erro ao concluir preventivas.'
             });
         };
 
