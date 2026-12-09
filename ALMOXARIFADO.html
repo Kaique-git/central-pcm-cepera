@@ -666,10 +666,10 @@
                         <p id="sankhyaMetaInfo" class="text-xs font-semibold text-slate-500">Consulte todos os itens cadastrados no ERP e envie em 1 clique para o controle físico do almoxarifado.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <input type="file" id="inputSyncSankhyaCsv" accept=".csv,.txt" onchange="prepararSyncSankhyaCsv(event)" class="hidden">
+                        <input type="file" id="inputSyncSankhyaCsv" accept=".xls,.xlsx,.csv,.txt" onchange="prepararSyncSankhyaCsv(event)" class="hidden">
                         <button type="button" id="btnSyncSankhyaCsv" onclick="document.getElementById('inputSyncSankhyaCsv').click()" class="btn-touch bg-indigo-600 hover:bg-indigo-700 text-white text-xs py-2 px-3.5 shadow-2xs">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                            <span>Sincronizar CSV Sankhya</span>
+                            <span>Sincronizar XLS / CSV Sankhya</span>
                         </button>
                     </div>
                 </div>
@@ -1726,6 +1726,80 @@
                     <button type="submit" id="sdBtnConfirmar" class="btn-touch bg-amber-600 hover:bg-amber-700 text-white flex-1 text-xs justify-center">Confirmar Saída</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CONFERÊNCIA IMPORTAÇÃO SANKHYA (XLS / CSV) ==================== -->
+    <div id="modalSyncSankhyaResumo" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/65 z-[85] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-5xl sm:rounded-3xl rounded-t-3xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3 bg-slate-900 text-white shrink-0">
+                <div class="min-w-0">
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-indigo-300">Sincronização Incremental ERP Sankhya • 4 Colunas Filtradas</span>
+                    <h2 class="text-base sm:text-lg font-black truncate">Conferência de Produtos a Adicionar / Atualizar</h2>
+                    <p id="syncModalSubtituloAlm" class="text-[11px] font-semibold text-slate-300 truncate mt-0.5"></p>
+                </div>
+                <button type="button" onclick="cancelarSyncSankhya()" aria-label="Fechar" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
+                <!-- KPIs DE RESUMO -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+                        <div class="text-[10px] font-extrabold uppercase text-emerald-700">Novos (Faltavam)</div>
+                        <div id="syncModalKpiNovosAlm" class="text-xl font-black font-mono text-emerald-900 mt-0.5">+0</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200">
+                        <div class="text-[10px] font-extrabold uppercase text-amber-700">Alterados</div>
+                        <div id="syncModalKpiAltAlm" class="text-xl font-black font-mono text-amber-900 mt-0.5">0</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div class="text-[10px] font-extrabold uppercase text-slate-500">Já Existentes (Iguais)</div>
+                        <div id="syncModalKpiIguaisAlm" class="text-xl font-black font-mono text-slate-800 mt-0.5">0</div>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200">
+                        <div class="text-[10px] font-extrabold uppercase text-sky-700">Gravações no Banco</div>
+                        <div id="syncModalKpiBlocosAlm" class="text-sm font-black text-sky-950 mt-1 leading-tight">0 blocos</div>
+                    </div>
+                </div>
+
+                <!-- FILTROS E BUSCA -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="syncTabNovosAlm" onclick="setFiltroSyncSankhyaModal('NOVOS')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-emerald-600 text-white">Novos</button>
+                        <button type="button" id="syncTabAltAlm" onclick="setFiltroSyncSankhyaModal('ALTERADOS')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200">Alterados</button>
+                        <button type="button" id="syncTabTodosAlm" onclick="setFiltroSyncSankhyaModal('TODOS')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200">Todas as Mudanças</button>
+                    </div>
+                    <input type="text" id="syncModalBuscaAlm" oninput="renderTabelaSyncSankhyaModal()" placeholder="Filtrar código, descrição ou grupo..." class="input-clean py-1.5 text-xs font-semibold w-full sm:w-64">
+                </div>
+
+                <!-- TABELA DETALHADA -->
+                <div class="rounded-2xl border border-slate-200 overflow-hidden bg-white">
+                    <div class="max-h-[42vh] overflow-y-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead class="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
+                                <tr class="text-[10px] font-extrabold uppercase text-slate-500">
+                                    <th class="py-2 px-3">Ação</th>
+                                    <th class="py-2 px-3">Código</th>
+                                    <th class="py-2 px-3">Descrição / Título</th>
+                                    <th class="py-2 px-3">Grupo / Família</th>
+                                    <th class="py-2 px-3">Unid.</th>
+                                </tr>
+                            </thead>
+                            <tbody id="syncModalTbodyAlm" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                    <div id="syncModalFooterInfoAlm" class="px-3 py-2 bg-slate-50 border-t border-slate-100 text-[11px] font-semibold text-slate-500"></div>
+                </div>
+
+                <p class="text-[11px] font-semibold text-slate-500">Seu saldo físico, limites Mín/Máx, fotos e localizações no Almoxarifado <strong>não serão alterados</strong>. Apenas os blocos com novidades serão gravados no Firestore (0 leituras extras na comparação).</p>
+            </div>
+
+            <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-end gap-2 shrink-0">
+                <button type="button" onclick="cancelarSyncSankhya()" class="btn-touch bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs py-2 px-4">Cancelar</button>
+                <button type="button" id="btnConfirmarSyncSankhyaModal" onclick="confirmarSyncSankhya()" class="btn-touch bg-emerald-600 hover:bg-emerald-700 text-white text-xs py-2 px-5 shadow-sm">Confirmar e Sincronizar na Nuvem</button>
+            </div>
         </div>
     </div>
 
@@ -5294,44 +5368,271 @@
             }
         }
 
+        let syncSankhyaDiffState = { novos: [], alterados: [], iguais: 0, fileName: "", filtro: "NOVOS", chunksEst: 0 };
+
+        function garantirSheetJsAlm() {
+            if (window.XLSX) return Promise.resolve(window.XLSX);
+            const urls = [
+                "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",
+                "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
+            ];
+            return new Promise((resolve, reject) => {
+                let idx = 0;
+                const tentar = () => {
+                    if (window.XLSX) return resolve(window.XLSX);
+                    if (idx >= urls.length) return reject(new Error("Não foi possível carregar o leitor de Excel (.xls/.xlsx)."));
+                    const sc = document.createElement("script");
+                    sc.src = urls[idx++];
+                    sc.async = true;
+                    const t = setTimeout(() => { sc.remove(); tentar(); }, 10000);
+                    sc.onload = () => { clearTimeout(t); window.XLSX ? resolve(window.XLSX) : tentar(); };
+                    sc.onerror = () => { clearTimeout(t); sc.remove(); tentar(); };
+                    document.head.appendChild(sc);
+                };
+                tentar();
+            });
+        }
+
+        async function lerPlanilhaSankhyaAlm(file) {
+            const lname = String(file.name || "").toLowerCase();
+            const mapNovo = new Map();
+
+            if (lname.endsWith(".xls") || lname.endsWith(".xlsx")) {
+                const XLSX = await garantirSheetJsAlm();
+                const buf = await file.arrayBuffer();
+                const wb = XLSX.read(buf, { type: "array" });
+                const firstSheet = wb.Sheets[wb.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
+                if (!rows.length) return [];
+
+                const matchCol = (h, chaves) => chaves.some(k => h === k || h.includes(k));
+                let headerRowIdx = 0;
+                let idxCod = -1, idxTit = -1, idxFam = -1, idxUn = -1;
+
+                for (let r = 0; r < Math.min(rows.length, 12); r++) {
+                    const hdrs = (rows[r] || []).map(c => normKey(c));
+                    const cI = hdrs.findIndex(h => matchCol(h, ["cod_cepera", "codprod", "codigo", "cod", "referencia"]));
+                    const tI = hdrs.findIndex(h => matchCol(h, ["descrprod", "titulo", "descricao", "produto", "item"]));
+                    if (cI >= 0 && tI >= 0) {
+                        headerRowIdx = r;
+                        idxCod = cI;
+                        idxTit = tI;
+                        idxFam = hdrs.findIndex(h => matchCol(h, ["descrgrupoprod", "tipo_peca", "familia", "grupo", "categoria"]));
+                        idxUn = hdrs.findIndex(h => h === "un" || h === "und" || h.includes("unidade") || h.includes("codvol"));
+                        break;
+                    }
+                }
+                if (idxCod < 0) idxCod = 0;
+                if (idxTit < 0) idxTit = 1;
+
+                for (let i = headerRowIdx + 1; i < rows.length; i++) {
+                    const cols = rows[i] || [];
+                    const cod = String(cols[idxCod] ?? "").trim();
+                    const tit = String(cols[idxTit] ?? "").trim();
+                    if (!cod || !tit) continue;
+                    const tipo = idxFam >= 0 ? (String(cols[idxFam] ?? "").trim().toUpperCase() || "GERAL") : "GERAL";
+                    const un = idxUn >= 0 ? (String(cols[idxUn] ?? "").trim().toUpperCase() || "UN") : "UN";
+                    mapNovo.set(cod, { codigo: cod, titulo: tit, tipo_peca: tipo, unidade: un });
+                }
+                return Array.from(mapNovo.values());
+            }
+
+            const buf = await file.arrayBuffer();
+            let text = new TextDecoder("utf-8", { fatal: false }).decode(buf);
+            if (text.includes("\uFFFD")) text = new TextDecoder("iso-8859-1").decode(buf);
+            const parsed = parseCsvRobusto(text);
+            parsed.records.forEach(r => {
+                const cod = String(lerCampoFlex(r, ["COD_CEPERA", "Codigo", "CODPROD", "Cod", "Referencia"])).trim();
+                const tit = String(lerCampoFlex(r, ["Título", "Titulo", "DESCRPROD", "Descricao", "Produto", "Item"])).trim();
+                const tipo = String(lerCampoFlex(r, ["TIPO_PEÇA", "TIPO_PECA", "DESCRGRUPOPROD", "Familia", "Grupo", "Categoria"])).trim().toUpperCase() || "GERAL";
+                const un = String(lerCampoFlex(r, ["UN", "UND", "Unidade", "CODVOL"])).trim().toUpperCase() || "UN";
+                if (cod && tit) mapNovo.set(cod, { codigo: cod, titulo: tit, tipo_peca: tipo, unidade: un });
+            });
+            return Array.from(mapNovo.values());
+        }
+
+        function estimarChunksAlteradosAlm(antes, depois) {
+            const chunkSize = 1000;
+            const total = Math.max(1, Math.ceil(depois.length / chunkSize));
+            let gravar = 0;
+            for (let i = 0; i < total; i++) {
+                const sNew = depois.slice(i * chunkSize, (i + 1) * chunkSize);
+                const sOld = (antes || []).slice(i * chunkSize, (i + 1) * chunkSize);
+                if (sNew.length !== sOld.length) { gravar++; continue; }
+                let diff = false;
+                for (let j = 0; j < sNew.length; j++) {
+                    if (sNew[j].codigo !== sOld[j].codigo || sNew[j].titulo !== sOld[j].titulo || sNew[j].tipo_peca !== sOld[j].tipo_peca || (sNew[j].unidade || "UN") !== (sOld[j].unidade || "UN")) {
+                        diff = true;
+                        break;
+                    }
+                }
+                if (diff) gravar++;
+            }
+            return gravar;
+        }
+
+        window.setFiltroSyncSankhyaModal = (filtro) => {
+            syncSankhyaDiffState.filtro = filtro;
+            const tabs = {
+                NOVOS: ["syncTabNovosAlm", "bg-emerald-600 text-white"],
+                ALTERADOS: ["syncTabAltAlm", "bg-amber-600 text-white"],
+                TODOS: ["syncTabTodosAlm", "bg-indigo-600 text-white"]
+            };
+            Object.entries(tabs).forEach(([k, [id, activeCls]]) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.className = k === filtro
+                    ? `px-3 py-1.5 rounded-xl text-[11px] font-extrabold ${activeCls}`
+                    : "px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200";
+            });
+            renderTabelaSyncSankhyaModal();
+        };
+
+        window.renderTabelaSyncSankhyaModal = () => {
+            const tbody = document.getElementById("syncModalTbodyAlm");
+            const foot = document.getElementById("syncModalFooterInfoAlm");
+            if (!tbody) return;
+
+            const q = normKey(document.getElementById("syncModalBuscaAlm")?.value || "");
+            const { novos, alterados, iguais, filtro } = syncSankhyaDiffState;
+
+            let linhas = [];
+            if (filtro === "NOVOS" || filtro === "TODOS") {
+                novos.forEach(it => linhas.push({ tipo: "NOVO", novo: it, anterior: null }));
+            }
+            if (filtro === "ALTERADOS" || filtro === "TODOS") {
+                alterados.forEach(par => linhas.push({ tipo: "ALTERADO", novo: par.novo, anterior: par.anterior }));
+            }
+            if (q) {
+                linhas = linhas.filter(l => normKey(`${l.novo.codigo} ${l.novo.titulo} ${l.novo.tipo_peca} ${l.novo.unidade}`).includes(q));
+            }
+
+            if (!novos.length && !alterados.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-10 px-4 text-center text-emerald-700 font-extrabold">Catálogo 100% atualizado! Todos os ${iguais.toLocaleString("pt-BR")} produtos do arquivo já estavam cadastrados sem alterações (0 gravações necessárias).</td></tr>`;
+                if (foot) foot.textContent = "Nenhuma pendência encontrada.";
+                return;
+            }
+
+            if (!linhas.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 px-4 text-center text-slate-400 font-bold">Nenhum item encontrado para este filtro.</td></tr>`;
+                if (foot) foot.textContent = "0 itens exibidos neste filtro.";
+                return;
+            }
+
+            const MAX_ROWS = 500;
+            const vis = linhas.slice(0, MAX_ROWS);
+            tbody.innerHTML = vis.map(l => {
+                const badge = l.tipo === "NOVO"
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">NOVO</span>`
+                    : `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">ALTERADO</span>`;
+                const descHtml = l.tipo === "ALTERADO" && l.anterior && l.anterior.titulo !== l.novo.titulo
+                    ? `<div class="text-[10px] text-slate-400 line-through">${escapeHtml(l.anterior.titulo)}</div><div class="font-bold text-slate-900">${escapeHtml(l.novo.titulo)}</div>`
+                    : `<div class="font-bold text-slate-900">${escapeHtml(l.novo.titulo)}</div>`;
+                const grpHtml = l.tipo === "ALTERADO" && l.anterior && l.anterior.tipo_peca !== l.novo.tipo_peca
+                    ? `<div class="text-[10px] text-slate-400 line-through">${escapeHtml(l.anterior.tipo_peca || "-")}</div><div class="font-semibold text-slate-700">${escapeHtml(l.novo.tipo_peca || "GERAL")}</div>`
+                    : `<span class="font-semibold text-slate-600">${escapeHtml(l.novo.tipo_peca || "GERAL")}</span>`;
+                return `
+                    <tr class="hover:bg-slate-50/70">
+                        <td class="py-2 px-3 whitespace-nowrap">${badge}</td>
+                        <td class="py-2 px-3 font-mono font-black text-slate-800 whitespace-nowrap">${escapeHtml(l.novo.codigo)}</td>
+                        <td class="py-2 px-3">${descHtml}</td>
+                        <td class="py-2 px-3">${grpHtml}</td>
+                        <td class="py-2 px-3 font-mono font-bold text-slate-600 whitespace-nowrap">${escapeHtml(l.novo.unidade || "UN")}</td>
+                    </tr>`;
+            }).join("");
+
+            if (foot) {
+                foot.textContent = linhas.length > MAX_ROWS
+                    ? `Exibindo os primeiros ${MAX_ROWS} de ${linhas.length.toLocaleString("pt-BR")} itens — use a busca acima para localizar um código específico.`
+                    : `Exibindo ${linhas.length.toLocaleString("pt-BR")} item(ns) neste filtro.`;
+            }
+        };
+
         window.prepararSyncSankhyaCsv = async (event) => {
             const file = event?.target?.files?.[0];
             if (!file) return;
-            const text = await file.text();
-            const parsed = parseCsvRobusto(text);
-            const mapNovo = new Map();
-            parsed.records.forEach(r => {
-                const cod = String(lerCampoFlex(r, ["COD_CEPERA", "Codigo", "CODPROD"])).trim();
-                const tit = String(lerCampoFlex(r, ["Título", "Titulo", "DESCRPROD", "Descricao"])).trim();
-                const tipo = String(lerCampoFlex(r, ["TIPO_PEÇA", "TIPO_PECA", "Familia", "Grupo"])).trim().toUpperCase();
-                if (cod && tit) mapNovo.set(cod, { codigo: cod, titulo: tit, tipo_peca: tipo });
-            });
-            const atualMap = new Map(sankhyaCatalogo.map(x => [x.codigo, x]));
-            let novos = 0, alterados = 0, iguais = 0;
-            mapNovo.forEach((v, k) => {
-                const prev = atualMap.get(k);
-                if (!prev) novos++;
-                else if (prev.titulo !== v.titulo || prev.tipo_peca !== v.tipo_peca) alterados++;
-                else iguais++;
-                atualMap.set(k, v);
-            });
-            syncSankhyaPendente = [...atualMap.values()];
-            document.getElementById("syncSankhyaResumoTxt").textContent = `${file.name}: +${novos} novo(s) • ${alterados} atualizado(s) • ${iguais} inalterado(s) (Total pós-sinc.: ${syncSankhyaPendente.length.toLocaleString("pt-BR")} itens)`;
-            const box = document.getElementById("boxSyncSankhyaPreview");
-            box.classList.remove("hidden"); box.removeAttribute("hidden");
-            event.target.value = "";
+            try {
+                showToast(`Lendo ${file.name} localmente (0 leituras no banco)...`, "info");
+                const lote = await lerPlanilhaSankhyaAlm(file);
+                if (!lote.length) {
+                    showToast("Nenhuma coluna Código/Descrição reconhecida no arquivo.", "error");
+                    return;
+                }
+                const atualMap = new Map(sankhyaCatalogo.map(x => [x.codigo, x]));
+                const novos = [], alterados = [];
+                let iguais = 0;
+                lote.forEach(v => {
+                    const prev = atualMap.get(v.codigo);
+                    if (!prev) {
+                        novos.push(v);
+                    } else if (prev.titulo !== v.titulo || (prev.tipo_peca || "") !== (v.tipo_peca || "") || (prev.unidade || "UN") !== (v.unidade || "UN")) {
+                        alterados.push({ novo: v, anterior: prev });
+                    } else {
+                        iguais++;
+                    }
+                    atualMap.set(v.codigo, v);
+                });
+
+                const listaFinal = [...atualMap.values()];
+                const chunksEst = (novos.length || alterados.length) ? estimarChunksAlteradosAlm(sankhyaCatalogo, listaFinal) : 0;
+                syncSankhyaPendente = (novos.length || alterados.length) ? listaFinal : null;
+                syncSankhyaDiffState = {
+                    novos,
+                    alterados,
+                    iguais,
+                    fileName: file.name,
+                    filtro: novos.length ? "NOVOS" : (alterados.length ? "ALTERADOS" : "TODOS"),
+                    chunksEst
+                };
+
+                document.getElementById("syncModalSubtituloAlm").textContent = `${file.name} • ${lote.length.toLocaleString("pt-BR")} linhas lidas no navegador • Total pós-sinc.: ${listaFinal.length.toLocaleString("pt-BR")} itens`;
+                document.getElementById("syncModalKpiNovosAlm").textContent = `+${novos.length.toLocaleString("pt-BR")}`;
+                document.getElementById("syncModalKpiAltAlm").textContent = alterados.length.toLocaleString("pt-BR");
+                document.getElementById("syncModalKpiIguaisAlm").textContent = iguais.toLocaleString("pt-BR");
+                document.getElementById("syncModalKpiBlocosAlm").textContent = chunksEst > 0 ? `${chunksEst} bloco(s) (incremental)` : "0 gravações (já atualizado)";
+
+                document.getElementById("syncTabNovosAlm").textContent = `Novos (${novos.length.toLocaleString("pt-BR")})`;
+                document.getElementById("syncTabAltAlm").textContent = `Alterados (${alterados.length.toLocaleString("pt-BR")})`;
+                document.getElementById("syncTabTodosAlm").textContent = `Todas as Mudanças (${(novos.length + alterados.length).toLocaleString("pt-BR")})`;
+
+                const buscaEl = document.getElementById("syncModalBuscaAlm");
+                if (buscaEl) buscaEl.value = "";
+
+                const btnConf = document.getElementById("btnConfirmarSyncSankhyaModal");
+                if (btnConf) {
+                    const temMudanca = novos.length > 0 || alterados.length > 0;
+                    btnConf.disabled = !temMudanca;
+                    btnConf.classList.toggle("opacity-50", !temMudanca);
+                    btnConf.classList.toggle("cursor-not-allowed", !temMudanca);
+                    btnConf.textContent = temMudanca
+                        ? `Confirmar e Sincronizar (+${novos.length} novos, ${alterados.length} alterados)`
+                        : "Nada a sincronizar (Já atualizado)";
+                }
+
+                setFiltroSyncSankhyaModal(syncSankhyaDiffState.filtro);
+                abrirModalAlm("modalSyncSankhyaResumo");
+            } catch (err) {
+                console.error("Erro ao ler planilha Sankhya:", err);
+                showToast(`Erro ao ler arquivo: ${err.message || "verifique o formato (.xls, .xlsx ou .csv)"}`, "error");
+            } finally {
+                if (event?.target) event.target.value = "";
+            }
         };
 
         window.cancelarSyncSankhya = () => {
             syncSankhyaPendente = null;
             const box = document.getElementById("boxSyncSankhyaPreview");
-            box.classList.add("hidden"); box.setAttribute("hidden", "");
+            if (box) { box.classList.add("hidden"); box.setAttribute("hidden", ""); }
+            fecharModalAlm("modalSyncSankhyaResumo");
         };
 
         window.confirmarSyncSankhya = async () => {
             if (!syncSankhyaPendente) return;
-            const btn = document.getElementById("btnConfirmarSyncSankhya");
-            if (btn) btn.disabled = true;
+            const btn = document.getElementById("btnConfirmarSyncSankhyaModal") || document.getElementById("btnConfirmarSyncSankhya");
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = "Sincronizando blocos na nuvem...";
+            }
             try {
                 await salvarCatalogoSankhyaEmChunks(syncSankhyaPendente);
                 cancelarSyncSankhya();
