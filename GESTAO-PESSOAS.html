@@ -1006,6 +1006,7 @@
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5">
                             <button type="button" onclick="document.getElementById('inputCsvSankhyaGp')?.click()" class="btn-gp bg-sky-600 hover:bg-sky-700 text-white text-[11px] py-1.5 px-2.5">Importar XLS / CSV Sankhya</button>
+                            <button type="button" onclick="limparLixoCatalogoSankhyaGp()" class="btn-gp bg-rose-600 hover:bg-rose-700 text-white text-[11px] py-1.5 px-2.5">Limpar Lixo Sankhya</button>
                             <button type="button" onclick="exportarJsonSankhyaGp()" class="btn-gp bg-slate-700 hover:bg-slate-600 text-white text-[11px] py-1.5 px-2.5">Baixar JSON</button>
                             <button type="button" onclick="copiarRegrasFirestoreGp()" class="btn-gp bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] py-1.5 px-2.5">Regras DB</button>
                             <button type="button" id="btnPublicarGithubSankhyaGp" onclick="publicarJsonSankhyaGithubGp(false)" class="btn-gp bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] py-1.5 px-3">Publicar JSON no GitHub</button>
@@ -2068,6 +2069,7 @@
                     if (!codigo || !titulo) continue;
                     const rawFam = idxFam >= 0 ? String(cols[idxFam] ?? "").trim().toUpperCase() : "";
                     const tipo_peca_raw = /^\d+$/.test(rawFam) ? "" : rawFam;
+                    if (isItemSankhyaCorrompidoGp(codigo, titulo, tipo_peca_raw)) continue;
                     const unidade_raw = idxUn >= 0 ? String(cols[idxUn] ?? "").trim().toUpperCase() : "";
                     map.set(codigo, { codigo, titulo, tipo_peca_raw, unidade_raw });
                 }
@@ -2118,11 +2120,53 @@
                 if (!codigo || !titulo) continue;
                 const rawFam = idxFam >= 0 ? String(cols[idxFam] || "").trim().toUpperCase() : "";
                 const tipo_peca_raw = /^\d+$/.test(rawFam) ? "" : rawFam;
+                if (isItemSankhyaCorrompidoGp(codigo, titulo, tipo_peca_raw)) continue;
                 const unidade_raw = idxUn >= 0 ? String(cols[idxUn] || "").trim().toUpperCase() : "";
                 map.set(codigo, { codigo, titulo, tipo_peca_raw, unidade_raw });
             }
             return { itens: Array.from(map.values()), colunas };
         }
+
+        function isItemSankhyaCorrompidoGp(cod, tit, fam = "") {
+            const c = String(cod || "").trim();
+            const t = String(tit || "").trim();
+            if (!c || !t) return true;
+            if (c.includes(";") || c.includes("\n") || c.length > 35) return true;
+            if (c === t && !/^\d{3,}$/.test(c)) return true;
+            if (/^(emissao|emissão|possui calc|entrada$)/i.test(c)) return true;
+            if (String(fam || "").trim().toUpperCase() === "GERAL" && (!/^\d{3,}$/.test(c) || c === t)) return true;
+            return false;
+        }
+
+        window.limparLixoCatalogoSankhyaGp = async () => {
+            if (!isMasterAtivoGp()) {
+                showToast("Desbloqueie o Menu Master primeiro.", "warn");
+                return;
+            }
+            const antes = sankhyaList.length;
+            const limpos = sankhyaList.filter(it => !isItemSankhyaCorrompidoGp(it.codigo, it.titulo, it.tipo_peca));
+            const removidos = antes - limpos.length;
+            if (removidos <= 0) {
+                showToast(`Catálogo já está 100% limpo (${antes.toLocaleString("pt-BR")} itens válidos).`, "info");
+                return;
+            }
+            if (!window.confirm(`Foram encontrados ${removidos.toLocaleString("pt-BR")} registro(s) corrompido(s) de quebra de linha de CSV (ex.: família GERAL com texto quebrado). Deseja removê-los e atualizar a nuvem agora?`)) {
+                return;
+            }
+            try {
+                showToast(`Limpando ${removidos.toLocaleString("pt-BR")} registro(s) corrompido(s) na nuvem...`, "info");
+                const { chunksGravados } = await publicarSankhyaNaNuvemGp(limpos, false);
+                indexarSankhyaGp(limpos);
+                showToast(`Faxina concluída! ${removidos.toLocaleString("pt-BR")} registro(s) removido(s) (${chunksGravados} bloco(s) gravado(s)).`, "success");
+                if (getGithubCfgSankhyaGp().token && getGithubCfgSankhyaGp().autoPush) {
+                    await publicarJsonSankhyaGithubGp(true);
+                }
+                if (abaAtual === "ferramentas") renderTabelaBancoSankhyaGp();
+            } catch (err) {
+                console.error("Erro ao limpar catálogo Sankhya GP:", err);
+                showToast("Erro ao gravar catálogo limpo na nuvem.", "error");
+            }
+        };
 
         function estimarChunksAlteradosGp(antes, depois) {
             const chunkSize = 1000;
