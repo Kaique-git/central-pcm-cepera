@@ -6238,60 +6238,144 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
         function montarHtmlEmailProgFdsGp(dataFdsIso, atividades, admLista, enviadoPorNome) {
             const dataBr = formatDataBrFdsGp(dataFdsIso) || dataFdsIso;
             const q = calcularQuantidadesFdsGp(atividades, admLista);
-            const rowsHtml = (atividades || []).map(a => {
+            const logoUrl = LOGO_CEPERA_FALLBACK;
+
+            const badgeTipo = (tipo) => {
+                const t = normText(tipo);
+                let bg = "#f1f5f9", fg = "#334155", bd = "#cbd5e1";
+                if (t.includes("preventiv")) { bg = "#ecfdf5"; fg = "#047857"; bd = "#a7f3d0"; }
+                else if (t.includes("corretiva program")) { bg = "#fffbeb"; fg = "#b45309"; bd = "#fde68a"; }
+                else if (t.includes("corretiv")) { bg = "#fff1f2"; fg = "#be123c"; bd = "#fecdd3"; }
+                else if (t.includes("program")) { bg = "#eef2ff"; fg = "#3730a3"; bd = "#c7d2fe"; }
+                return `<span style="display:inline-block;padding:3px 8px;border-radius:6px;background:${bg};color:${fg};border:1px solid ${bd};font-size:10px;font-weight:700;letter-spacing:0.2px;white-space:nowrap;">${escapeHtml(tipo || "Programada")}</span>`;
+            };
+
+            const badgeEquipe = (eq) => {
+                const e = normText(eq);
+                let bg = "#f8fafc", fg = "#475569", bd = "#e2e8f0";
+                if (e.includes("mecanic")) { bg = "#eef2ff"; fg = "#3730a3"; bd = "#c7d2fe"; }
+                else if (e.includes("eletric")) { bg = "#fffbeb"; fg = "#92400e"; bd = "#fde68a"; }
+                else if (e.includes("terceir")) { bg = "#f0f9ff"; fg = "#0369a1"; bd = "#bae6fd"; }
+                else if (e.includes("utilid") || e.includes("predial")) { bg = "#f0fdf4"; fg = "#166534"; bd = "#bbf7d0"; }
+                if (!eq) return `<span style="color:#94a3b8;font-size:11px;">—</span>`;
+                return `<span style="display:inline-block;padding:3px 8px;border-radius:6px;background:${bg};color:${fg};border:1px solid ${bd};font-size:10px;font-weight:700;white-space:nowrap;">${escapeHtml(eq)}</span>`;
+            };
+
+            const rowsHtml = (atividades || []).map((a, idx) => {
                 const respArr = (a.responsaveis || []).filter(Boolean);
                 const respHtml = respArr.length
-                    ? respArr.map(r => escapeHtml(r)).join("<br>")
-                    : (Number(a.qtd_extra || 0) > 0 ? `${a.qtd_extra} colaborador(es)` : "");
+                    ? respArr.map(r => `<div style="line-height:1.45;color:#1e293b;font-weight:600;">${escapeHtml(r)}</div>`).join("")
+                    : (Number(a.qtd_extra || 0) > 0
+                        ? `<span style="color:#0369a1;font-weight:700;font-size:11px;">${a.qtd_extra} colaborador(es)</span>`
+                        : `<span style="color:#94a3b8;">—</span>`);
+                const rowBg = idx % 2 === 1 ? "#f8fafc" : "#ffffff";
                 return `
-                    <tr>
-                        <td style="border:1px solid #64748b;padding:6px 10px;text-align:center;font-weight:700;color:#0f172a;">${escapeHtml(a.tipo || "")}</td>
-                        <td style="border:1px solid #64748b;padding:6px 10px;text-align:center;color:#0f172a;">${escapeHtml(a.atividade || "")}</td>
-                        <td style="border:1px solid #64748b;padding:6px 10px;text-align:center;color:#0f172a;">${escapeHtml(a.local || "")}</td>
-                        <td style="border:1px solid #64748b;padding:6px 10px;text-align:center;color:#0f172a;">${respHtml}</td>
-                        <td style="border:1px solid #64748b;padding:6px 10px;text-align:center;color:#0f172a;">${escapeHtml(a.equipe || "")}</td>
+                    <tr style="background:${rowBg};">
+                        <td style="border-bottom:1px solid #e2e8f0;padding:10px 12px;vertical-align:top;">${badgeTipo(a.tipo)}</td>
+                        <td style="border-bottom:1px solid #e2e8f0;padding:10px 12px;vertical-align:top;color:#0f172a;font-weight:600;line-height:1.4;">${escapeHtml(a.atividade || "")}</td>
+                        <td style="border-bottom:1px solid #e2e8f0;padding:10px 12px;vertical-align:top;color:#334155;font-weight:600;white-space:nowrap;">${escapeHtml(a.local || "—")}</td>
+                        <td style="border-bottom:1px solid #e2e8f0;padding:10px 12px;vertical-align:top;">${respHtml}</td>
+                        <td style="border-bottom:1px solid #e2e8f0;padding:10px 12px;vertical-align:top;text-align:right;">${badgeEquipe(a.equipe)}</td>
                     </tr>`;
             }).join("");
 
             const admArr = Array.isArray(admLista) ? admLista : [...(admLista || [])];
-            const admRowsHtml = admArr.length ? `
-                <tr>
-                    <td colspan="3" style="border:1px solid #64748b;padding:8px 10px;text-align:center;font-weight:800;color:#0f172a;background:#f8fafc;">Acompanhamento</td>
-                    <td style="border:1px solid #64748b;padding:6px 10px;text-align:center;color:#0f172a;">${admArr.map(n => escapeHtml(n)).join("<br>")}</td>
-                    <td style="border:1px solid #64748b;padding:6px 10px;text-align:center;font-weight:700;color:#0f172a;">ADM</td>
-                </tr>` : "";
+            const admBlockHtml = admArr.length ? `
+                <div style="margin-top:18px;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #0f766e;border-radius:8px;">
+                    <div style="font-size:10px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;color:#0f766e;margin-bottom:8px;">Acompanhamento — Liderança / ADM (${admArr.length})</div>
+                    <div style="line-height:1.8;">
+                        ${admArr.map(n => `<span style="display:inline-block;margin:0 6px 6px 0;padding:4px 10px;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-weight:700;color:#0f172a;">${escapeHtml(n)}</span>`).join("")}
+                    </div>
+                </div>` : "";
+
+            const emitidoEm = new Date().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
             return `
-<div style="font-family:Calibri,Segoe UI,Arial,sans-serif;font-size:13px;color:#0f172a;">
-    <h2 style="margin:0 0 12px 0;font-size:18px;font-weight:800;color:#0f172a;">Programação de Trabalhos para o Fim de Semana - ${escapeHtml(dataBr)}</h2>
-    <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-bottom:16px;min-width:240px;font-size:12px;">
-        <thead>
-            <tr><th colspan="2" style="border:1px solid #64748b;padding:5px 12px;background:#f1f5f9;font-weight:800;text-align:center;">Quantidades</th></tr>
-        </thead>
-        <tbody>
-            <tr><td style="border:1px solid #64748b;padding:4px 12px;">Mecânicas</td><td style="border:1px solid #64748b;padding:4px 16px;text-align:center;font-weight:700;">${q.mecanicas}</td></tr>
-            <tr><td style="border:1px solid #64748b;padding:4px 12px;">Elétricas</td><td style="border:1px solid #64748b;padding:4px 16px;text-align:center;font-weight:700;">${q.eletricas}</td></tr>
-            <tr><td style="border:1px solid #64748b;padding:4px 12px;">Terceirizada</td><td style="border:1px solid #64748b;padding:4px 16px;text-align:center;font-weight:700;">${q.terceirizada}</td></tr>
-            <tr><td style="border:1px solid #64748b;padding:4px 12px;">ADM</td><td style="border:1px solid #64748b;padding:4px 16px;text-align:center;font-weight:700;">${q.adm}</td></tr>
-            <tr><td style="border:1px solid #64748b;padding:4px 12px;font-weight:800;background:#f8fafc;">Total</td><td style="border:1px solid #64748b;padding:4px 16px;text-align:center;font-weight:800;background:#f8fafc;">${q.total}</td></tr>
-        </tbody>
+<div style="margin:0;padding:16px;background:#f1f5f9;font-family:'Segoe UI',Inter,Arial,sans-serif;color:#0f172a;">
+    <table cellpadding="0" cellspacing="0" width="100%" style="max-width:780px;margin:0 auto;background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;border-collapse:separate;">
+        <!-- CABEÇALHO CORPORATIVO -->
+        <tr>
+            <td style="background:#0f172a;padding:22px 26px;border-bottom:3px solid #10b981;">
+                <table cellpadding="0" cellspacing="0" width="100%">
+                    <tr>
+                        <td style="vertical-align:middle;">
+                            <div style="font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#6ee7b7;">Central PCM Cepêra • Trabalhos Programados</div>
+                            <div style="font-size:20px;font-weight:800;color:#ffffff;margin-top:4px;line-height:1.25;">Programação de Trabalhos — Fim de Semana</div>
+                            <div style="font-size:12px;font-weight:600;color:#cbd5e1;margin-top:4px;">Data programada: <strong style="color:#ffffff;">${escapeHtml(dataBr)}</strong> &nbsp;•&nbsp; ${(atividades || []).length} atividade(s)</div>
+                        </td>
+                        <td style="vertical-align:middle;text-align:right;width:110px;">
+                            <div style="display:inline-block;background:#ffffff;padding:6px 10px;border-radius:8px;">
+                                <img src="${logoUrl}" alt="Cepêra" style="height:28px;width:auto;display:block;">
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+
+        <!-- CORPO -->
+        <tr>
+            <td style="padding:22px 26px;">
+                <!-- RESUMO DE EFETIVO -->
+                <div style="font-size:10px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;color:#64748b;margin-bottom:8px;">Resumo de Efetivo Escalado</div>
+                <table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:separate;border-spacing:6px 0;margin:0 -6px 20px -6px;">
+                    <tr>
+                        <td width="20%" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 8px;text-align:center;">
+                            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#475569;">Mecânica</div>
+                            <div style="font-size:20px;font-weight:800;color:#1e293b;margin-top:2px;">${q.mecanicas}</div>
+                        </td>
+                        <td width="20%" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 8px;text-align:center;">
+                            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#475569;">Elétrica</div>
+                            <div style="font-size:20px;font-weight:800;color:#1e293b;margin-top:2px;">${q.eletricas}</div>
+                        </td>
+                        <td width="20%" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 8px;text-align:center;">
+                            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#475569;">Terceirizada</div>
+                            <div style="font-size:20px;font-weight:800;color:#1e293b;margin-top:2px;">${q.terceirizada}</div>
+                        </td>
+                        <td width="20%" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 8px;text-align:center;">
+                            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#475569;">ADM</div>
+                            <div style="font-size:20px;font-weight:800;color:#1e293b;margin-top:2px;">${q.adm}</div>
+                        </td>
+                        <td width="20%" style="background:#0f172a;border:1px solid #0f172a;border-radius:8px;padding:10px 8px;text-align:center;">
+                            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#6ee7b7;">Total</div>
+                            <div style="font-size:20px;font-weight:800;color:#ffffff;margin-top:2px;">${q.total}</div>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- TABELA DE ATIVIDADES -->
+                <div style="font-size:10px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;color:#64748b;margin-bottom:8px;">Cronograma de Atividades</div>
+                <table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;font-size:12px;">
+                    <thead>
+                        <tr style="background:#f1f5f9;">
+                            <th style="border-bottom:2px solid #cbd5e1;padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:#475569;">Demanda</th>
+                            <th style="border-bottom:2px solid #cbd5e1;padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:#475569;">Atividade / Descrição</th>
+                            <th style="border-bottom:2px solid #cbd5e1;padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:#475569;">Local</th>
+                            <th style="border-bottom:2px solid #cbd5e1;padding:9px 12px;text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:#475569;">Responsável</th>
+                            <th style="border-bottom:2px solid #cbd5e1;padding:9px 12px;text-align:right;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.5px;color:#475569;">Equipe</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHtml || `<tr><td colspan="5" style="padding:16px;text-align:center;color:#94a3b8;font-weight:600;">Nenhuma atividade cadastrada.</td></tr>`}
+                    </tbody>
+                </table>
+
+                ${admBlockHtml}
+            </td>
+        </tr>
+
+        <!-- RODAPÉ -->
+        <tr>
+            <td style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 26px;font-size:11px;color:#64748b;">
+                <table cellpadding="0" cellspacing="0" width="100%">
+                    <tr>
+                        <td>Enviado por: <strong style="color:#0f172a;">${escapeHtml(enviadoPorNome || "PCM Cepêra")}</strong></td>
+                        <td style="text-align:right;">Central PCM Cepêra • ${escapeHtml(emitidoEm)}</td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
     </table>
-    <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:920px;font-size:12px;">
-        <thead>
-            <tr style="background:#a7f3a0;color:#052e16;">
-                <th style="border:1px solid #64748b;padding:7px 10px;text-align:center;font-weight:800;">Tipo de Demanda</th>
-                <th style="border:1px solid #64748b;padding:7px 10px;text-align:center;font-weight:800;">Atividade / Descrição</th>
-                <th style="border:1px solid #64748b;padding:7px 10px;text-align:center;font-weight:800;">Local</th>
-                <th style="border:1px solid #64748b;padding:7px 10px;text-align:center;font-weight:800;">Responsável</th>
-                <th style="border:1px solid #64748b;padding:7px 10px;text-align:center;font-weight:800;">Equipe</th>
-            </tr>
-        </thead>
-        <tbody>
-            ${rowsHtml}
-            ${admRowsHtml}
-        </tbody>
-    </table>
-    <p style="margin-top:12px;font-size:11px;color:#475569;">Programação gerada pela <strong>Central PCM Cepêra</strong> • Enviado por: <strong>${escapeHtml(enviadoPorNome || "PCM")}</strong></p>
 </div>`;
         }
 
