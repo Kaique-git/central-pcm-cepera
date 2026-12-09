@@ -249,6 +249,11 @@
                         <span class="flex-1">Solicitações de Ferramentas</span>
                         <span id="tabCntSolicitacoes" class="nav-badge-count px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">0</span>
                     </button>
+                    <button type="button" id="tabBtn-programacao_fds" onclick="mudarAbaGp('programacao_fds')" class="nav-item">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        <span class="flex-1">Programação FDS</span>
+                        <span id="tabCntProgFds" class="nav-badge-count px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">0</span>
+                    </button>
 
                     <!-- SINCRONIZAÇÃO & BANCO SANKHYA -->
                     <div class="pt-4 mt-4 border-t border-slate-200/80 px-1 space-y-2">
@@ -313,6 +318,7 @@
                     <button type="button" id="mobBtn-termos" onclick="mudarAbaGp('termos')" class="mob-tab">Termos (Uso Individual)</button>
                     <button type="button" id="mobBtn-ferramentas" onclick="mudarAbaGp('ferramentas')" class="mob-tab">Ferramentas &amp; Sankhya</button>
                     <button type="button" id="mobBtn-solicitacoes" onclick="mudarAbaGp('solicitacoes')" class="mob-tab">Solicitações</button>
+                    <button type="button" id="mobBtn-programacao_fds" onclick="mudarAbaGp('programacao_fds')" class="mob-tab">Programação FDS</button>
                 </div>
 
                 <!-- CONTEÚDO PRINCIPAL -->
@@ -631,6 +637,189 @@
                                         <tbody id="tbodyBancoSankhyaGp" class="divide-y divide-slate-100"></tbody>
                                     </table>
                                 </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ==================== ABA 6: PROGRAMAÇÃO DE TRABALHOS FDS (ADMIN) ==================== -->
+                    <section id="view-programacao_fds" class="hidden space-y-4">
+                        <!-- CABEÇALHO & CONFIGURAÇÃO DO ENVIO -->
+                        <div class="card-gp p-4 sm:p-5 space-y-4">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Administração PCM • Trabalhos Programados</span>
+                                    <h2 class="text-base font-black text-slate-900 mt-1">Programação de Trabalhos para o Fim de Semana</h2>
+                                    <p class="text-xs font-semibold text-slate-500">Monte o cronograma integrado à equipe e à árvore de ativos, confira a prévia e envie em 1 clique.</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" onclick="carregarUltimaProgFdsGp()" class="btn-gp bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs">Copiar Semana Anterior</button>
+                                    <button type="button" onclick="novaProgFdsGp()" class="btn-gp bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs">Nova / Limpar</button>
+                                    <button type="button" onclick="salvarRascunhoProgFdsGp()" class="btn-gp bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 text-xs">Salvar Rascunho</button>
+                                    <button type="button" onclick="abrirModalConfirmarEnvioFdsGp()" class="btn-gp bg-emerald-600 hover:bg-emerald-700 text-white text-xs shadow-sm">
+                                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                                        <span>Prévia &amp; Enviar E-mail</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+                                <div class="sm:col-span-3">
+                                    <label for="fdsDataInput" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Data do Fim de Semana *</label>
+                                    <input type="date" id="fdsDataInput" onchange="atualizarAssuntoPreviewFdsGp()" class="input-gp font-mono font-extrabold">
+                                </div>
+                                <div class="sm:col-span-5">
+                                    <label for="fdsEmailPara" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Destinatário Padrão (separe múltiplos com ;)</label>
+                                    <input type="text" id="fdsEmailPara" value="trabalhosprogramados@cepera.com.br" class="input-gp font-mono font-bold">
+                                </div>
+                                <div class="sm:col-span-4">
+                                    <label for="fdsEmailCc" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Cópia / CC (Opcional)</label>
+                                    <input type="text" id="fdsEmailCc" placeholder="ex: supervisor@cepera.com.br" class="input-gp font-mono">
+                                </div>
+                            </div>
+
+                            <!-- RESUMO AUTOMÁTICO DE EFETIVO (QUANTIDADES) -->
+                            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2 border-t border-slate-100">
+                                <div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-between">
+                                    <span class="text-[10px] font-extrabold uppercase text-indigo-800">Mecânica</span>
+                                    <span id="fdsKpiMec" class="text-lg font-black font-mono text-indigo-950">0</span>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
+                                    <span class="text-[10px] font-extrabold uppercase text-amber-800">Elétrica</span>
+                                    <span id="fdsKpiEle" class="text-lg font-black font-mono text-amber-950">0</span>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-between">
+                                    <span class="text-[10px] font-extrabold uppercase text-sky-800">Terceirizada</span>
+                                    <span id="fdsKpiTerc" class="text-lg font-black font-mono text-sky-950">0</span>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-violet-50 border border-violet-200 flex items-center justify-between">
+                                    <span class="text-[10px] font-extrabold uppercase text-violet-800">ADM</span>
+                                    <span id="fdsKpiAdm" class="text-lg font-black font-mono text-violet-950">0</span>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-slate-900 text-white flex items-center justify-between col-span-2 sm:col-span-1">
+                                    <span class="text-[10px] font-extrabold uppercase text-emerald-300">Total</span>
+                                    <span id="fdsKpiTotal" class="text-lg font-black font-mono">0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- FORMULÁRIO DE ADIÇÃO / EDIÇÃO DE ATIVIDADE -->
+                        <div class="card-gp p-4 sm:p-5 space-y-3.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 id="fdsFormHeading" class="text-xs font-black uppercase tracking-wider text-slate-800">Adicionar Atividade ao Cronograma</h3>
+                                <button type="button" id="btnCancelarEdicaoFds" onclick="cancelarEdicaoAtividadeFdsGp()" class="hidden text-[11px] font-extrabold text-rose-600 hover:underline">Cancelar edição</button>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
+                                <div class="sm:col-span-3">
+                                    <label for="fdsFormTipo" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Tipo de Demanda *</label>
+                                    <select id="fdsFormTipo" class="input-gp font-bold">
+                                        <option value="Programada">Programada</option>
+                                        <option value="Preventiva">Preventiva</option>
+                                        <option value="Corretiva Programada">Corretiva Programada</option>
+                                        <option value="Corretiva">Corretiva</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-5">
+                                    <label for="fdsFormAtividade" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Atividade / Descrição *</label>
+                                    <input type="text" id="fdsFormAtividade" placeholder="Ex: Revisão de Facas e êmbolo / Lubrificação Geral..." class="input-gp font-semibold">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label for="fdsFormLocal" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Local (Árvore)</label>
+                                    <input type="text" id="fdsFormLocal" list="datalistLocaisFdsGp" placeholder="Ex: Boatopack, Geral..." class="input-gp font-semibold">
+                                    <datalist id="datalistLocaisFdsGp"></datalist>
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label for="fdsFormEquipe" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Equipe</label>
+                                    <select id="fdsFormEquipe" class="input-gp font-bold">
+                                        <option value="Mecânica">Mecânica</option>
+                                        <option value="Elétrica">Elétrica</option>
+                                        <option value="Terceirizada">Terceirizada</option>
+                                        <option value="Utilidades">Utilidades</option>
+                                        <option value="Predial / Civil">Predial / Civil</option>
+                                        <option value="Automação">Automação</option>
+                                        <option value="">(Sem equipe)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- SELEÇÃO DE RESPONSÁVEIS (COLABORADORES + TERCEIROS) -->
+                            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                                <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
+                                    <div class="md:col-span-5">
+                                        <label for="fdsFormFuncSelect" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Adicionar Colaborador Interno</label>
+                                        <div class="flex gap-1.5">
+                                            <select id="fdsFormFuncSelect" class="input-gp bg-white font-semibold flex-1"></select>
+                                            <button type="button" onclick="adicionarRespInternoFdsGp()" class="btn-gp bg-violet-700 hover:bg-violet-800 text-white text-[11px] py-1.5 px-3 shrink-0">+ Interno</button>
+                                        </div>
+                                    </div>
+                                    <div class="md:col-span-5">
+                                        <label for="fdsFormTercInput" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Adicionar Terceiro / Nome Livre</label>
+                                        <div class="flex gap-1.5">
+                                            <input type="text" id="fdsFormTercInput" onkeydown="if(event.key==='Enter'){event.preventDefault();adicionarRespTerceiroFdsGp();}" placeholder="Ex: Barbosa - Eletriar / Marcio - WJJ" class="input-gp bg-white flex-1">
+                                            <button type="button" onclick="adicionarRespTerceiroFdsGp()" class="btn-gp bg-sky-700 hover:bg-sky-800 text-white text-[11px] py-1.5 px-3 shrink-0">+ Terceiro</button>
+                                        </div>
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <label for="fdsFormQtdExtra" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1" title="Se a terceirizada não informou nomes, coloque a quantidade de pessoas">Qtd s/ Nome</label>
+                                        <input type="number" id="fdsFormQtdExtra" min="0" step="1" value="0" class="input-gp bg-white font-mono font-bold text-center">
+                                    </div>
+                                </div>
+                                <div id="fdsFormRespChips" class="flex flex-wrap items-center gap-1.5 min-h-[26px]"></div>
+                            </div>
+
+                            <div class="flex justify-end">
+                                <button type="button" id="btnAddAtividadeFds" onclick="salvarAtividadeFdsGp()" class="btn-gp bg-slate-900 hover:bg-slate-800 text-white text-xs px-5">+ Adicionar Atividade à Programação</button>
+                            </div>
+                        </div>
+
+                        <!-- TABELA DE ATIVIDADES PROGRAMADAS -->
+                        <div class="card-gp overflow-hidden">
+                            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+                                <span class="text-xs font-black text-slate-800">Atividades Programadas (<span id="fdsAtividadesCount">0</span>)</span>
+                                <span id="fdsAssuntoPreviewChip" class="text-[11px] font-mono font-bold text-emerald-800"></span>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-emerald-100/80 border-b border-emerald-200 text-[10px] font-black uppercase text-emerald-950">
+                                        <tr>
+                                            <th class="px-3 py-2.5">Tipo de Demanda</th>
+                                            <th class="px-3 py-2.5">Atividade / Descrição</th>
+                                            <th class="px-3 py-2.5">Local</th>
+                                            <th class="px-3 py-2.5">Responsável</th>
+                                            <th class="px-3 py-2.5">Equipe</th>
+                                            <th class="px-3 py-2.5 text-right">Ações</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbodyAtividadesFdsGp" class="divide-y divide-slate-100"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- ACOMPANHAMENTO (ADM) + HISTÓRICO -->
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                            <div class="lg:col-span-5 card-gp p-4 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div>
+                                        <h3 class="text-xs font-black uppercase tracking-wider text-violet-900">Acompanhamento (ADM)</h3>
+                                        <p class="text-[11px] font-semibold text-slate-500">Selecione gestores/supervisores que acompanharão o fim de semana.</p>
+                                    </div>
+                                    <span id="fdsAdmCountBadge" class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[10px] font-extrabold">0</span>
+                                </div>
+                                <div id="fdsListaAdmChecklist" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1"></div>
+                                <div class="flex gap-1.5 pt-2 border-t border-slate-100">
+                                    <input type="text" id="fdsAdmManualInput" onkeydown="if(event.key==='Enter'){event.preventDefault();adicionarAdmManualFdsGp();}" placeholder="Adicionar nome ADM manual..." class="input-gp text-xs flex-1">
+                                    <button type="button" onclick="adicionarAdmManualFdsGp()" class="btn-gp bg-violet-700 hover:bg-violet-800 text-white text-[11px] px-3">+ ADM</button>
+                                </div>
+                            </div>
+
+                            <div class="lg:col-span-7 card-gp p-4 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div>
+                                        <h3 class="text-xs font-black uppercase tracking-wider text-slate-800">Histórico de Programações FDS</h3>
+                                        <p class="text-[11px] font-semibold text-slate-500">Salvo na nuvem — reutilize ou consulte qualquer fim de semana anterior.</p>
+                                    </div>
+                                    <span id="fdsHistoricoCount" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-extrabold">0</span>
+                                </div>
+                                <div id="fdsListaHistorico" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
                             </div>
                         </div>
                     </section>
@@ -1250,6 +1439,60 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL: PRÉVIA E CONFIRMAÇÃO DE ENVIO (PROGRAMAÇÃO FDS) ==================== -->
+    <div id="modalPreviewEnvioFdsGp" class="modal-backdrop-gp hidden">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3 bg-slate-900 text-white shrink-0">
+                <div class="min-w-0">
+                    <p class="text-[10px] font-black uppercase tracking-wider text-emerald-300">Conferência Final • Envio de E-mail</p>
+                    <h3 id="fdsModalPreviewAssunto" class="text-base font-black truncate">Programação de Trabalhos para o Fim de Semana</h3>
+                    <p id="fdsModalPreviewDest" class="text-[11px] font-semibold text-slate-300 truncate mt-0.5"></p>
+                </div>
+                <button type="button" onclick="fecharModalGp('modalPreviewEnvioFdsGp')" class="p-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 min-h-0">
+                <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="fdsWebhookStatusBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">Power Automate</span>
+                        <span id="fdsEnviadoPorHint" class="text-[11px] font-semibold text-slate-600"></span>
+                    </div>
+                    <button type="button" onclick="document.getElementById('fdsWebhookConfigBox')?.classList.toggle('hidden')" class="text-[11px] font-extrabold text-violet-700 hover:underline">Configurar Webhook / E-mail Padrão</button>
+                </div>
+
+                <div id="fdsWebhookConfigBox" class="hidden p-3 rounded-xl bg-violet-50/70 border border-violet-200 space-y-2 text-xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                        <div class="sm:col-span-5">
+                            <label for="fdsCfgEmailPadrao" class="block text-[10px] font-extrabold uppercase text-violet-900 mb-1">E-mail Padrão de Destino</label>
+                            <input type="text" id="fdsCfgEmailPadrao" value="trabalhosprogramados@cepera.com.br" class="input-gp bg-white font-mono text-xs">
+                        </div>
+                        <div class="sm:col-span-5">
+                            <label for="fdsCfgWebhookCustom" class="block text-[10px] font-extrabold uppercase text-violet-900 mb-1">Webhook Power Automate Próprio (Opcional)</label>
+                            <input type="url" id="fdsCfgWebhookCustom" placeholder="Vazio = usa o Webhook Global do Portal" class="input-gp bg-white font-mono text-xs">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <button type="button" onclick="salvarConfigEmailFdsGp()" class="btn-gp bg-violet-700 hover:bg-violet-800 text-white text-[11px] w-full justify-center py-2">Salvar</button>
+                        </div>
+                    </div>
+                    <p class="text-[10px] font-semibold text-violet-800">Dica: se criar um fluxo Power Automate na conta do Jhonatan e colar o link acima, o e-mail sairá automaticamente da caixa dele.</p>
+                </div>
+
+                <!-- PRÉVIA VISUAL DO E-MAIL -->
+                <div class="rounded-2xl border border-slate-200 bg-slate-100/70 p-3 overflow-x-auto">
+                    <div id="fdsModalPreviewHtmlBox" class="bg-white rounded-xl p-4 shadow-sm border border-slate-200"></div>
+                </div>
+            </div>
+            <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <button type="button" onclick="copiarEAbrirOutlookFdsGp()" class="btn-gp bg-sky-600 hover:bg-sky-700 text-white text-xs py-2 px-4">Copiar Tabela + Abrir no Outlook</button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="fecharModalGp('modalPreviewEnvioFdsGp')" class="btn-gp bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs py-2 px-4">Cancelar</button>
+                    <button type="button" id="btnConfirmarEnvioFdsFinal" onclick="confirmarEnviarEmailFdsGp()" class="btn-gp bg-emerald-600 hover:bg-emerald-700 text-white text-xs py-2 px-5 shadow-sm">Confirmar e Enviar E-mail Agora</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- INPUT OCULTO PARA ANEXAR TERMO ASSINADO -->
     <input type="file" id="inputAnexoTermoAssinado" accept="image/*,application/pdf" class="hidden" onchange="onSelecionarAnexoTermoAssinado(event)">
     <!-- INPUT OCULTO PARA IMPORTAR XLS / CSV SANKHYA DIRETO -->
@@ -1291,6 +1534,10 @@
         const refCatalogoMeta = doc(db, "alm_config", "catalogo_meta");
         const refMasterCfgGp = doc(db, "pcm_config", "admin_master");
         const refGpGovernanca = doc(db, "alm_config", "gp_governanca");
+        const refProgFdsGp = doc(db, "alm_config", "gp_programacoes_fds");
+        const refCentralNotifGlobalGp = doc(db, "pcm_config", "central_notificacoes");
+        const refAgendaNotifCompatGp = doc(db, "config", "agenda_notificacoes");
+        const colObLinhasGp = collection(db, "ob_linhas");
         const DEFAULT_MASTER_HASH_GP = "7c2cce436d043699877f19ad8a6aef78dc5b1f167d97fbfa5d316885c2150a59";
         let customMasterHashGp = null;
 
@@ -1299,14 +1546,16 @@
             entrega: true,
             termos: true,
             ferramentas: true,
-            solicitacoes: true
+            solicitacoes: true,
+            programacao_fds: false
         };
         const GP_ABAS_META = [
             { key: "manutentores", label: "Manutentores & Caixas", desc: "Cadastro de equipe, fichas individuais e Caixa/Bolsa 3D." },
             { key: "entrega", label: "Montar Caixa / Bolsa", desc: "Montagem de dotação individual e emissão de Termo." },
             { key: "termos", label: "Termos (Uso Individual)", desc: "Histórico de termos, editor A4, substituições e anexos." },
             { key: "ferramentas", label: "Ferramentas & Sankhya", desc: "Estoque controlado PCM e catálogo ERP Sankhya." },
-            { key: "solicitacoes", label: "Solicitações de Ferramentas", desc: "Pedidos de compra de ferramentas e acompanhamento." }
+            { key: "solicitacoes", label: "Solicitações de Ferramentas", desc: "Pedidos de compra de ferramentas e acompanhamento." },
+            { key: "programacao_fds", label: "Programação FDS (Admin)", desc: "Cronograma de trabalhos de fim de semana e disparo de e-mail." }
         ];
         const GP_CARGOS_PADRAO = [
             "Mecânica",
@@ -2596,7 +2845,7 @@
         }
 
         function aplicarVisibilidadeAbasGp() {
-            const todas = ["manutentores", "entrega", "termos", "ferramentas", "solicitacoes"];
+            const todas = ["manutentores", "entrega", "termos", "ferramentas", "solicitacoes", "programacao_fds"];
             todas.forEach(k => {
                 const visivel = podeVerAbaGp(k);
                 document.getElementById(`tabBtn-${k}`)?.classList.toggle("hidden", !visivel);
@@ -2984,7 +3233,8 @@
             entrega: ["Montar Caixa / Bolsa de Ferramentas (Uso Individual)", "Adicione chaves, alicates, machos e instrumentos para uso diário do manutentor e emita o Termo"],
             termos: ["Termos de Responsabilidade (Uso Individual) & Histórico", "Termos de entrega definitiva para uso diário na Caixa/Bolsa, editor A4 e anexo assinado"],
             ferramentas: ["Ferramentas (Responsabilidade de PCM) & Banco Sankhya", "Controle de quantidades em posse do PCM, entregues nas caixas e acesso total ao catálogo Sankhya"],
-            solicitacoes: ["Solicitações de Ferramentas & Compras PCM", "Fichas de solicitação de ferramentas para compra e soma automática no estoque controlado pelo PCM"]
+            solicitacoes: ["Solicitações de Ferramentas & Compras PCM", "Fichas de solicitação de ferramentas para compra e soma automática no estoque controlado pelo PCM"],
+            programacao_fds: ["Programação de Trabalhos — Fim de Semana", "Cronograma de atividades de FDS integrado à equipe, árvore de ativos e disparo de e-mail"]
         };
 
         window.mudarAbaGp = (aba) => {
@@ -2994,7 +3244,7 @@
             }
             abaAtual = aba;
             document.getElementById("view-sem-acesso-gp")?.classList.add("hidden");
-            ["manutentores", "entrega", "termos", "ferramentas", "solicitacoes"].forEach(k => {
+            ["manutentores", "entrega", "termos", "ferramentas", "solicitacoes", "programacao_fds"].forEach(k => {
                 document.getElementById(`view-${k}`)?.classList.toggle("hidden", k !== aba);
                 document.getElementById(`tabBtn-${k}`)?.classList.toggle("active", k === aba);
                 document.getElementById(`mobBtn-${k}`)?.classList.toggle("active", k === aba);
@@ -3007,6 +3257,7 @@
 
             if (aba === "manutentores") renderManutentores();
             if (aba === "solicitacoes") renderSolicitacoesFerramentas();
+            if (aba === "programacao_fds") renderProgramacaoFdsGp();
             if (aba === "entrega") {
                 popularSelectManutentoresEntrega();
                 renderResultadosBuscaEntrega();
@@ -5693,7 +5944,656 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 renderFerramentas();
                 if (subAbaFerrAtual === "sankhya") renderTabelaBancoSankhyaGp();
             }
+            if (abaAtual === "programacao_fds") renderProgramacaoFdsGp();
         }
+
+        // ================= PROGRAMAÇÃO DE TRABALHOS — FIM DE SEMANA (ADMIN) =================
+        let globalWebhookCentralGp = "";
+        let globalWebhookAgendaGp = "";
+        let locaisArvoreFdsGp = ["Geral", "Boatopack", "Chiller", "Compressores", "Cozinha 2", "Linha de Vidro", "CFT", "Caldeira", "Logística"];
+        let fdsCloudStateGp = {
+            email_padrao: "trabalhosprogramados@cepera.com.br",
+            webhook_custom: "",
+            historico: []
+        };
+        let fdsAtividadesDraft = []; // [{ tipo, atividade, local, responsaveis: [], qtd_extra: 0, equipe }]
+        let fdsAdmSelecionados = new Set(); // nomes
+        let fdsFormRespTemp = []; // nomes sendo montados no form
+        let fdsEditIndex = -1;
+
+        function getProximoSabadoIsoGp() {
+            const d = new Date();
+            const day = d.getDay(); // 0=Dom .. 6=Sab
+            const diff = (6 - day + 7) % 7 || 7;
+            d.setDate(d.getDate() + (day === 6 ? 0 : diff));
+            const pad = (n) => String(n).padStart(2, "0");
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        }
+
+        function formatDataBrFdsGp(isoYmd) {
+            if (!isoYmd || !/^\d{4}-\d{2}-\d{2}$/.test(isoYmd)) return "";
+            const [y, m, d] = isoYmd.split("-");
+            return `${d}/${m}/${y}`;
+        }
+
+        function resolverWebhookFdsGp() {
+            const custom = String(fdsCloudStateGp.webhook_custom || "").trim();
+            if (custom) return { url: custom, origem: "Webhook Próprio FDS" };
+            if (globalWebhookCentralGp) return { url: globalWebhookCentralGp, origem: "Webhook Global Portal PCM" };
+            if (globalWebhookAgendaGp) return { url: globalWebhookAgendaGp, origem: "Webhook Agenda PCM" };
+            return { url: "", origem: "Não configurado" };
+        }
+
+        function calcularQuantidadesFdsGp(atividades = fdsAtividadesDraft, admSet = fdsAdmSelecionados) {
+            const mecSet = new Set();
+            const eleSet = new Set();
+            const tercSet = new Set();
+            let mecExtra = 0, eleExtra = 0, tercExtra = 0;
+
+            (atividades || []).forEach(a => {
+                const eq = normText(a.equipe || "");
+                const nomes = (a.responsaveis || []).map(x => String(x || "").trim()).filter(Boolean);
+                const extra = Math.max(0, Number(a.qtd_extra || 0));
+                if (eq.includes("eletric") || eq.includes("automac")) {
+                    nomes.forEach(n => eleSet.add(normText(n)));
+                    eleExtra += extra;
+                } else if (eq.includes("terceir")) {
+                    nomes.forEach(n => tercSet.add(normText(n)));
+                    tercExtra += extra;
+                } else if (eq.includes("mecanic") || eq.includes("utilid") || eq.includes("predial")) {
+                    nomes.forEach(n => mecSet.add(normText(n)));
+                    mecExtra += extra;
+                } else if (nomes.length || extra) {
+                    nomes.forEach(n => mecSet.add(normText(n)));
+                    mecExtra += extra;
+                }
+            });
+
+            const mecanicas = mecSet.size + mecExtra;
+            const eletricas = eleSet.size + eleExtra;
+            const terceirizada = tercSet.size + tercExtra;
+            const adm = (admSet instanceof Set ? admSet.size : (Array.isArray(admSet) ? admSet.length : 0));
+            const total = mecanicas + eletricas + terceirizada + adm;
+            return { mecanicas, eletricas, terceirizada, adm, total };
+        }
+
+        function popularDatalistLocaisFdsGp() {
+            const dl = document.getElementById("datalistLocaisFdsGp");
+            if (!dl) return;
+            const set = new Set(["Geral", ...locaisArvoreFdsGp]);
+            dl.innerHTML = Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"))
+                .map(l => `<option value="${escapeHtml(l)}"></option>`).join("");
+        }
+
+        function popularSelectFuncFdsGp() {
+            const sel = document.getElementById("fdsFormFuncSelect");
+            if (!sel) return;
+            const ativos = (funcionarios || [])
+                .filter(f => f && f.nome && (f.user || "").toLowerCase() !== "master" && (f.status_ativo || "Ativo") !== "Desligado")
+                .sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR"));
+            sel.innerHTML = `<option value="">Selecione o colaborador...</option>` +
+                ativos.map(f => `<option value="${escapeHtml(f.nome)}" data-eq="${escapeHtml(inferirEquipeFunc(f))}">${escapeHtml(f.nome)} (${escapeHtml(inferirEquipeFunc(f))})</option>`).join("");
+        }
+
+        function renderChipsRespFormFdsGp() {
+            const box = document.getElementById("fdsFormRespChips");
+            if (!box) return;
+            if (!fdsFormRespTemp.length) {
+                box.innerHTML = `<span class="text-[11px] font-semibold text-slate-400">Nenhum responsável selecionado (adicione internos ou terceiros acima).</span>`;
+                return;
+            }
+            box.innerHTML = fdsFormRespTemp.map((nome, idx) => `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-300 text-[11px] font-bold text-slate-800">
+                    <span>${escapeHtml(nome)}</span>
+                    <button type="button" onclick="removerRespFormFdsGp(${idx})" class="text-rose-600 hover:text-rose-800 font-black leading-none">&times;</button>
+                </span>
+            `).join("");
+        }
+
+        window.adicionarRespInternoFdsGp = () => {
+            const sel = document.getElementById("fdsFormFuncSelect");
+            const nome = String(sel?.value || "").trim();
+            if (!nome) return;
+            if (!fdsFormRespTemp.includes(nome)) fdsFormRespTemp.push(nome);
+            const eq = sel?.selectedOptions?.[0]?.getAttribute("data-eq") || "";
+            const selEq = document.getElementById("fdsFormEquipe");
+            if (selEq && eq && fdsFormRespTemp.length === 1) {
+                const matchOpt = Array.from(selEq.options).find(o => normText(o.value) === normText(eq));
+                if (matchOpt) selEq.value = matchOpt.value;
+            }
+            if (sel) sel.value = "";
+            renderChipsRespFormFdsGp();
+        };
+
+        window.adicionarRespTerceiroFdsGp = () => {
+            const inp = document.getElementById("fdsFormTercInput");
+            const nome = String(inp?.value || "").trim();
+            if (!nome) return;
+            if (!fdsFormRespTemp.includes(nome)) fdsFormRespTemp.push(nome);
+            const selEq = document.getElementById("fdsFormEquipe");
+            if (selEq && fdsFormRespTemp.length === 1) selEq.value = "Terceirizada";
+            if (inp) inp.value = "";
+            renderChipsRespFormFdsGp();
+        };
+
+        window.removerRespFormFdsGp = (idx) => {
+            fdsFormRespTemp.splice(idx, 1);
+            renderChipsRespFormFdsGp();
+        };
+
+        window.salvarAtividadeFdsGp = () => {
+            const tipo = document.getElementById("fdsFormTipo")?.value || "Programada";
+            const atividade = String(document.getElementById("fdsFormAtividade")?.value || "").trim();
+            const local = String(document.getElementById("fdsFormLocal")?.value || "").trim();
+            const equipe = document.getElementById("fdsFormEquipe")?.value || "";
+            const qtd_extra = Math.max(0, parseInt(document.getElementById("fdsFormQtdExtra")?.value || "0", 10) || 0);
+            const tercPendente = String(document.getElementById("fdsFormTercInput")?.value || "").trim();
+            if (tercPendente && !fdsFormRespTemp.includes(tercPendente)) {
+                fdsFormRespTemp.push(tercPendente);
+                document.getElementById("fdsFormTercInput").value = "";
+            }
+            if (!atividade) {
+                showToast("Informe a Atividade / Descrição antes de adicionar.", "warn");
+                document.getElementById("fdsFormAtividade")?.focus();
+                return;
+            }
+            const item = { tipo, atividade, local, responsaveis: [...fdsFormRespTemp], qtd_extra, equipe };
+            if (fdsEditIndex >= 0 && fdsAtividadesDraft[fdsEditIndex]) {
+                fdsAtividadesDraft[fdsEditIndex] = item;
+                showToast("Atividade atualizada!", "success");
+            } else {
+                fdsAtividadesDraft.push(item);
+            }
+            cancelarEdicaoAtividadeFdsGp();
+            renderProgramacaoFdsGp();
+        };
+
+        window.editarAtividadeFdsGp = (idx) => {
+            const a = fdsAtividadesDraft[idx];
+            if (!a) return;
+            fdsEditIndex = idx;
+            document.getElementById("fdsFormTipo").value = a.tipo || "Programada";
+            document.getElementById("fdsFormAtividade").value = a.atividade || "";
+            document.getElementById("fdsFormLocal").value = a.local || "";
+            document.getElementById("fdsFormEquipe").value = a.equipe ?? "";
+            document.getElementById("fdsFormQtdExtra").value = String(a.qtd_extra || 0);
+            fdsFormRespTemp = [...(a.responsaveis || [])];
+            renderChipsRespFormFdsGp();
+            document.getElementById("fdsFormHeading").textContent = `Editando Atividade #${idx + 1}`;
+            document.getElementById("btnAddAtividadeFds").textContent = "Salvar Alteração da Atividade";
+            document.getElementById("btnCancelarEdicaoFds")?.classList.remove("hidden");
+            document.getElementById("fdsFormAtividade")?.focus();
+        };
+
+        window.cancelarEdicaoAtividadeFdsGp = () => {
+            fdsEditIndex = -1;
+            fdsFormRespTemp = [];
+            if (document.getElementById("fdsFormAtividade")) document.getElementById("fdsFormAtividade").value = "";
+            if (document.getElementById("fdsFormLocal")) document.getElementById("fdsFormLocal").value = "";
+            if (document.getElementById("fdsFormTercInput")) document.getElementById("fdsFormTercInput").value = "";
+            if (document.getElementById("fdsFormQtdExtra")) document.getElementById("fdsFormQtdExtra").value = "0";
+            if (document.getElementById("fdsFormHeading")) document.getElementById("fdsFormHeading").textContent = "Adicionar Atividade ao Cronograma";
+            if (document.getElementById("btnAddAtividadeFds")) document.getElementById("btnAddAtividadeFds").textContent = "+ Adicionar Atividade à Programação";
+            document.getElementById("btnCancelarEdicaoFds")?.classList.add("hidden");
+            renderChipsRespFormFdsGp();
+        };
+
+        window.removerAtividadeFdsGp = (idx) => {
+            fdsAtividadesDraft.splice(idx, 1);
+            if (fdsEditIndex === idx) cancelarEdicaoAtividadeFdsGp();
+            renderProgramacaoFdsGp();
+        };
+
+        window.moverAtividadeFdsGp = (idx, dir) => {
+            const dest = idx + dir;
+            if (dest < 0 || dest >= fdsAtividadesDraft.length) return;
+            const tmp = fdsAtividadesDraft[idx];
+            fdsAtividadesDraft[idx] = fdsAtividadesDraft[dest];
+            fdsAtividadesDraft[dest] = tmp;
+            renderProgramacaoFdsGp();
+        };
+
+        window.toggleAdmFdsGp = (nome, checked) => {
+            const n = String(nome || "").trim();
+            if (!n) return;
+            if (checked) fdsAdmSelecionados.add(n);
+            else fdsAdmSelecionados.delete(n);
+            renderProgramacaoFdsGp();
+        };
+
+        window.adicionarAdmManualFdsGp = () => {
+            const inp = document.getElementById("fdsAdmManualInput");
+            const nome = String(inp?.value || "").trim();
+            if (!nome) return;
+            fdsAdmSelecionados.add(nome);
+            if (inp) inp.value = "";
+            renderProgramacaoFdsGp();
+        };
+
+        window.atualizarAssuntoPreviewFdsGp = () => {
+            const dt = document.getElementById("fdsDataInput")?.value || getProximoSabadoIsoGp();
+            const chip = document.getElementById("fdsAssuntoPreviewChip");
+            if (chip) chip.textContent = `Assunto: Programação de Trabalhos para o Fim de Semana - ${formatDataBrFdsGp(dt)}`;
+        };
+
+        window.novaProgFdsGp = () => {
+            if (fdsAtividadesDraft.length && !window.confirm("Limpar todas as atividades e montar uma nova programação do zero?")) return;
+            fdsAtividadesDraft = [];
+            fdsAdmSelecionados = new Set();
+            cancelarEdicaoAtividadeFdsGp();
+            const dtInp = document.getElementById("fdsDataInput");
+            if (dtInp) dtInp.value = getProximoSabadoIsoGp();
+            renderProgramacaoFdsGp();
+            showToast("Nova programação limpa pronta para preenchimento.", "info");
+        };
+
+        window.carregarUltimaProgFdsGp = () => {
+            const hist = fdsCloudStateGp.historico || [];
+            if (!hist.length) {
+                showToast("Nenhuma programação anterior encontrada no histórico.", "warn");
+                return;
+            }
+            carregarProgHistoricoFdsGp(0, true);
+        };
+
+        window.carregarProgHistoricoFdsGp = (idx, comoNovaSemana = true) => {
+            const reg = (fdsCloudStateGp.historico || [])[idx];
+            if (!reg) return;
+            fdsAtividadesDraft = (reg.atividades || []).map(a => ({
+                tipo: a.tipo || "Programada",
+                atividade: a.atividade || "",
+                local: a.local || "",
+                responsaveis: [...(a.responsaveis || [])],
+                qtd_extra: Number(a.qtd_extra || 0),
+                equipe: a.equipe || ""
+            }));
+            fdsAdmSelecionados = new Set(reg.adm || []);
+            const dtInp = document.getElementById("fdsDataInput");
+            if (dtInp) dtInp.value = comoNovaSemana ? getProximoSabadoIsoGp() : (reg.data_fds || getProximoSabadoIsoGp());
+            cancelarEdicaoAtividadeFdsGp();
+            renderProgramacaoFdsGp();
+            showToast(comoNovaSemana ? `Programação de ${formatDataBrFdsGp(reg.data_fds)} copiada para o próximo FDS!` : `Programação de ${formatDataBrFdsGp(reg.data_fds)} carregada.`, "success");
+        };
+
+        window.excluirProgHistoricoFdsGp = async (idx) => {
+            if (!isMasterAtivoGp()) {
+                showToast("Desbloqueie o Menu Master para excluir do histórico.", "warn");
+                return;
+            }
+            const hist = [...(fdsCloudStateGp.historico || [])];
+            if (!hist[idx]) return;
+            if (!window.confirm(`Excluir a programação de ${formatDataBrFdsGp(hist[idx].data_fds)} do histórico?`)) return;
+            hist.splice(idx, 1);
+            fdsCloudStateGp.historico = hist;
+            try {
+                await setDoc(refProgFdsGp, fdsCloudStateGp, { merge: true });
+                renderProgramacaoFdsGp();
+                showToast("Programação removida do histórico.", "info");
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao excluir do histórico.", "error");
+            }
+        };
+
+        function montarHtmlEmailProgFdsGp(dataFdsIso, atividades, admLista, enviadoPorNome) {
+            const dataBr = formatDataBrFdsGp(dataFdsIso) || dataFdsIso;
+            const q = calcularQuantidadesFdsGp(atividades, admLista);
+            const rowsHtml = (atividades || []).map(a => {
+                const respArr = (a.responsaveis || []).filter(Boolean);
+                const respHtml = respArr.length
+                    ? respArr.map(r => escapeHtml(r)).join("<br>")
+                    : (Number(a.qtd_extra || 0) > 0 ? `${a.qtd_extra} colaborador(es)` : "");
+                return `
+                    <tr>
+                        <td style="border:1px solid #64748b;padding:6px 10px;text-align:center;font-weight:700;color:#0f172a;">${escapeHtml(a.tipo || "")}</td>
+                        <td style="border:1px solid #64748b;padding:6px 10px;text-align:center;color:#0f172a;">${escapeHtml(a.atividade || "")}</td>
+                        <td style="border:1px solid #64748b;padding:6px 10px;text-align:center;color:#0f172a;">${escapeHtml(a.local || "")}</td>
+                        <td style="border:1px solid #64748b;padding:6px 10px;text-align:center;color:#0f172a;">${respHtml}</td>
+                        <td style="border:1px solid #64748b;padding:6px 10px;text-align:center;color:#0f172a;">${escapeHtml(a.equipe || "")}</td>
+                    </tr>`;
+            }).join("");
+
+            const admArr = Array.isArray(admLista) ? admLista : [...(admLista || [])];
+            const admRowsHtml = admArr.length ? `
+                <tr>
+                    <td colspan="3" style="border:1px solid #64748b;padding:8px 10px;text-align:center;font-weight:800;color:#0f172a;background:#f8fafc;">Acompanhamento</td>
+                    <td style="border:1px solid #64748b;padding:6px 10px;text-align:center;color:#0f172a;">${admArr.map(n => escapeHtml(n)).join("<br>")}</td>
+                    <td style="border:1px solid #64748b;padding:6px 10px;text-align:center;font-weight:700;color:#0f172a;">ADM</td>
+                </tr>` : "";
+
+            return `
+<div style="font-family:Calibri,Segoe UI,Arial,sans-serif;font-size:13px;color:#0f172a;">
+    <h2 style="margin:0 0 12px 0;font-size:18px;font-weight:800;color:#0f172a;">Programação de Trabalhos para o Fim de Semana - ${escapeHtml(dataBr)}</h2>
+    <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-bottom:16px;min-width:240px;font-size:12px;">
+        <thead>
+            <tr><th colspan="2" style="border:1px solid #64748b;padding:5px 12px;background:#f1f5f9;font-weight:800;text-align:center;">Quantidades</th></tr>
+        </thead>
+        <tbody>
+            <tr><td style="border:1px solid #64748b;padding:4px 12px;">Mecânicas</td><td style="border:1px solid #64748b;padding:4px 16px;text-align:center;font-weight:700;">${q.mecanicas}</td></tr>
+            <tr><td style="border:1px solid #64748b;padding:4px 12px;">Elétricas</td><td style="border:1px solid #64748b;padding:4px 16px;text-align:center;font-weight:700;">${q.eletricas}</td></tr>
+            <tr><td style="border:1px solid #64748b;padding:4px 12px;">Terceirizada</td><td style="border:1px solid #64748b;padding:4px 16px;text-align:center;font-weight:700;">${q.terceirizada}</td></tr>
+            <tr><td style="border:1px solid #64748b;padding:4px 12px;">ADM</td><td style="border:1px solid #64748b;padding:4px 16px;text-align:center;font-weight:700;">${q.adm}</td></tr>
+            <tr><td style="border:1px solid #64748b;padding:4px 12px;font-weight:800;background:#f8fafc;">Total</td><td style="border:1px solid #64748b;padding:4px 16px;text-align:center;font-weight:800;background:#f8fafc;">${q.total}</td></tr>
+        </tbody>
+    </table>
+    <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;max-width:920px;font-size:12px;">
+        <thead>
+            <tr style="background:#a7f3a0;color:#052e16;">
+                <th style="border:1px solid #64748b;padding:7px 10px;text-align:center;font-weight:800;">Tipo de Demanda</th>
+                <th style="border:1px solid #64748b;padding:7px 10px;text-align:center;font-weight:800;">Atividade / Descrição</th>
+                <th style="border:1px solid #64748b;padding:7px 10px;text-align:center;font-weight:800;">Local</th>
+                <th style="border:1px solid #64748b;padding:7px 10px;text-align:center;font-weight:800;">Responsável</th>
+                <th style="border:1px solid #64748b;padding:7px 10px;text-align:center;font-weight:800;">Equipe</th>
+            </tr>
+        </thead>
+        <tbody>
+            ${rowsHtml}
+            ${admRowsHtml}
+        </tbody>
+    </table>
+    <p style="margin-top:12px;font-size:11px;color:#475569;">Programação gerada pela <strong>Central PCM Cepêra</strong> • Enviado por: <strong>${escapeHtml(enviadoPorNome || "PCM")}</strong></p>
+</div>`;
+        }
+
+        function montarTextoPlanoProgFdsGp(dataFdsIso, atividades, admLista) {
+            const dataBr = formatDataBrFdsGp(dataFdsIso) || dataFdsIso;
+            const q = calcularQuantidadesFdsGp(atividades, admLista);
+            const linhas = [
+                `Programação de Trabalhos para o Fim de Semana - ${dataBr}`,
+                `Quantidades: Mecânicas=${q.mecanicas} | Elétricas=${q.eletricas} | Terceirizada=${q.terceirizada} | ADM=${q.adm} | Total=${q.total}`,
+                ""
+            ];
+            (atividades || []).forEach(a => {
+                const resp = (a.responsaveis || []).join(", ") || (a.qtd_extra ? `${a.qtd_extra} pessoa(s)` : "-");
+                linhas.push(`- [${a.tipo}] ${a.atividade} | Local: ${a.local || "-"} | Resp: ${resp} | Equipe: ${a.equipe || "-"}`);
+            });
+            const admArr = Array.isArray(admLista) ? admLista : [...(admLista || [])];
+            if (admArr.length) linhas.push(`\nAcompanhamento (ADM): ${admArr.join(", ")}`);
+            return linhas.join("\n");
+        }
+
+        async function registrarProgNoHistoricoFdsGp(statusLabel, paraStr) {
+            const dt = document.getElementById("fdsDataInput")?.value || getProximoSabadoIsoGp();
+            const q = calcularQuantidadesFdsGp();
+            const reg = {
+                id: `fds_${Date.now().toString(36)}`,
+                data_fds: dt,
+                para: paraStr || document.getElementById("fdsEmailPara")?.value || fdsCloudStateGp.email_padrao,
+                status: statusLabel,
+                enviado_por: usuarioLogado?.nome || "Admin",
+                enviado_em: new Date().toISOString(),
+                quantidades: q,
+                atividades: fdsAtividadesDraft.map(a => ({ ...a, responsaveis: [...(a.responsaveis || [])] })),
+                adm: [...fdsAdmSelecionados]
+            };
+            const hist = [reg, ...(fdsCloudStateGp.historico || [])].slice(0, 30);
+            fdsCloudStateGp.historico = hist;
+            try {
+                await setDoc(refProgFdsGp, {
+                    email_padrao: fdsCloudStateGp.email_padrao || "trabalhosprogramados@cepera.com.br",
+                    webhook_custom: fdsCloudStateGp.webhook_custom || "",
+                    historico: hist,
+                    atualizado_em: new Date().toISOString()
+                });
+            } catch (err) {
+                console.warn("Erro ao salvar histórico FDS:", err);
+            }
+        }
+
+        window.salvarRascunhoProgFdsGp = async () => {
+            if (!fdsAtividadesDraft.length && !fdsAdmSelecionados.size) {
+                showToast("Adicione pelo menos uma atividade ou ADM antes de salvar.", "warn");
+                return;
+            }
+            await registrarProgNoHistoricoFdsGp("RASCUNHO");
+            renderProgramacaoFdsGp();
+            showToast("Rascunho da Programação FDS salvo na nuvem!", "success");
+        };
+
+        window.salvarConfigEmailFdsGp = async () => {
+            const emailPad = String(document.getElementById("fdsCfgEmailPadrao")?.value || "").trim() || "trabalhosprogramados@cepera.com.br";
+            const whCustom = String(document.getElementById("fdsCfgWebhookCustom")?.value || "").trim();
+            fdsCloudStateGp.email_padrao = emailPad;
+            fdsCloudStateGp.webhook_custom = whCustom;
+            const inpPara = document.getElementById("fdsEmailPara");
+            if (inpPara) inpPara.value = emailPad;
+            try {
+                await setDoc(refProgFdsGp, {
+                    email_padrao: emailPad,
+                    webhook_custom: whCustom,
+                    historico: fdsCloudStateGp.historico || [],
+                    atualizado_em: new Date().toISOString()
+                });
+                abrirModalConfirmarEnvioFdsGp();
+                showToast("Configuração de e-mail/webhook salva na nuvem!", "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao salvar configuração na nuvem.", "error");
+            }
+        };
+
+        window.abrirModalConfirmarEnvioFdsGp = () => {
+            if (!fdsAtividadesDraft.length && !fdsAdmSelecionados.size) {
+                showToast("Adicione pelo menos uma atividade ou acompanhamento ADM antes de enviar.", "warn");
+                return;
+            }
+            const dt = document.getElementById("fdsDataInput")?.value || getProximoSabadoIsoGp();
+            const para = String(document.getElementById("fdsEmailPara")?.value || fdsCloudStateGp.email_padrao || "trabalhosprogramados@cepera.com.br").trim();
+            const cc = String(document.getElementById("fdsEmailCc")?.value || "").trim();
+            const assunto = `Programação de Trabalhos para o Fim de Semana - ${formatDataBrFdsGp(dt)}`;
+            const enviadoPor = usuarioLogado?.nome || "Admin PCM";
+
+            document.getElementById("fdsModalPreviewAssunto").textContent = assunto;
+            document.getElementById("fdsModalPreviewDest").textContent = `Para: ${para}${cc ? ` • CC: ${cc}` : ""}`;
+            document.getElementById("fdsEnviadoPorHint").textContent = `Enviado por: ${enviadoPor}`;
+            document.getElementById("fdsModalPreviewHtmlBox").innerHTML = montarHtmlEmailProgFdsGp(dt, fdsAtividadesDraft, [...fdsAdmSelecionados], enviadoPor);
+
+            const wh = resolverWebhookFdsGp();
+            const badge = document.getElementById("fdsWebhookStatusBadge");
+            const btnEnv = document.getElementById("btnConfirmarEnvioFdsFinal");
+            if (badge) {
+                badge.textContent = wh.url ? `Power Automate: ${wh.origem}` : "Sem Webhook (Use atalho Outlook)";
+                badge.className = wh.url
+                    ? "px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800"
+                    : "px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800";
+            }
+            if (btnEnv) {
+                btnEnv.disabled = !wh.url;
+                btnEnv.classList.toggle("opacity-50", !wh.url);
+                btnEnv.classList.toggle("cursor-not-allowed", !wh.url);
+            }
+            const cfgEm = document.getElementById("fdsCfgEmailPadrao");
+            const cfgWh = document.getElementById("fdsCfgWebhookCustom");
+            if (cfgEm) cfgEm.value = fdsCloudStateGp.email_padrao || "trabalhosprogramados@cepera.com.br";
+            if (cfgWh) cfgWh.value = fdsCloudStateGp.webhook_custom || "";
+
+            document.getElementById("modalPreviewEnvioFdsGp")?.classList.remove("hidden");
+        };
+
+        window.copiarEAbrirOutlookFdsGp = async () => {
+            const dt = document.getElementById("fdsDataInput")?.value || getProximoSabadoIsoGp();
+            const para = String(document.getElementById("fdsEmailPara")?.value || fdsCloudStateGp.email_padrao || "trabalhosprogramados@cepera.com.br").trim();
+            const cc = String(document.getElementById("fdsEmailCc")?.value || "").trim();
+            const assunto = `Programação de Trabalhos para o Fim de Semana - ${formatDataBrFdsGp(dt)}`;
+            const html = montarHtmlEmailProgFdsGp(dt, fdsAtividadesDraft, [...fdsAdmSelecionados], usuarioLogado?.nome || "Admin PCM");
+            const texto = montarTextoPlanoProgFdsGp(dt, fdsAtividadesDraft, [...fdsAdmSelecionados]);
+
+            try {
+                if (navigator.clipboard && window.ClipboardItem) {
+                    const item = new ClipboardItem({
+                        "text/html": new Blob([html], { type: "text/html" }),
+                        "text/plain": new Blob([texto], { type: "text/plain" })
+                    });
+                    await navigator.clipboard.write([item]);
+                } else {
+                    await navigator.clipboard.writeText(texto);
+                }
+                showToast("Tabela formatada copiada! Cole (Ctrl+V) no Outlook que está abrindo.", "success");
+            } catch (_) {
+                showToast("Outlook aberto! Copie a tabela da prévia se necessário.", "info");
+            }
+
+            await registrarProgNoHistoricoFdsGp("ENVIADO_OUTLOOK", para);
+            renderProgramacaoFdsGp();
+
+            const params = new URLSearchParams();
+            params.set("subject", assunto);
+            if (cc) params.set("cc", cc);
+            window.location.href = `mailto:${encodeURIComponent(para)}?${params.toString()}`;
+        };
+
+        window.confirmarEnviarEmailFdsGp = async () => {
+            const wh = resolverWebhookFdsGp();
+            if (!wh.url) {
+                showToast("Nenhum Webhook Power Automate configurado. Use 'Copiar Tabela + Abrir no Outlook' ou configure um Webhook.", "warn");
+                return;
+            }
+            const dt = document.getElementById("fdsDataInput")?.value || getProximoSabadoIsoGp();
+            const paraRaw = String(document.getElementById("fdsEmailPara")?.value || fdsCloudStateGp.email_padrao || "").trim();
+            const ccRaw = String(document.getElementById("fdsEmailCc")?.value || "").trim();
+            const todosEmails = `${paraRaw};${ccRaw}`.replace(/,/g, ";").split(";").map(s => s.trim()).filter(s => s.includes("@"));
+            const lista = [...new Set(todosEmails)];
+            if (!lista.length) {
+                showToast("Informe pelo menos um e-mail destinatário válido.", "error");
+                return;
+            }
+
+            const assunto = `Programação de Trabalhos para o Fim de Semana - ${formatDataBrFdsGp(dt)}`;
+            const enviadoPor = usuarioLogado?.nome || "Admin PCM";
+            const corpoHtml = montarHtmlEmailProgFdsGp(dt, fdsAtividadesDraft, [...fdsAdmSelecionados], enviadoPor);
+            const corpoTexto = montarTextoPlanoProgFdsGp(dt, fdsAtividadesDraft, [...fdsAdmSelecionados]);
+
+            const btn = document.getElementById("btnConfirmarEnvioFdsFinal");
+            if (btn) { btn.disabled = true; btn.textContent = "Enviando e-mail..."; }
+            try {
+                const resp = await fetch(wh.url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        para: lista.join(";"),
+                        destinatarios: lista,
+                        assunto,
+                        titulo: assunto,
+                        corpoTexto,
+                        corpoHtml,
+                        origem: "gestao_pessoas_programacao_fds"
+                    })
+                });
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                await registrarProgNoHistoricoFdsGp("ENVIADO_AUTOMATE", lista.join(";"));
+                fecharModalGp("modalPreviewEnvioFdsGp");
+                renderProgramacaoFdsGp();
+                showToast(`Programação FDS enviada com sucesso para ${lista.join(", ")}!`, "success");
+            } catch (err) {
+                console.error("Erro ao disparar e-mail FDS:", err);
+                showToast(`Falha no envio automático (${err.message}). Você pode usar 'Copiar Tabela + Abrir no Outlook'.`, "error");
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = "Confirmar e Enviar E-mail Agora"; }
+            }
+        };
+
+        window.renderProgramacaoFdsGp = () => {
+            const dtInp = document.getElementById("fdsDataInput");
+            if (dtInp && !dtInp.value) dtInp.value = getProximoSabadoIsoGp();
+            const paraInp = document.getElementById("fdsEmailPara");
+            if (paraInp && !paraInp.value.trim()) paraInp.value = fdsCloudStateGp.email_padrao || "trabalhosprogramados@cepera.com.br";
+            atualizarAssuntoPreviewFdsGp();
+            popularDatalistLocaisFdsGp();
+            popularSelectFuncFdsGp();
+            renderChipsRespFormFdsGp();
+
+            const q = calcularQuantidadesFdsGp();
+            if (document.getElementById("fdsKpiMec")) document.getElementById("fdsKpiMec").textContent = String(q.mecanicas);
+            if (document.getElementById("fdsKpiEle")) document.getElementById("fdsKpiEle").textContent = String(q.eletricas);
+            if (document.getElementById("fdsKpiTerc")) document.getElementById("fdsKpiTerc").textContent = String(q.terceirizada);
+            if (document.getElementById("fdsKpiAdm")) document.getElementById("fdsKpiAdm").textContent = String(q.adm);
+            if (document.getElementById("fdsKpiTotal")) document.getElementById("fdsKpiTotal").textContent = String(q.total);
+            if (document.getElementById("fdsAtividadesCount")) document.getElementById("fdsAtividadesCount").textContent = String(fdsAtividadesDraft.length);
+            if (document.getElementById("tabCntProgFds")) document.getElementById("tabCntProgFds").textContent = String((fdsCloudStateGp.historico || []).length);
+
+            const tbody = document.getElementById("tbodyAtividadesFdsGp");
+            if (tbody) {
+                if (!fdsAtividadesDraft.length) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="py-8 px-4 text-center text-slate-400 font-bold">Nenhuma atividade adicionada ainda. Preencha o formulário acima ou clique em <strong>Copiar Semana Anterior</strong>.</td></tr>`;
+                } else {
+                    tbody.innerHTML = fdsAtividadesDraft.map((a, idx) => {
+                        const respHtml = (a.responsaveis || []).length
+                            ? (a.responsaveis || []).map(r => `<div class="font-semibold text-slate-800">${escapeHtml(r)}</div>`).join("")
+                            : (Number(a.qtd_extra || 0) > 0 ? `<span class="text-[11px] font-bold text-sky-700">${a.qtd_extra} colaborador(es)</span>` : `<span class="text-slate-400">—</span>`);
+                        return `
+                            <tr class="hover:bg-slate-50/70">
+                                <td class="px-3 py-2 font-extrabold text-slate-900 whitespace-nowrap">${escapeHtml(a.tipo)}</td>
+                                <td class="px-3 py-2 font-semibold text-slate-800">${escapeHtml(a.atividade)}</td>
+                                <td class="px-3 py-2 text-slate-700 whitespace-nowrap">${escapeHtml(a.local || "—")}</td>
+                                <td class="px-3 py-2">${respHtml}</td>
+                                <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-extrabold">${escapeHtml(a.equipe || "—")}</span></td>
+                                <td class="px-3 py-2 text-right whitespace-nowrap space-x-1">
+                                    <button type="button" onclick="moverAtividadeFdsGp(${idx}, -1)" title="Subir" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px]">↑</button>
+                                    <button type="button" onclick="moverAtividadeFdsGp(${idx}, 1)" title="Descer" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px]">↓</button>
+                                    <button type="button" onclick="editarAtividadeFdsGp(${idx})" class="px-2 py-1 rounded bg-violet-50 hover:bg-violet-100 text-violet-800 font-extrabold text-[10px]">Editar</button>
+                                    <button type="button" onclick="removerAtividadeFdsGp(${idx})" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-[10px]">Remover</button>
+                                </td>
+                            </tr>`;
+                    }).join("");
+                }
+            }
+
+            // Checklist ADM
+            const admBox = document.getElementById("fdsListaAdmChecklist");
+            const admBadge = document.getElementById("fdsAdmCountBadge");
+            if (admBadge) admBadge.textContent = String(fdsAdmSelecionados.size);
+            if (admBox) {
+                const gestores = (funcionarios || [])
+                    .filter(f => f && f.nome && (f.user || "").toLowerCase() !== "master" && (f.status_ativo || "Ativo") !== "Desligado" && (["Admin", "Gerente"].includes(String(f.role || "")) || String(f.role || "").startsWith("Supervisor")))
+                    .map(f => f.nome);
+                const todosAdm = Array.from(new Set([...gestores, ...fdsAdmSelecionados])).sort((a, b) => a.localeCompare(b, "pt-BR"));
+                admBox.innerHTML = todosAdm.length
+                    ? todosAdm.map(nome => {
+                        const on = fdsAdmSelecionados.has(nome);
+                        return `
+                            <label class="flex items-center gap-2 p-2 rounded-xl border cursor-pointer text-xs ${on ? "bg-violet-50 border-violet-300 font-extrabold text-violet-950" : "bg-slate-50 border-slate-200 font-semibold text-slate-700"}">
+                                <input type="checkbox" ${on ? "checked" : ""} onchange="toggleAdmFdsGp('${escapeHtml(nome).replace(/'/g, "\\'")}', this.checked)" class="w-4 h-4 accent-violet-600 rounded shrink-0">
+                                <span class="truncate">${escapeHtml(nome)}</span>
+                            </label>`;
+                    }).join("")
+                    : `<div class="col-span-full text-xs text-slate-400 font-semibold">Nenhum gestor cadastrado — adicione manualmente abaixo.</div>`;
+            }
+
+            // Histórico
+            const histBox = document.getElementById("fdsListaHistorico");
+            const histCnt = document.getElementById("fdsHistoricoCount");
+            const hist = fdsCloudStateGp.historico || [];
+            if (histCnt) histCnt.textContent = String(hist.length);
+            if (histBox) {
+                if (!hist.length) {
+                    histBox.innerHTML = `<div class="p-6 text-center text-xs font-bold text-slate-400">Nenhuma programação enviada ou salva ainda.</div>`;
+                } else {
+                    histBox.innerHTML = hist.map((h, idx) => {
+                        const stBadge = h.status === "ENVIADO_AUTOMATE"
+                            ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-black">ENVIADO</span>`
+                            : (h.status === "ENVIADO_OUTLOOK"
+                                ? `<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[9px] font-black">OUTLOOK</span>`
+                                : `<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[9px] font-black">RASCUNHO</span>`);
+                        return `
+                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        ${stBadge}
+                                        <span class="font-mono font-black text-slate-900">${escapeHtml(formatDataBrFdsGp(h.data_fds) || h.data_fds)}</span>
+                                        <span class="text-[10px] font-bold text-slate-500">• ${(h.atividades || []).length} ativ. • ${h.quantidades?.total ?? 0} pessoas</span>
+                                    </div>
+                                    <div class="text-[10px] font-semibold text-slate-500 truncate mt-0.5">Por ${escapeHtml(h.enviado_por || "-")} em ${formatDataHora(h.enviado_em)}</div>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button type="button" onclick="carregarProgHistoricoFdsGp(${idx}, true)" class="px-2.5 py-1 rounded-lg bg-violet-100 hover:bg-violet-200 text-violet-900 font-extrabold text-[10px]">Duplicar</button>
+                                    <button type="button" onclick="carregarProgHistoricoFdsGp(${idx}, false)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-extrabold text-[10px]">Abrir</button>
+                                    ${isMasterAtivoGp() ? `<button type="button" onclick="excluirProgHistoricoFdsGp(${idx})" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-[10px]">Excluir</button>` : ""}
+                                </div>
+                            </div>`;
+                    }).join("");
+                }
+            }
+        };
 
         function atualizarBadgeSync(ok, txt) {
             const b = document.getElementById("badgeSyncGp");
@@ -5750,6 +6650,43 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                         customMasterHashGp = String(snap.data().hash);
                         atualizarBadgeMasterGp();
                         aplicarVisibilidadeAbasGp();
+                    }
+                }, () => {});
+                onSnapshot(refCentralNotifGlobalGp, (snap) => {
+                    if (snap.exists() && snap.data()?.webhookUrl) {
+                        globalWebhookCentralGp = String(snap.data().webhookUrl).trim();
+                    }
+                }, () => {});
+                onSnapshot(refAgendaNotifCompatGp, (snap) => {
+                    if (snap.exists() && snap.data()?.webhookUrl) {
+                        globalWebhookAgendaGp = String(snap.data().webhookUrl).trim();
+                    }
+                }, () => {});
+                onSnapshot(refProgFdsGp, (snap) => {
+                    if (snap.exists()) {
+                        const d = snap.data() || {};
+                        fdsCloudStateGp = {
+                            email_padrao: String(d.email_padrao || "trabalhosprogramados@cepera.com.br").trim(),
+                            webhook_custom: String(d.webhook_custom || "").trim(),
+                            historico: Array.isArray(d.historico) ? d.historico : []
+                        };
+                        if (document.getElementById("tabCntProgFds")) {
+                            document.getElementById("tabCntProgFds").textContent = String(fdsCloudStateGp.historico.length);
+                        }
+                        if (abaAtual === "programacao_fds") renderProgramacaoFdsGp();
+                    }
+                }, () => {});
+                onSnapshot(colObLinhasGp, (snap) => {
+                    const setLoc = new Set(["Geral"]);
+                    snap.docs.forEach(d => {
+                        const data = d.data() || {};
+                        if (data.setor) setLoc.add(String(data.setor).trim());
+                        if (data.nome) setLoc.add(String(data.nome).trim());
+                        if (data.maquina) setLoc.add(String(data.maquina).trim());
+                    });
+                    if (setLoc.size > 1) {
+                        locaisArvoreFdsGp = Array.from(setLoc);
+                        popularDatalistLocaisFdsGp();
                     }
                 }, () => {});
                 onSnapshot(refGpGovernanca, (snap) => {
