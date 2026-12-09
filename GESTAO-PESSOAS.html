@@ -2002,6 +2002,32 @@
                 return -1;
             };
 
+            const acharColunaFamilia = (hdrsNorm, sampleRows = []) => {
+                const excl = ["aplicacao", "uso", "subgrupo", "codgrupo", "cod_grupo", "codigo"];
+                const isValido = (h) => !excl.some(e => h.includes(e));
+                const p1 = hdrsNorm.findIndex(h => isValido(h) && (
+                    h === "tipo_peca" || h === "tipo peca" || h === "descrgrupoprod" ||
+                    (h.includes("descr") && h.includes("grupo"))
+                ));
+                if (p1 >= 0) return p1;
+
+                const ehColunaNumerica = (colIdx) => {
+                    let vistos = 0, numericos = 0;
+                    for (let i = 0; i < sampleRows.length && vistos < 10; i++) {
+                        const v = String(sampleRows[i]?.[colIdx] ?? "").trim();
+                        if (!v) continue;
+                        vistos++;
+                        if (/^\d+$/.test(v)) numericos++;
+                    }
+                    return vistos > 0 && numericos === vistos;
+                };
+                for (const chave of ["familia", "grupo", "categoria"]) {
+                    const idx = hdrsNorm.findIndex((h, ci) => isValido(h) && h.includes(chave) && !ehColunaNumerica(ci));
+                    if (idx >= 0) return idx;
+                }
+                return -1;
+            };
+
             if (lname.endsWith(".xls") || lname.endsWith(".xlsx")) {
                 const XLSX = await garantirSheetJsGp();
                 const buf = await file.arrayBuffer();
@@ -2022,7 +2048,7 @@
                         headerRowIdx = r;
                         idxCod = cI;
                         idxTit = tI;
-                        idxFam = acharColuna(hdrs, ["tipo_peca", "descrgrupoprod", "descricao_do_grupo", "grupo_de_produto", "familia", "grupo", "categoria"], ["aplicacao", "uso", "subgrupo", "codgrupo", "cod_grupo", "codigo"]);
+                        idxFam = acharColunaFamilia(hdrs, rows.slice(r + 1, r + 25));
                         idxUn = acharColuna(hdrs, ["codvol", "un", "und", "unidade"], ["negocio", "qtd", "embalagem", "valor", "preco"]);
                         colunas.cod = rawHdrs[idxCod] || "";
                         colunas.tit = rawHdrs[idxTit] || "";
@@ -2040,7 +2066,8 @@
                     const codigo = String(cols[idxCod] ?? "").trim();
                     const titulo = String(cols[idxTit] ?? "").trim();
                     if (!codigo || !titulo) continue;
-                    const tipo_peca_raw = idxFam >= 0 ? String(cols[idxFam] ?? "").trim().toUpperCase() : "";
+                    const rawFam = idxFam >= 0 ? String(cols[idxFam] ?? "").trim().toUpperCase() : "";
+                    const tipo_peca_raw = /^\d+$/.test(rawFam) ? "" : rawFam;
                     const unidade_raw = idxUn >= 0 ? String(cols[idxUn] ?? "").trim().toUpperCase() : "";
                     map.set(codigo, { codigo, titulo, tipo_peca_raw, unidade_raw });
                 }
@@ -2072,9 +2099,10 @@
             };
             const rawHdrs = splitRow(headerLine);
             const hdrs = rawHdrs.map(h => normText(h));
+            const sampleCsvRows = lines.slice(1, 21).map(l => splitRow(l));
             const idxCod = acharColuna(hdrs, ["cod_cepera", "codprod", "codigo_do_produto", "codigo", "cod", "referencia"], ["grupo", "vol", "local", "parc", "emp", "barras", "ncm"]);
             const idxTit = acharColuna(hdrs, ["descrprod", "descricao_do_produto", "titulo", "descricao", "produto", "item"], ["grupo", "aplicacao", "uso", "complement", "marca"]);
-            const idxFam = acharColuna(hdrs, ["tipo_peca", "descrgrupoprod", "descricao_do_grupo", "grupo_de_produto", "familia", "grupo", "categoria"], ["aplicacao", "uso", "subgrupo", "codgrupo", "cod_grupo", "codigo"]);
+            const idxFam = acharColunaFamilia(hdrs, sampleCsvRows);
             const idxUn = acharColuna(hdrs, ["codvol", "un", "und", "unidade"], ["negocio", "qtd", "embalagem", "valor", "preco"]);
             const cIdx = idxCod >= 0 ? idxCod : 0;
             const tIdx = idxTit >= 0 ? idxTit : 1;
@@ -2088,7 +2116,8 @@
                 const codigo = String(cols[cIdx] || "").trim();
                 const titulo = String(cols[tIdx] || "").trim();
                 if (!codigo || !titulo) continue;
-                const tipo_peca_raw = idxFam >= 0 ? String(cols[idxFam] || "").trim().toUpperCase() : "";
+                const rawFam = idxFam >= 0 ? String(cols[idxFam] || "").trim().toUpperCase() : "";
+                const tipo_peca_raw = /^\d+$/.test(rawFam) ? "" : rawFam;
                 const unidade_raw = idxUn >= 0 ? String(cols[idxUn] || "").trim().toUpperCase() : "";
                 map.set(codigo, { codigo, titulo, tipo_peca_raw, unidade_raw });
             }
@@ -2243,11 +2272,12 @@
                     prevMap.set(raw.codigo, novoObj);
                 } else {
                     const prevTipo = String(ant.tipo_peca || "").trim().toUpperCase();
+                    const prevEhNumerico = /^\d+$/.test(prevTipo);
                     const prevUn = String(ant.unidade || "UN").trim().toUpperCase() || "UN";
                     let tipoFinal = prevTipo || "GERAL";
-                    if (!preservarFamilia && raw.tipo_peca_raw && raw.tipo_peca_raw !== "GERAL") {
+                    if ((!preservarFamilia || prevEhNumerico) && raw.tipo_peca_raw && raw.tipo_peca_raw !== "GERAL") {
                         tipoFinal = raw.tipo_peca_raw;
-                    } else if (!prevTipo && raw.tipo_peca_raw) {
+                    } else if ((!prevTipo || prevEhNumerico) && raw.tipo_peca_raw) {
                         tipoFinal = raw.tipo_peca_raw;
                     }
                     const unFinal = raw.unidade_raw || prevUn;
