@@ -1562,6 +1562,39 @@
                     Carregando configuração atual das etiquetas QR...
                 </div>
             </div>
+
+            <!-- GESTÃO DE FAMÍLIAS DE MANUTENÇÃO (FILTRO PADRÃO SANKHYA — ADMIN MASTER) -->
+            <div class="glass-card rounded-3xl p-5 space-y-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-extrabold uppercase">Admin Master • Catálogo ERP Sankhya</span>
+                        <h3 class="text-sm font-black text-slate-900 mt-1">6. Famílias de Manutenção (Filtro Padrão Sankhya)</h3>
+                        <p class="text-xs font-semibold text-slate-500">Todos os grupos mapeados no catálogo Sankhya aparecem abaixo. Marque quais grupos compõem o filtro <strong>Famílias de Manutenção (Padrão)</strong>.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <span id="badgeResumoFamiliasMaster" class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-extrabold">0 grupos ativos</span>
+                        <button type="button" onclick="restaurarFamiliasManutPadrao()" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs py-2 px-3">Restaurar Padrão</button>
+                        <button type="button" onclick="salvarFamiliasManutencaoMaster()" class="btn-touch bg-emerald-600 hover:bg-emerald-700 text-white text-xs py-2 px-4 shadow-sm">Salvar Famílias na Nuvem</button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="famTabTodas" onclick="setFiltroListaFamiliasMaster('TODAS')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-indigo-600 text-white">Todos os Grupos</button>
+                        <button type="button" id="famTabSel" onclick="setFiltroListaFamiliasMaster('SELECIONADAS')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200">Selecionadas</button>
+                        <button type="button" id="famTabNaoSel" onclick="setFiltroListaFamiliasMaster('NAO_SELECIONADAS')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200">Fora da Manutenção</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 flex-1 justify-end min-w-[240px]">
+                        <input type="text" id="filtroFamiliasManutMaster" oninput="renderFamiliasManutencaoAdminMaster()" placeholder="Buscar grupo mapeado (ex: ABRASIVOS, SEGURANCA)..." class="input-clean py-1.5 text-xs font-semibold w-full sm:w-64">
+                        <div class="flex items-center gap-1.5">
+                            <input type="text" id="novaFamiliaManualInput" placeholder="Adicionar grupo manual..." class="input-clean py-1.5 text-xs font-bold uppercase w-44">
+                            <button type="button" onclick="adicionarFamiliaManutManual()" class="btn-touch bg-slate-900 hover:bg-slate-800 text-white text-[11px] py-1.5 px-3">+ Incluir</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="gridFamiliasManutMaster" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 max-h-[380px] overflow-y-auto pr-1"></div>
+            </div>
         </section>
     </main>
 
@@ -2970,10 +3003,13 @@
             "ÁREA 6 - PINTURA"
         ];
 
-        const FAMILIAS_MANUTENCAO = new Set([
+        const refFamiliasManutencao = doc(db, "alm_config", "familias_manutencao");
+        const FAMILIAS_MANUTENCAO_PADRAO = [
             "MECANICOS", "ELETRICOS", "FIXADORES", "CIVIL E PREDIAL",
-            "FERRAMENTAS", "SEGURANCA PESSOAL", "EQUIPAMENTOS", "AUX GERAIS", "LUBRIFICANTES", "PNEUMATICA"
-        ]);
+            "FERRAMENTAS", "SEGURANCA PESSOAL", "SEGURANCA PREDIAL", "ABRASIVOS",
+            "EQUIPAMENTOS", "AUX GERAIS", "LUBRIFICANTES", "PNEUMATICA"
+        ];
+        let FAMILIAS_MANUTENCAO = new Set(FAMILIAS_MANUTENCAO_PADRAO);
 
         const PERMISSOES_DEFS = [
             { key: "separar_entregar", titulo: "Separar & Confirmar Entregas", desc: "Avançar fila de separação, dar baixa na entrega e registrar devoluções." },
@@ -3660,7 +3696,7 @@
                 else if (movsSubTab === "sobressalentes") renderSobressalentesMaquina();
                 else renderTabelaMovimentacoes();
             }
-            else if (currentTab === "admin") { renderMatrizPermissoesAlm(); renderCentralNotifAlm(); renderAreasAdminMaster(); renderResumoQrStudioAdmin(); }
+            else if (currentTab === "admin") { renderMatrizPermissoesAlm(); renderCentralNotifAlm(); renderAreasAdminMaster(); renderResumoQrStudioAdmin(); renderFamiliasManutencaoAdminMaster(); }
         }
 
         window.toggleModoTotemBalcao = () => {
@@ -5116,14 +5152,19 @@
             if (!sel) return;
             const prev = sel.value || "__MANUTENCAO__";
             const counts = new Map();
+            let qtdManut = 0;
             sankhyaCatalogo.forEach(s => {
                 const t = String(s.tipo_peca || "OUTROS").toUpperCase();
                 counts.set(t, (counts.get(t) || 0) + 1);
+                if (FAMILIAS_MANUTENCAO.has(t)) qtdManut++;
             });
             const ordenadas = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-            sel.innerHTML = `<option value="__MANUTENCAO__">Famílias de Manutenção (Padrão)</option><option value="__TODOS__">Todas as Famílias ERP (${sankhyaCatalogo.length.toLocaleString("pt-BR")})</option>` +
+            sel.innerHTML = `<option value="__MANUTENCAO__">Famílias de Manutenção (${FAMILIAS_MANUTENCAO.size} grupos • ${qtdManut.toLocaleString("pt-BR")})</option><option value="__TODOS__">Todas as Famílias ERP (${sankhyaCatalogo.length.toLocaleString("pt-BR")})</option>` +
                 ordenadas.map(([k, v]) => `<option value="${escapeHtml(k)}">${escapeHtml(k)} (${v})</option>`).join("");
             sel.value = prev;
+            if (typeof renderFamiliasManutencaoAdminMaster === "function" && currentTab === "admin") {
+                renderFamiliasManutencaoAdminMaster();
+            }
         }
 
         window.renderTabelaSankhya = () => {
@@ -6598,6 +6639,157 @@
             }
         };
 
+        // ================= GESTÃO DINÂMICA DE FAMÍLIAS DE MANUTENÇÃO (ADMIN MASTER) =================
+        let filtroListaFamiliasMaster = "TODAS";
+
+        window.setFiltroListaFamiliasMaster = (modo) => {
+            filtroListaFamiliasMaster = modo;
+            const mapa = {
+                TODAS: ["famTabTodas", "bg-indigo-600 text-white"],
+                SELECIONADAS: ["famTabSel", "bg-emerald-600 text-white"],
+                NAO_SELECIONADAS: ["famTabNaoSel", "bg-slate-800 text-white"]
+            };
+            Object.entries(mapa).forEach(([k, [id, cls]]) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.className = k === modo
+                    ? `px-3 py-1.5 rounded-xl text-[11px] font-extrabold ${cls}`
+                    : "px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200";
+            });
+            renderFamiliasManutencaoAdminMaster();
+        };
+
+        window.renderFamiliasManutencaoAdminMaster = () => {
+            const grid = document.getElementById("gridFamiliasManutMaster");
+            const badge = document.getElementById("badgeResumoFamiliasMaster");
+            if (!grid) return;
+
+            const masterOn = isAdminMasterAtivo();
+            const q = normKey(document.getElementById("filtroFamiliasManutMaster")?.value || "");
+
+            const counts = new Map();
+            sankhyaCatalogo.forEach(s => {
+                const g = String(s.tipo_peca || "").trim().toUpperCase();
+                if (!g) return;
+                counts.set(g, (counts.get(g) || 0) + 1);
+            });
+            // Garante que qualquer família já selecionada apareça mesmo com 0 itens no catálogo atual
+            FAMILIAS_MANUTENCAO.forEach(g => {
+                if (!counts.has(g)) counts.set(g, 0);
+            });
+
+            let totalItensAtivos = 0;
+            FAMILIAS_MANUTENCAO.forEach(g => { totalItensAtivos += (counts.get(g) || 0); });
+            if (badge) {
+                badge.textContent = `${FAMILIAS_MANUTENCAO.size} grupos ativos • ${totalItensAtivos.toLocaleString("pt-BR")} itens`;
+            }
+
+            const tabTodas = document.getElementById("famTabTodas");
+            const tabSel = document.getElementById("famTabSel");
+            const tabNaoSel = document.getElementById("famTabNaoSel");
+            if (tabTodas) tabTodas.textContent = `Todos os Grupos (${counts.size})`;
+            if (tabSel) tabSel.textContent = `Selecionadas (${FAMILIAS_MANUTENCAO.size})`;
+            if (tabNaoSel) tabNaoSel.textContent = `Fora da Manutenção (${Math.max(0, counts.size - FAMILIAS_MANUTENCAO.size)})`;
+
+            const lista = [...counts.entries()]
+                .filter(([g]) => {
+                    const sel = FAMILIAS_MANUTENCAO.has(g);
+                    if (filtroListaFamiliasMaster === "SELECIONADAS" && !sel) return false;
+                    if (filtroListaFamiliasMaster === "NAO_SELECIONADAS" && sel) return false;
+                    if (q && !normKey(g).includes(q)) return false;
+                    return true;
+                })
+                .sort((a, b) => {
+                    const aSel = FAMILIAS_MANUTENCAO.has(a[0]) ? 1 : 0;
+                    const bSel = FAMILIAS_MANUTENCAO.has(b[0]) ? 1 : 0;
+                    if (aSel !== bSel) return bSel - aSel;
+                    return b[1] - a[1] || a[0].localeCompare(b[0]);
+                });
+
+            if (!lista.length) {
+                grid.innerHTML = `<div class="col-span-full py-8 text-center text-xs font-bold text-slate-400">Nenhum grupo encontrado para este filtro.</div>`;
+                return;
+            }
+
+            grid.innerHTML = lista.map(([g, cnt]) => {
+                const on = FAMILIAS_MANUTENCAO.has(g);
+                return `
+                    <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition-colors ${on ? "bg-emerald-50/80 border-emerald-300" : "bg-slate-50/70 border-slate-200 hover:bg-white"} ${!masterOn ? "opacity-80" : ""}">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <input type="checkbox" ${on ? "checked" : ""} ${!masterOn ? "disabled" : ""} onchange="toggleFamiliaManutDraft('${escapeHtml(g)}', this.checked)" class="w-4 h-4 accent-emerald-600 rounded shrink-0">
+                            <span class="text-[11px] font-extrabold text-slate-900 truncate" title="${escapeHtml(g)}">${escapeHtml(g)}</span>
+                        </div>
+                        <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold shrink-0 ${on ? "bg-emerald-100 text-emerald-800" : "bg-slate-200/80 text-slate-600"}">${cnt.toLocaleString("pt-BR")}</span>
+                    </label>
+                `;
+            }).join("");
+        };
+
+        window.toggleFamiliaManutDraft = (grupo, checked) => {
+            if (!isAdminMasterAtivo()) {
+                showToast("Desbloqueie o Admin Master no topo da aba para alterar as famílias.", "warn");
+                renderFamiliasManutencaoAdminMaster();
+                return;
+            }
+            const g = String(grupo || "").trim().toUpperCase();
+            if (!g) return;
+            if (checked) FAMILIAS_MANUTENCAO.add(g);
+            else FAMILIAS_MANUTENCAO.delete(g);
+            popularFiltroFamiliasSankhya();
+            renderFamiliasManutencaoAdminMaster();
+        };
+
+        window.adicionarFamiliaManutManual = () => {
+            if (!isAdminMasterAtivo()) {
+                showToast("Desbloqueie o Admin Master no topo da aba para adicionar grupos.", "warn");
+                return;
+            }
+            const inp = document.getElementById("novaFamiliaManualInput");
+            const g = String(inp?.value || "").trim().toUpperCase();
+            if (!g) {
+                showToast("Digite o nome do grupo/família para incluir.", "warn");
+                return;
+            }
+            FAMILIAS_MANUTENCAO.add(g);
+            if (inp) inp.value = "";
+            popularFiltroFamiliasSankhya();
+            renderFamiliasManutencaoAdminMaster();
+            showToast(`Grupo "${g}" incluído! Clique em "Salvar Famílias na Nuvem" para gravar.`, "info");
+        };
+
+        window.restaurarFamiliasManutPadrao = () => {
+            if (!isAdminMasterAtivo()) {
+                showToast("Desbloqueie o Admin Master no topo da aba para restaurar.", "warn");
+                return;
+            }
+            FAMILIAS_MANUTENCAO = new Set(FAMILIAS_MANUTENCAO_PADRAO);
+            popularFiltroFamiliasSankhya();
+            renderFamiliasManutencaoAdminMaster();
+            showToast("Lista padrão restaurada! Clique em 'Salvar Famílias na Nuvem' para confirmar.", "info");
+        };
+
+        window.salvarFamiliasManutencaoMaster = async () => {
+            if (!isAdminMasterAtivo()) {
+                showToast("Desbloqueie o Admin Master no topo da aba para salvar na nuvem.", "warn");
+                return;
+            }
+            const lista = [...FAMILIAS_MANUTENCAO].sort();
+            try {
+                await setDoc(refFamiliasManutencao, {
+                    lista,
+                    atualizado_em: new Date().toISOString(),
+                    atualizado_por: usuarioLogado?.nome || "Admin Master"
+                });
+                popularFiltroFamiliasSankhya();
+                if (currentTab === "sankhya") renderTabelaSankhya();
+                renderFamiliasManutencaoAdminMaster();
+                showToast(`Famílias de Manutenção salvas na nuvem (${lista.length} grupos ativos)!`, "success");
+            } catch (err) {
+                console.error("Erro ao salvar famílias de manutenção:", err);
+                showToast("Erro ao salvar famílias na nuvem. Verifique as Regras Firestore (alm_config).", "error");
+            }
+        };
+
         // ================= GOVERNANÇA GRANULAR & ADMIN MASTER =================
         window.abrirModalMasterAlm = () => {
             if (isAdminMasterAtivo()) {
@@ -6605,6 +6797,8 @@
                 atualizarUIUsuarioPermissoes();
                 renderMatrizPermissoesAlm();
                 renderCentralNotifAlm();
+                renderAreasAdminMaster();
+                renderFamiliasManutencaoAdminMaster();
                 showToast("Modo Admin Master travado.", "info");
                 return;
             }
@@ -6623,6 +6817,8 @@
                 atualizarUIUsuarioPermissoes();
                 renderMatrizPermissoesAlm();
                 renderCentralNotifAlm();
+                renderAreasAdminMaster();
+                renderFamiliasManutencaoAdminMaster();
                 showToast("Admin Master desbloqueado!", "success");
             } else {
                 showToast("Senha Admin Master incorreta.", "error");
@@ -12617,6 +12813,15 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                         popularSelectsAreas();
                         renderLegendaMapa3d();
                         if (typeof renderAreasAdminMaster === "function" && currentTab === "admin") renderAreasAdminMaster();
+                    }
+                }, () => {});
+
+                onSnapshot(refFamiliasManutencao, snap => {
+                    if (snap.exists() && Array.isArray(snap.data()?.lista) && snap.data().lista.length) {
+                        FAMILIAS_MANUTENCAO = new Set(snap.data().lista.map(x => String(x || "").trim().toUpperCase()).filter(Boolean));
+                        popularFiltroFamiliasSankhya();
+                        if (currentTab === "sankhya") renderTabelaSankhya();
+                        if (typeof renderFamiliasManutencaoAdminMaster === "function" && currentTab === "admin") renderFamiliasManutencaoAdminMaster();
                     }
                 }, () => {});
 
