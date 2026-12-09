@@ -565,7 +565,7 @@
                                 </button>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <button type="button" onclick="document.getElementById('inputCsvSankhyaGp')?.click()" class="btn-gp bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px]">Importar CSV Sankhya</button>
+                                <button type="button" onclick="document.getElementById('inputCsvSankhyaGp')?.click()" class="btn-gp bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px]">Importar XLS / CSV Sankhya</button>
                                 <button type="button" onclick="carregarSankhyaGp(true)" class="btn-gp bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px]">Sincronizar Nuvem</button>
                                 <button type="button" onclick="abrirModalFerramenta('')" class="btn-gp bg-violet-700 hover:bg-violet-800 text-white">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -1005,7 +1005,7 @@
                             <h4 class="text-xs font-black">Atualizar ERP (<code class="font-mono text-amber-300">sankhya_catalogo.json</code>) &amp; Regras DB</h4>
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <button type="button" onclick="document.getElementById('inputCsvSankhyaGp')?.click()" class="btn-gp bg-sky-600 hover:bg-sky-700 text-white text-[11px] py-1.5 px-2.5">Importar CSV Sankhya</button>
+                            <button type="button" onclick="document.getElementById('inputCsvSankhyaGp')?.click()" class="btn-gp bg-sky-600 hover:bg-sky-700 text-white text-[11px] py-1.5 px-2.5">Importar XLS / CSV Sankhya</button>
                             <button type="button" onclick="exportarJsonSankhyaGp()" class="btn-gp bg-slate-700 hover:bg-slate-600 text-white text-[11px] py-1.5 px-2.5">Baixar JSON</button>
                             <button type="button" onclick="copiarRegrasFirestoreGp()" class="btn-gp bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] py-1.5 px-2.5">Regras DB</button>
                             <button type="button" id="btnPublicarGithubSankhyaGp" onclick="publicarJsonSankhyaGithubGp(false)" class="btn-gp bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] py-1.5 px-3">Publicar JSON no GitHub</button>
@@ -1176,10 +1176,76 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL: CONFERÊNCIA IMPORTAÇÃO SANKHYA (XLS / CSV) ==================== -->
+    <div id="modalSyncSankhyaGp" class="modal-backdrop-gp hidden">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3 bg-slate-900 text-white shrink-0">
+                <div class="min-w-0">
+                    <p class="text-[10px] font-black uppercase tracking-wider text-sky-300">Sincronização Incremental ERP Sankhya • 4 Colunas Filtradas</p>
+                    <h3 class="text-base font-black truncate">Conferência de Produtos a Adicionar / Atualizar</h3>
+                    <p id="syncModalSubtituloGp" class="text-[11px] font-semibold text-slate-300 truncate mt-0.5"></p>
+                </div>
+                <button type="button" onclick="cancelarSyncSankhyaGp()" class="p-1.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                        <div class="text-[10px] font-extrabold uppercase text-emerald-700">Novos (Faltavam)</div>
+                        <div id="syncModalKpiNovosGp" class="text-xl font-black font-mono text-emerald-900 mt-0.5">+0</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+                        <div class="text-[10px] font-extrabold uppercase text-amber-700">Alterados</div>
+                        <div id="syncModalKpiAltGp" class="text-xl font-black font-mono text-amber-900 mt-0.5">0</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <div class="text-[10px] font-extrabold uppercase text-slate-500">Já Existentes (Iguais)</div>
+                        <div id="syncModalKpiIguaisGp" class="text-xl font-black font-mono text-slate-800 mt-0.5">0</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-sky-50 border border-sky-200">
+                        <div class="text-[10px] font-extrabold uppercase text-sky-700">Gravações no Banco</div>
+                        <div id="syncModalKpiBlocosGp" class="text-sm font-black text-sky-950 mt-1 leading-tight">0 blocos</div>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="syncTabNovosGp" onclick="setFiltroSyncSankhyaGp('NOVOS')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-emerald-600 text-white">Novos</button>
+                        <button type="button" id="syncTabAltGp" onclick="setFiltroSyncSankhyaGp('ALTERADOS')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200">Alterados</button>
+                        <button type="button" id="syncTabTodosGp" onclick="setFiltroSyncSankhyaGp('TODOS')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200">Todas as Mudanças</button>
+                    </div>
+                    <input type="text" id="syncModalBuscaGp" oninput="renderTabelaSyncSankhyaGp()" placeholder="Filtrar código, descrição ou grupo..." class="input-gp py-1.5 text-xs w-full sm:w-64">
+                </div>
+                <div class="rounded-xl border border-slate-200 overflow-hidden bg-white">
+                    <div class="max-h-[42vh] overflow-y-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead class="bg-slate-50 border-b border-slate-200 sticky top-0 z-10">
+                                <tr class="text-[10px] font-extrabold uppercase text-slate-500">
+                                    <th class="py-2 px-3">Ação</th>
+                                    <th class="py-2 px-3">Código</th>
+                                    <th class="py-2 px-3">Descrição / Título</th>
+                                    <th class="py-2 px-3">Grupo / Família</th>
+                                    <th class="py-2 px-3">Unid.</th>
+                                </tr>
+                            </thead>
+                            <tbody id="syncModalTbodyGp" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                    <div id="syncModalFooterInfoGp" class="px-3 py-2 bg-slate-50 border-t border-slate-100 text-[11px] font-semibold text-slate-500"></div>
+                </div>
+                <p class="text-[11px] font-semibold text-slate-500">A comparação é feita 100% na memória do navegador (0 leituras no Firestore). Apenas os blocos alterados serão gravados na nuvem.</p>
+            </div>
+            <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-end gap-2 shrink-0">
+                <button type="button" onclick="cancelarSyncSankhyaGp()" class="btn-gp bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs py-2 px-4">Cancelar</button>
+                <button type="button" id="btnConfirmarSyncSankhyaGp" onclick="confirmarSyncSankhyaGp()" class="btn-gp bg-emerald-600 hover:bg-emerald-700 text-white text-xs py-2 px-5">Confirmar e Sincronizar na Nuvem</button>
+            </div>
+        </div>
+    </div>
+
     <!-- INPUT OCULTO PARA ANEXAR TERMO ASSINADO -->
     <input type="file" id="inputAnexoTermoAssinado" accept="image/*,application/pdf" class="hidden" onchange="onSelecionarAnexoTermoAssinado(event)">
-    <!-- INPUT OCULTO PARA IMPORTAR CSV SANKHYA DIRETO -->
-    <input type="file" id="inputCsvSankhyaGp" accept=".csv,.txt" class="hidden" onchange="importarCsvSankhyaDiretoGp(event)">
+    <!-- INPUT OCULTO PARA IMPORTAR XLS / CSV SANKHYA DIRETO -->
+    <input type="file" id="inputCsvSankhyaGp" accept=".xls,.xlsx,.csv,.txt" class="hidden" onchange="importarCsvSankhyaDiretoGp(event)">
 
     <!-- ÁREA EXCLUSIVA DE IMPRESSÃO A4 -->
     <div id="printAreaTermo"></div>
@@ -1884,41 +1950,196 @@
             return Array.from(map.values());
         }
 
-        window.importarCsvSankhyaDiretoGp = async (ev) => {
-            const file = ev?.target?.files?.[0];
-            if (!file) return;
+        let syncSankhyaPendenteGp = null;
+        let syncSankhyaDiffGp = { novos: [], alterados: [], iguais: 0, fileName: "", filtro: "NOVOS", chunksEst: 0 };
+
+        function garantirSheetJsGp() {
+            if (window.XLSX) return Promise.resolve(window.XLSX);
+            const urls = [
+                "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",
+                "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
+            ];
+            return new Promise((resolve, reject) => {
+                let idx = 0;
+                const tentar = () => {
+                    if (window.XLSX) return resolve(window.XLSX);
+                    if (idx >= urls.length) return reject(new Error("Não foi possível carregar o leitor de Excel (.xls/.xlsx)."));
+                    const sc = document.createElement("script");
+                    sc.src = urls[idx++];
+                    sc.async = true;
+                    const t = setTimeout(() => { sc.remove(); tentar(); }, 10000);
+                    sc.onload = () => { clearTimeout(t); window.XLSX ? resolve(window.XLSX) : tentar(); };
+                    sc.onerror = () => { clearTimeout(t); sc.remove(); tentar(); };
+                    document.head.appendChild(sc);
+                };
+                tentar();
+            });
+        }
+
+        async function lerPlanilhaSankhyaGp(file) {
+            const lname = String(file.name || "").toLowerCase();
+            if (lname.endsWith(".xls") || lname.endsWith(".xlsx")) {
+                const XLSX = await garantirSheetJsGp();
+                const buf = await file.arrayBuffer();
+                const wb = XLSX.read(buf, { type: "array" });
+                const firstSheet = wb.Sheets[wb.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
+                if (!rows.length) return [];
+
+                const matchCol = (h, chaves) => chaves.some(k => h === k || h.includes(k));
+                let headerRowIdx = 0;
+                let idxCod = -1, idxTit = -1, idxFam = -1, idxUn = -1;
+
+                for (let r = 0; r < Math.min(rows.length, 12); r++) {
+                    const hdrs = (rows[r] || []).map(c => normText(c));
+                    const cI = hdrs.findIndex(h => matchCol(h, ["cod_cepera", "codprod", "codigo", "cod", "referencia"]));
+                    const tI = hdrs.findIndex(h => matchCol(h, ["descrprod", "titulo", "descricao", "produto", "item"]));
+                    if (cI >= 0 && tI >= 0) {
+                        headerRowIdx = r;
+                        idxCod = cI;
+                        idxTit = tI;
+                        idxFam = hdrs.findIndex(h => matchCol(h, ["descrgrupoprod", "tipo_peca", "familia", "grupo", "categoria"]));
+                        idxUn = hdrs.findIndex(h => h === "un" || h === "und" || h.includes("unidade") || h.includes("codvol"));
+                        break;
+                    }
+                }
+                if (idxCod < 0) idxCod = 0;
+                if (idxTit < 0) idxTit = 1;
+
+                const map = new Map();
+                for (let i = headerRowIdx + 1; i < rows.length; i++) {
+                    const cols = rows[i] || [];
+                    const codigo = String(cols[idxCod] ?? "").trim();
+                    const titulo = String(cols[idxTit] ?? "").trim();
+                    if (!codigo || !titulo) continue;
+                    const tipo_peca = idxFam >= 0 ? (String(cols[idxFam] ?? "").trim().toUpperCase() || "GERAL") : "GERAL";
+                    const unidade = idxUn >= 0 ? (String(cols[idxUn] ?? "").trim().toUpperCase() || "UN") : "UN";
+                    map.set(codigo, { codigo, titulo, tipo_peca, unidade });
+                }
+                return Array.from(map.values());
+            }
+
+            const rawBuf = await file.arrayBuffer();
+            let text = new TextDecoder("utf-8", { fatal: false }).decode(rawBuf);
+            if (text.includes("\uFFFD")) text = new TextDecoder("iso-8859-1").decode(rawBuf);
+            return parseCsvSimplesSankhya(text);
+        }
+
+        function estimarChunksAlteradosGp(antes, depois) {
+            const chunkSize = 1000;
+            const total = Math.max(1, Math.ceil(depois.length / chunkSize));
+            let gravar = 0;
+            for (let i = 0; i < total; i++) {
+                const sNew = depois.slice(i * chunkSize, (i + 1) * chunkSize);
+                const sOld = (antes || []).slice(i * chunkSize, (i + 1) * chunkSize);
+                if (sNew.length !== sOld.length) { gravar++; continue; }
+                let diff = false;
+                for (let j = 0; j < sNew.length; j++) {
+                    if (sNew[j].codigo !== sOld[j].codigo || sNew[j].titulo !== sOld[j].titulo || sNew[j].tipo_peca !== sOld[j].tipo_peca || (sNew[j].unidade || "UN") !== (sOld[j].unidade || "UN")) {
+                        diff = true;
+                        break;
+                    }
+                }
+                if (diff) gravar++;
+            }
+            return gravar;
+        }
+
+        window.setFiltroSyncSankhyaGp = (filtro) => {
+            syncSankhyaDiffGp.filtro = filtro;
+            const tabs = {
+                NOVOS: ["syncTabNovosGp", "bg-emerald-600 text-white"],
+                ALTERADOS: ["syncTabAltGp", "bg-amber-600 text-white"],
+                TODOS: ["syncTabTodosGp", "bg-sky-600 text-white"]
+            };
+            Object.entries(tabs).forEach(([k, [id, activeCls]]) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.className = k === filtro
+                    ? `px-3 py-1.5 rounded-xl text-[11px] font-extrabold ${activeCls}`
+                    : "px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200";
+            });
+            renderTabelaSyncSankhyaGp();
+        };
+
+        window.renderTabelaSyncSankhyaGp = () => {
+            const tbody = document.getElementById("syncModalTbodyGp");
+            const foot = document.getElementById("syncModalFooterInfoGp");
+            if (!tbody) return;
+
+            const q = normText(document.getElementById("syncModalBuscaGp")?.value || "");
+            const { novos, alterados, iguais, filtro } = syncSankhyaDiffGp;
+
+            let linhas = [];
+            if (filtro === "NOVOS" || filtro === "TODOS") {
+                novos.forEach(it => linhas.push({ tipo: "NOVO", novo: it, anterior: null }));
+            }
+            if (filtro === "ALTERADOS" || filtro === "TODOS") {
+                alterados.forEach(par => linhas.push({ tipo: "ALTERADO", novo: par.novo, anterior: par.anterior }));
+            }
+            if (q) {
+                linhas = linhas.filter(l => normText(`${l.novo.codigo} ${l.novo.titulo} ${l.novo.tipo_peca} ${l.novo.unidade}`).includes(q));
+            }
+
+            if (!novos.length && !alterados.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-10 px-4 text-center text-emerald-700 font-extrabold">Catálogo 100% atualizado! Todos os ${iguais.toLocaleString("pt-BR")} produtos do arquivo já estavam cadastrados sem alterações (0 gravações necessárias).</td></tr>`;
+                if (foot) foot.textContent = "Nenhuma pendência encontrada.";
+                return;
+            }
+            if (!linhas.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 px-4 text-center text-slate-400 font-bold">Nenhum item encontrado para este filtro.</td></tr>`;
+                if (foot) foot.textContent = "0 itens exibidos neste filtro.";
+                return;
+            }
+
+            const MAX_ROWS = 500;
+            const vis = linhas.slice(0, MAX_ROWS);
+            tbody.innerHTML = vis.map(l => {
+                const badge = l.tipo === "NOVO"
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">NOVO</span>`
+                    : `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800">ALTERADO</span>`;
+                const descHtml = l.tipo === "ALTERADO" && l.anterior && l.anterior.titulo !== l.novo.titulo
+                    ? `<div class="text-[10px] text-slate-400 line-through">${escapeHtml(l.anterior.titulo)}</div><div class="font-bold text-slate-900">${escapeHtml(l.novo.titulo)}</div>`
+                    : `<div class="font-bold text-slate-900">${escapeHtml(l.novo.titulo)}</div>`;
+                const grpHtml = l.tipo === "ALTERADO" && l.anterior && l.anterior.tipo_peca !== l.novo.tipo_peca
+                    ? `<div class="text-[10px] text-slate-400 line-through">${escapeHtml(l.anterior.tipo_peca || "-")}</div><div class="font-semibold text-slate-700">${escapeHtml(l.novo.tipo_peca || "GERAL")}</div>`
+                    : `<span class="font-semibold text-slate-600">${escapeHtml(l.novo.tipo_peca || "GERAL")}</span>`;
+                return `
+                    <tr class="hover:bg-slate-50/70">
+                        <td class="py-2 px-3 whitespace-nowrap">${badge}</td>
+                        <td class="py-2 px-3 font-mono font-black text-slate-800 whitespace-nowrap">${escapeHtml(l.novo.codigo)}</td>
+                        <td class="py-2 px-3">${descHtml}</td>
+                        <td class="py-2 px-3">${grpHtml}</td>
+                        <td class="py-2 px-3 font-mono font-bold text-slate-600 whitespace-nowrap">${escapeHtml(l.novo.unidade || "UN")}</td>
+                    </tr>`;
+            }).join("");
+
+            if (foot) {
+                foot.textContent = linhas.length > MAX_ROWS
+                    ? `Exibindo os primeiros ${MAX_ROWS} de ${linhas.length.toLocaleString("pt-BR")} itens — use a busca acima para localizar um código específico.`
+                    : `Exibindo ${linhas.length.toLocaleString("pt-BR")} item(ns) neste filtro.`;
+            }
+        };
+
+        window.cancelarSyncSankhyaGp = () => {
+            syncSankhyaPendenteGp = null;
+            fecharModalGp("modalSyncSankhyaGp");
+        };
+
+        window.confirmarSyncSankhyaGp = async () => {
+            if (!syncSankhyaPendenteGp) return;
+            const btn = document.getElementById("btnConfirmarSyncSankhyaGp");
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = "Sincronizando blocos na nuvem...";
+            }
             try {
-                showToast(`Filtrando colunas ERP de ${file.name}...`, "info");
-                const rawBuf = await file.arrayBuffer();
-                let text = new TextDecoder("utf-8", { fatal: false }).decode(rawBuf);
-                if (text.includes("\uFFFD")) {
-                    text = new TextDecoder("iso-8859-1").decode(rawBuf);
-                }
-                const lote = parseCsvSimplesSankhya(text);
-                if (!lote.length) {
-                    showToast("Nenhuma coluna Código/Descrição reconhecida no CSV.", "error");
-                    return;
-                }
-                // Merge incremental: preserva existentes e contabiliza apenas novos ou alterados
-                const prevMap = new Map(sankhyaList.map(x => [x.codigo, x]));
-                let novosCount = 0, atualizadosCount = 0;
-                lote.forEach(it => {
-                    const ant = prevMap.get(it.codigo);
-                    if (!ant) novosCount++;
-                    else if (ant.titulo !== it.titulo || ant.tipo_peca !== it.tipo_peca || ant.unidade !== it.unidade) atualizadosCount++;
-                    prevMap.set(it.codigo, it);
-                });
-
-                if (novosCount === 0 && atualizadosCount === 0) {
-                    showToast(`Nenhum item novo ou alterado (${lote.length.toLocaleString("pt-BR")} verificados). Economia: 0 gravações no banco!`, "info");
-                    return;
-                }
-
-                const listaFinal = Array.from(prevMap.values());
-                showToast(`Incremental: +${novosCount} novo(s), ${atualizadosCount} alterado(s). Publicando...`, "info");
+                const { novos, alterados } = syncSankhyaDiffGp;
+                const listaFinal = syncSankhyaPendenteGp;
                 const { chunksGravados } = await publicarSankhyaNaNuvemGp(listaFinal, false);
                 indexarSankhyaGp(listaFinal);
-                showToast(`Sincronizado! +${novosCount} novos, ${atualizadosCount} atualizados (${chunksGravados} bloco(s) gravado(s) na nuvem).`, "success");
+                cancelarSyncSankhyaGp();
+                showToast(`Sincronizado! +${novos.length} novos, ${alterados.length} atualizados (${chunksGravados} bloco(s) gravado(s) na nuvem).`, "success");
                 if (getGithubCfgSankhyaGp().token && getGithubCfgSankhyaGp().autoPush) {
                     await publicarJsonSankhyaGithubGp(true);
                 }
@@ -1928,7 +2149,78 @@
                 console.error(err);
                 showToast("Salvo localmente, mas falhou na nuvem. Clique em 'Regras DB' e atualize as Regras Firestore.", "error");
             } finally {
-                ev.target.value = "";
+                if (btn) btn.disabled = false;
+            }
+        };
+
+        window.importarCsvSankhyaDiretoGp = async (ev) => {
+            const file = ev?.target?.files?.[0];
+            if (!file) return;
+            try {
+                showToast(`Lendo ${file.name} localmente (0 leituras no banco)...`, "info");
+                const lote = await lerPlanilhaSankhyaGp(file);
+                if (!lote.length) {
+                    showToast("Nenhuma coluna Código/Descrição reconhecida no arquivo.", "error");
+                    return;
+                }
+                // Merge incremental: preserva existentes e separa novos/alterados para conferência
+                const prevMap = new Map(sankhyaList.map(x => [x.codigo, x]));
+                const novos = [], alterados = [];
+                let iguais = 0;
+                lote.forEach(it => {
+                    const ant = prevMap.get(it.codigo);
+                    if (!ant) novos.push(it);
+                    else if (ant.titulo !== it.titulo || (ant.tipo_peca || "") !== (it.tipo_peca || "") || (ant.unidade || "UN") !== (it.unidade || "UN")) {
+                        alterados.push({ novo: it, anterior: ant });
+                    } else {
+                        iguais++;
+                    }
+                    prevMap.set(it.codigo, it);
+                });
+
+                const listaFinal = Array.from(prevMap.values());
+                const chunksEst = (novos.length || alterados.length) ? estimarChunksAlteradosGp(sankhyaList, listaFinal) : 0;
+                syncSankhyaPendenteGp = (novos.length || alterados.length) ? listaFinal : null;
+                syncSankhyaDiffGp = {
+                    novos,
+                    alterados,
+                    iguais,
+                    fileName: file.name,
+                    filtro: novos.length ? "NOVOS" : (alterados.length ? "ALTERADOS" : "TODOS"),
+                    chunksEst
+                };
+
+                document.getElementById("syncModalSubtituloGp").textContent = `${file.name} • ${lote.length.toLocaleString("pt-BR")} linhas lidas no navegador • Total pós-sinc.: ${listaFinal.length.toLocaleString("pt-BR")} itens`;
+                document.getElementById("syncModalKpiNovosGp").textContent = `+${novos.length.toLocaleString("pt-BR")}`;
+                document.getElementById("syncModalKpiAltGp").textContent = alterados.length.toLocaleString("pt-BR");
+                document.getElementById("syncModalKpiIguaisGp").textContent = iguais.toLocaleString("pt-BR");
+                document.getElementById("syncModalKpiBlocosGp").textContent = chunksEst > 0 ? `${chunksEst} bloco(s) (incremental)` : "0 gravações (já atualizado)";
+
+                document.getElementById("syncTabNovosGp").textContent = `Novos (${novos.length.toLocaleString("pt-BR")})`;
+                document.getElementById("syncTabAltGp").textContent = `Alterados (${alterados.length.toLocaleString("pt-BR")})`;
+                document.getElementById("syncTabTodosGp").textContent = `Todas as Mudanças (${(novos.length + alterados.length).toLocaleString("pt-BR")})`;
+
+                const buscaEl = document.getElementById("syncModalBuscaGp");
+                if (buscaEl) buscaEl.value = "";
+
+                const btnConf = document.getElementById("btnConfirmarSyncSankhyaGp");
+                if (btnConf) {
+                    const temMudanca = novos.length > 0 || alterados.length > 0;
+                    btnConf.disabled = !temMudanca;
+                    btnConf.classList.toggle("opacity-50", !temMudanca);
+                    btnConf.classList.toggle("cursor-not-allowed", !temMudanca);
+                    btnConf.textContent = temMudanca
+                        ? `Confirmar e Sincronizar (+${novos.length} novos, ${alterados.length} alterados)`
+                        : "Nada a sincronizar (Já atualizado)";
+                }
+
+                setFiltroSyncSankhyaGp(syncSankhyaDiffGp.filtro);
+                document.getElementById("modalSyncSankhyaGp")?.classList.remove("hidden");
+            } catch (err) {
+                console.error(err);
+                showToast(`Erro ao ler arquivo: ${err.message || "verifique o formato (.xls, .xlsx ou .csv)"}`, "error");
+            } finally {
+                if (ev?.target) ev.target.value = "";
             }
         };
 
