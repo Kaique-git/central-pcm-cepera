@@ -368,88 +368,120 @@
                     </div>
                 </div>
 
-                <!-- DIREITA: CARRINHO DE REQUISIÇÃO (AMARRADO À O.S. + ÁRVORE DE ATIVOS) -->
+                <!-- DIREITA: CARRINHO DE REQUISIÇÃO (AMARRADO À O.S. + ÁRVORE DE ATIVOS) / ENTRADA DIRETA -->
                 <div class="lg:col-span-5 lg:sticky lg:top-[116px] space-y-4 min-w-0">
-                    <form id="formEnviarPedido" onsubmit="enviarPedidoAlmoxarifado(event)" class="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5 border-2 border-emerald-200/80">
+                    <form id="formEnviarPedido" onsubmit="enviarPedidoAlmoxarifado(event)" class="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5 border-2 border-emerald-200/80 transition-colors">
+                        <!-- ALTERNADOR DE MODO (EXCLUSIVO ALMOXARIFE / ADMIN) -->
+                        <div id="pedModoOperacaoWrap" hidden class="hidden p-1 rounded-2xl bg-slate-100 border border-slate-200 grid grid-cols-2 gap-1">
+                            <button type="button" id="btnModoCarPedido" onclick="setModoCarrinhoPedido('PEDIDO')" class="py-1.5 px-2.5 rounded-xl text-[11px] font-black bg-emerald-700 text-white shadow-2xs transition-colors">Pedido (Saída)</button>
+                            <button type="button" id="btnModoCarEntrada" onclick="setModoCarrinhoPedido('ENTRADA')" class="py-1.5 px-2.5 rounded-xl text-[11px] font-black text-slate-600 hover:text-indigo-700 transition-colors">+ Entrada Direta</button>
+                        </div>
+
                         <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
                             <div class="flex items-center gap-2">
-                                <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
+                                <div id="pedCarrinhoIconBox" class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                                 </div>
                                 <div>
-                                    <h3 class="text-sm font-black text-slate-900">Carrinho do Pedido</h3>
+                                    <h3 id="pedCarrinhoTitulo" class="text-sm font-black text-slate-900">Carrinho do Pedido</h3>
                                     <div id="pedCarrinhoSub" class="text-[11px] font-semibold text-slate-500">0 item(ns) selecionado(s)</div>
                                 </div>
                             </div>
                             <button type="button" onclick="limparCarrinhoPedido()" class="text-[11px] font-extrabold text-rose-600 hover:underline">Limpar</button>
                         </div>
 
-                        <!-- O.S. + PRIORIDADE -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                            <div>
-                                <label for="pedOsNumero" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nº da O.S. / Ordem de Manutenção *</label>
-                                <input type="text" id="pedOsNumero" required class="input-clean py-2 font-mono font-extrabold text-xs" placeholder="Ex: 35412 ou Preventiva">
+                        <!-- CAMPOS EXCLUSIVOS DE SAÍDA / PEDIDO -->
+                        <div id="pedCamposSaidaWrap" class="space-y-3.5">
+                            <!-- O.S. + PRIORIDADE -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                                <div>
+                                    <label for="pedOsNumero" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nº da O.S. / Ordem de Manutenção *</label>
+                                    <input type="text" id="pedOsNumero" required class="input-clean py-2 font-mono font-extrabold text-xs" placeholder="Ex: 35412 ou Preventiva">
+                                </div>
+                                <div>
+                                    <label for="pedPrioridade" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Prioridade</label>
+                                    <select id="pedPrioridade" class="input-clean py-2 text-xs font-extrabold">
+                                        <option value="NORMAL">Normal (Rotina / Programada)</option>
+                                        <option value="URGENTE">Urgente (Máquina Parada)</option>
+                                    </select>
+                                </div>
                             </div>
-                            <div>
-                                <label for="pedPrioridade" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Prioridade</label>
-                                <select id="pedPrioridade" class="input-clean py-2 text-xs font-extrabold">
-                                    <option value="NORMAL">Normal (Rotina / Programada)</option>
-                                    <option value="URGENTE">Urgente (Máquina Parada)</option>
-                                </select>
+
+                            <!-- VÍNCULO COM ÁRVORE DE ATIVOS (ob_linhas) -->
+                            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">Aplicação na Árvore de Ativos *</span>
+                                    <span id="pedArvoreStatus" class="text-[10px] font-bold text-slate-400">Carregando árvore...</span>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div>
+                                        <label for="pedSetorArvore" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Setor *</label>
+                                        <select id="pedSetorArvore" required onchange="onChangeSetorPedido()" class="input-clean py-2 text-xs font-bold">
+                                            <option value="">Selecione o Setor...</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="pedMaquinaArvore" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Máquina / Linha *</label>
+                                        <select id="pedMaquinaArvore" required onchange="onChangeMaquinaPedido()" class="input-clean py-2 text-xs font-bold">
+                                            <option value="">Selecione a Máquina...</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="pedConjuntoArvore" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Equipamento / Conjunto (Opcional)</label>
+                                    <select id="pedConjuntoArvore" class="input-clean py-2 text-xs font-semibold">
+                                        <option value="">Geral da Máquina</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- RETIRANTE (INTERNO / TERCEIRO / PRODUÇÃO) -->
+                            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">Quem vai retirar no balcão *</div>
+                                <div class="grid grid-cols-3 gap-1.5">
+                                    <button type="button" data-ret-tipo="INTERNO" onclick="setTipoRetirantePedido('INTERNO')" class="btn-ret-tipo py-1.5 px-2 rounded-xl text-[11px] font-extrabold border bg-emerald-700 text-white border-emerald-700">Interno</button>
+                                    <button type="button" data-ret-tipo="TERCEIRO" onclick="setTipoRetirantePedido('TERCEIRO')" class="btn-ret-tipo py-1.5 px-2 rounded-xl text-[11px] font-extrabold border bg-white text-slate-700 border-slate-200">Terceiro</button>
+                                    <button type="button" data-ret-tipo="PRODUCAO" onclick="setTipoRetirantePedido('PRODUCAO')" class="btn-ret-tipo py-1.5 px-2 rounded-xl text-[11px] font-extrabold border bg-white text-slate-700 border-slate-200">Produção</button>
+                                </div>
+                                <div id="pedEmpresaTerceiraWrap" hidden class="hidden space-y-1.5">
+                                    <label for="pedEmpresaTerceira" class="block text-[10px] font-extrabold uppercase text-slate-500">Empresa Terceira / Prestador *</label>
+                                    <input type="text" id="pedEmpresaTerceira" class="input-clean py-1.5 text-xs font-bold" placeholder="Ex: AUTOENG, WJJ, QUALIRON, SERV CORT...">
+                                    <div class="flex flex-wrap gap-1">
+                                        <button type="button" onclick="document.getElementById('pedEmpresaTerceira').value='AUTOENG'" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 hover:bg-emerald-50">AUTOENG</button>
+                                        <button type="button" onclick="document.getElementById('pedEmpresaTerceira').value='WJJ'" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 hover:bg-emerald-50">WJJ</button>
+                                        <button type="button" onclick="document.getElementById('pedEmpresaTerceira').value='QUALIRON'" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 hover:bg-emerald-50">QUALIRON</button>
+                                        <button type="button" onclick="document.getElementById('pedEmpresaTerceira').value='SERV CORT'" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 hover:bg-emerald-50">SERV CORT</button>
+                                        <button type="button" onclick="document.getElementById('pedEmpresaTerceira').value='FACILITADOR'" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 hover:bg-emerald-50">FACILITADOR</button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="pedRetiranteNome" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nome do Retirante *</label>
+                                    <input type="text" id="pedRetiranteNome" list="datalistFuncionariosAlm" required class="input-clean py-2 text-xs font-bold" placeholder="Digite ou selecione o colaborador...">
+                                    <datalist id="datalistFuncionariosAlm"></datalist>
+                                </div>
                             </div>
                         </div>
 
-                        <!-- VÍNCULO COM ÁRVORE DE ATIVOS (ob_linhas) -->
-                        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">Aplicação na Árvore de Ativos *</span>
-                                <span id="pedArvoreStatus" class="text-[10px] font-bold text-slate-400">Carregando árvore...</span>
+                        <!-- CAMPOS EXCLUSIVOS DE ENTRADA DIRETA NO ESTOQUE -->
+                        <div id="pedCamposEntradaWrap" hidden class="hidden p-3 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-2.5 text-xs">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[9px] font-black uppercase tracking-wider">Modo Entrada no Estoque</span>
+                                <span class="text-[10px] font-bold text-indigo-800">Soma direto no saldo físico</span>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div>
-                                    <label for="pedSetorArvore" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Setor *</label>
-                                    <select id="pedSetorArvore" required onchange="onChangeSetorPedido()" class="input-clean py-2 text-xs font-bold">
-                                        <option value="">Selecione o Setor...</option>
+                                    <label for="pedEntMotivo" class="block text-[10px] font-extrabold uppercase text-indigo-900 mb-1">Origem / Motivo</label>
+                                    <select id="pedEntMotivo" class="input-clean py-2 text-xs font-bold bg-white">
+                                        <option value="Compra / Reposição Direta">Compra / Reposição Direta</option>
+                                        <option value="Transferência Almoxarifado Geral">Transferência Interna</option>
+                                        <option value="Retorno de Conserto / Fornecedor">Retorno de Conserto</option>
+                                        <option value="Acerto / Saldo Inicial">Acerto / Saldo Inicial</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label for="pedMaquinaArvore" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Máquina / Linha *</label>
-                                    <select id="pedMaquinaArvore" required onchange="onChangeMaquinaPedido()" class="input-clean py-2 text-xs font-bold">
-                                        <option value="">Selecione a Máquina...</option>
-                                    </select>
+                                    <label for="pedEntDoc" class="block text-[10px] font-extrabold uppercase text-indigo-900 mb-1">Nº NF / Documento (Opcional)</label>
+                                    <input type="text" id="pedEntDoc" class="input-clean py-2 font-mono font-bold text-xs bg-white" placeholder="Ex: NF 48219">
                                 </div>
-                            </div>
-                            <div>
-                                <label for="pedConjuntoArvore" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Equipamento / Conjunto (Opcional)</label>
-                                <select id="pedConjuntoArvore" class="input-clean py-2 text-xs font-semibold">
-                                    <option value="">Geral da Máquina</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <!-- RETIRANTE (INTERNO / TERCEIRO / PRODUÇÃO) -->
-                        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
-                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">Quem vai retirar no balcão *</div>
-                            <div class="grid grid-cols-3 gap-1.5">
-                                <button type="button" data-ret-tipo="INTERNO" onclick="setTipoRetirantePedido('INTERNO')" class="btn-ret-tipo py-1.5 px-2 rounded-xl text-[11px] font-extrabold border bg-emerald-700 text-white border-emerald-700">Interno</button>
-                                <button type="button" data-ret-tipo="TERCEIRO" onclick="setTipoRetirantePedido('TERCEIRO')" class="btn-ret-tipo py-1.5 px-2 rounded-xl text-[11px] font-extrabold border bg-white text-slate-700 border-slate-200">Terceiro</button>
-                                <button type="button" data-ret-tipo="PRODUCAO" onclick="setTipoRetirantePedido('PRODUCAO')" class="btn-ret-tipo py-1.5 px-2 rounded-xl text-[11px] font-extrabold border bg-white text-slate-700 border-slate-200">Produção</button>
-                            </div>
-                            <div id="pedEmpresaTerceiraWrap" hidden class="hidden space-y-1.5">
-                                <label for="pedEmpresaTerceira" class="block text-[10px] font-extrabold uppercase text-slate-500">Empresa Terceira / Prestador *</label>
-                                <input type="text" id="pedEmpresaTerceira" class="input-clean py-1.5 text-xs font-bold" placeholder="Ex: AUTOENG, WJJ, QUALIRON, SERV CORT...">
-                                <div class="flex flex-wrap gap-1">
-                                    <button type="button" onclick="document.getElementById('pedEmpresaTerceira').value='AUTOENG'" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 hover:bg-emerald-50">AUTOENG</button>
-                                    <button type="button" onclick="document.getElementById('pedEmpresaTerceira').value='WJJ'" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 hover:bg-emerald-50">WJJ</button>
-                                    <button type="button" onclick="document.getElementById('pedEmpresaTerceira').value='QUALIRON'" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 hover:bg-emerald-50">QUALIRON</button>
-                                    <button type="button" onclick="document.getElementById('pedEmpresaTerceira').value='SERV CORT'" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 hover:bg-emerald-50">SERV CORT</button>
-                                    <button type="button" onclick="document.getElementById('pedEmpresaTerceira').value='FACILITADOR'" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 hover:bg-emerald-50">FACILITADOR</button>
-                                </div>
-                            </div>
-                            <div>
-                                <label for="pedRetiranteNome" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nome do Retirante *</label>
-                                <input type="text" id="pedRetiranteNome" list="datalistFuncionariosAlm" required class="input-clean py-2 text-xs font-bold" placeholder="Digite ou selecione o colaborador...">
-                                <datalist id="datalistFuncionariosAlm"></datalist>
                             </div>
                         </div>
 
@@ -461,7 +493,7 @@
                             <input type="text" id="pedObs" class="input-clean py-2 text-xs font-medium" placeholder="Ex: Troca preventiva no 2º turno, levar graxa junto...">
                         </div>
 
-                        <!-- OPÇÃO SUTIL: DATA/HORA MANUAL DE SAÍDA (APENAS ALMOXARIFE / ADMIN) -->
+                        <!-- OPÇÃO SUTIL: DATA/HORA MANUAL (APENAS ALMOXARIFE / ADMIN) -->
                         <div id="pedDataManualWrap" hidden class="hidden">
                             <div class="flex items-center justify-between gap-2">
                                 <button type="button" onclick="toggleDataManualSaida('ped')" class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 hover:text-amber-700 transition-colors">
@@ -478,7 +510,7 @@
 
                         <button type="submit" id="btnEnviarPedidoAlm" class="btn-touch totem-big-btn w-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs py-3 shadow-md">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                            <span>Enviar Pedido para Fila do Almoxarifado</span>
+                            <span id="btnEnviarPedidoAlmTxt">Enviar Pedido para Fila do Almoxarifado</span>
                         </button>
                     </form>
 
@@ -503,6 +535,10 @@
                         <p class="text-xs font-semibold text-slate-500">Separe os itens pelo endereço da prateleira e confirme a entrega para debitar do estoque com rastreabilidade total.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="btnEntradaDiretaBalcao" onclick="abrirModalEntradaDireta()" class="btn-touch bg-emerald-600 hover:bg-emerald-700 text-white text-xs py-2 px-3.5 shadow-2xs">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                            <span>Entrada Direta</span>
+                        </button>
                         <button type="button" id="btnSaidaDiretaBalcao" onclick="abrirModalSaidaDireta()" class="btn-touch bg-amber-600 hover:bg-amber-700 text-white text-xs py-2 px-3.5 shadow-2xs">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                             <span>Saída Direta Balcão</span>
@@ -1763,6 +1799,96 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL: ENTRADA DIRETA NO ESTOQUE ==================== -->
+    <div id="modalEntradaDireta" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/60 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-2xl sm:rounded-3xl rounded-t-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto space-y-4">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700">Recebimento Rápido • Almoxarife</span>
+                    <h2 class="text-base sm:text-lg font-black text-slate-900">Registrar Entrada Direta no Estoque</h2>
+                </div>
+                <button type="button" onclick="fecharModalAlm('modalEntradaDireta')" aria-label="Fechar" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form onsubmit="salvarEntradaDiretaSubmit(event)" class="space-y-3 text-xs">
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Adicionar Peça à Entrada</span>
+                        <span class="text-[10px] font-semibold text-slate-400">Adicione 1 ou vários itens antes de confirmar</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                        <div class="sm:col-span-7">
+                            <label for="edBuscaPeca" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Código Cepêra ou Peça</label>
+                            <input type="text" id="edBuscaPeca" list="datalistEstoqueAlm" oninput="atualizarPreviewEntradaDireta()" onkeydown="if(event.key==='Enter'){event.preventDefault();adicionarItemCarrinhoEntradaDireta();}" class="input-clean py-2 text-xs font-bold bg-white" placeholder="Digite código ou nome da peça...">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="edQtd" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Qtd</label>
+                            <input type="number" id="edQtd" min="0.01" step="any" value="1" oninput="atualizarPreviewEntradaDireta()" onkeydown="if(event.key==='Enter'){event.preventDefault();adicionarItemCarrinhoEntradaDireta();}" class="input-clean py-2 font-mono font-black text-xs bg-white">
+                        </div>
+                        <div class="sm:col-span-3">
+                            <button type="button" onclick="adicionarItemCarrinhoEntradaDireta()" class="btn-touch w-full bg-slate-900 hover:bg-slate-800 text-white text-xs py-2 justify-center">+ Carrinho</button>
+                        </div>
+                    </div>
+                    <div id="edPecaPreview" class="text-[11px] font-bold text-slate-500"></div>
+                </div>
+
+                <!-- Prévia do Carrinho de Entrada -->
+                <div id="edCarrinhoWrap" hidden class="hidden rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">Carrinho da Entrada</span>
+                            <span id="edCarrinhoCount" class="text-[11px] font-bold text-slate-700">0 itens</span>
+                        </div>
+                        <button type="button" onclick="limparCarrinhoEntradaDireta()" class="text-[11px] font-bold text-rose-600 hover:underline">Limpar lista</button>
+                    </div>
+                    <div id="edCarrinhoLista" class="space-y-1.5 max-h-48 overflow-y-auto pr-1"></div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label for="edMotivo" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Origem / Motivo *</label>
+                        <select id="edMotivo" class="input-clean py-2 text-xs font-extrabold">
+                            <option value="Compra / Reposição Direta">Compra / Reposição Direta</option>
+                            <option value="Transferência Almoxarifado Geral">Transferência Interna</option>
+                            <option value="Retorno de Conserto / Fornecedor">Retorno de Conserto / Fornecedor</option>
+                            <option value="Acerto / Saldo Inicial">Acerto / Saldo Inicial</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="edDocNumero" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nº NF / Documento (Opcional)</label>
+                        <input type="text" id="edDocNumero" class="input-clean py-2 font-mono font-bold text-xs" placeholder="Ex: NF 48219 ou Pedido 1024">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="edObs" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Fornecedor / Observação (Opcional)</label>
+                    <input type="text" id="edObs" class="input-clean py-2 text-xs font-medium" placeholder="Ex: Recebido direto da portaria / reposição de estoque...">
+                </div>
+
+                <!-- OPÇÃO SUTIL: DATA/HORA MANUAL DE ENTRADA (APENAS ALMOXARIFE / ADMIN) -->
+                <div id="edDataManualWrap" hidden class="hidden pt-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <button type="button" onclick="toggleDataManualSaida('ed')" class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 hover:text-amber-700 transition-colors">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span id="edDataManualToggleTxt">Definir data/hora manual de entrada</span>
+                        </button>
+                        <span id="edDataManualBadge" class="hidden px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold"></span>
+                    </div>
+                    <div id="edDataManualBox" class="hidden mt-2 p-2.5 rounded-2xl bg-amber-50/70 border border-amber-200 flex flex-wrap items-center gap-2">
+                        <input type="datetime-local" id="edDataManualInput" oninput="atualizarResumoDataManualSaida('ed')" class="input-clean py-1.5 text-xs font-mono font-bold bg-white flex-1 min-w-[185px]">
+                        <button type="button" onclick="limparDataManualSaida('ed')" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-extrabold">Usar agora</button>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="fecharModalAlm('modalEntradaDireta')" class="btn-touch bg-slate-100 text-slate-700 flex-1 text-xs justify-center">Cancelar</button>
+                    <button type="submit" id="edBtnConfirmar" class="btn-touch bg-emerald-600 hover:bg-emerald-700 text-white flex-1 text-xs justify-center">Confirmar Entrada no Estoque</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- ==================== MODAL: CONFERÊNCIA IMPORTAÇÃO SANKHYA (XLS / CSV) ==================== -->
     <div id="modalSyncSankhyaResumo" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/65 z-[85] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white w-full sm:max-w-5xl sm:rounded-3xl rounded-t-3xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
@@ -3015,6 +3141,7 @@
         const PERMISSOES_DEFS = [
             { key: "separar_entregar", titulo: "Separar & Confirmar Entregas", desc: "Avançar fila de separação, dar baixa na entrega e registrar devoluções." },
             { key: "saida_direta_balcao", titulo: "Saída Direta no Balcão", desc: "Lançar saída rápida no balcão sem pedido prévio na fila." },
+            { key: "entrada_direta_estoque", titulo: "Entrada Direta no Estoque", desc: "Lançar entradas diretas no estoque (NF, transferência, acerto) sem S.C. prévia." },
             { key: "permitir_saldo_negativo_justificado", titulo: "Entrega c/ Saldo Negativo (Justificado)", desc: "Permite entregar peça com divergência física exigindo justificativa ao PCM." },
             { key: "cadastrar_peca", titulo: "Cadastrar Nova Peça", desc: "Enviar peças do Sankhya ou novas para o estoque (sujeito à validação PCM)." },
             { key: "editar_localizacao_foto", titulo: "Editar Endereço, Máquinas & Foto", desc: "Atualizar Rua/Prédio/Nível/AP, unidade, sobressalentes e fotos." },
@@ -3029,6 +3156,7 @@
         const DEFAULT_PERMS_ALMOX = {
             separar_entregar: true,
             saida_direta_balcao: true,
+            entrada_direta_estoque: true,
             permitir_saldo_negativo_justificado: true,
             cadastrar_peca: true,
             editar_localizacao_foto: true,
@@ -3521,6 +3649,17 @@
                 }
             }
 
+            const podeEntradaDireta = temPermissaoAlm("entrada_direta_estoque");
+            const btnEd = document.getElementById("btnEntradaDiretaBalcao");
+            if (btnEd) btnEd.classList.toggle("hidden", !podeEntradaDireta);
+            const pedModoWrap = document.getElementById("pedModoOperacaoWrap");
+            if (pedModoWrap) {
+                pedModoWrap.classList.toggle("hidden", !podeEntradaDireta);
+                pedModoWrap.toggleAttribute("hidden", !podeEntradaDireta);
+            }
+            if (!podeEntradaDireta && typeof modoCarrinhoPedido !== "undefined" && modoCarrinhoPedido === "ENTRADA") {
+                if (typeof setModoCarrinhoPedido === "function") setModoCarrinhoPedido("PEDIDO");
+            }
             const btnSd = document.getElementById("btnSaidaDiretaBalcao");
             if (btnSd) btnSd.classList.toggle("hidden", !temPermissaoAlm("saida_direta_balcao"));
             const btnNova = document.getElementById("btnNovaPecaEstoque");
@@ -3533,7 +3672,7 @@
             if (btnEdit3d) btnEdit3d.classList.toggle("hidden", !temPermissaoAlm("editar_layout_3d"));
 
             const podeDataManual = podeDefinirDataManualSaida();
-            ["pedDataManualWrap", "entDataManualWrap", "sdDataManualWrap"].forEach(id => {
+            ["pedDataManualWrap", "entDataManualWrap", "sdDataManualWrap", "edDataManualWrap"].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) {
                     el.classList.toggle("hidden", !podeDataManual);
@@ -3601,7 +3740,9 @@
                 }
             }
             if (txt) {
-                txt.textContent = iso ? "Alterar data/hora manual de saída" : "Definir data/hora manual de saída";
+                const ehEnt = prefix === "ed" || (prefix === "ped" && typeof modoCarrinhoPedido !== "undefined" && modoCarrinhoPedido === "ENTRADA");
+                const sufixo = ehEnt ? "de entrada" : "de saída";
+                txt.textContent = iso ? `Alterar data/hora manual ${sufixo}` : `Definir data/hora manual ${sufixo}`;
             }
         };
 
@@ -3919,12 +4060,75 @@
                             <div class="text-xs font-black font-mono">${qtdDisp} ${escapeHtml(it.unidade || "UN")}</div>
                             ${qtdRes > 0 ? `<div class="text-[9px] font-bold opacity-80">Real: ${qtdReal} • Res: ${qtdRes}</div>` : ""}
                         </div>
-                        <button type="button" onclick="adicionarAoCarrinho('${escapeHtml(it.codigo)}')" class="btn-touch totem-big-btn min-h-[42px] min-w-[84px] ${noCart ? "bg-emerald-700 text-white" : "bg-emerald-50 hover:bg-emerald-700 text-emerald-800 hover:text-white border border-emerald-200"} text-xs py-2 px-3.5">
-                            ${noCart ? `+1 (${noCart.qtd})` : "+ Pedir"}
+                        <button type="button" onclick="adicionarAoCarrinho('${escapeHtml(it.codigo)}')" class="btn-touch totem-big-btn min-h-[42px] min-w-[84px] ${modoCarrinhoPedido === "ENTRADA" ? (noCart ? "bg-indigo-700 text-white" : "bg-indigo-50 hover:bg-indigo-700 text-indigo-800 hover:text-white border border-indigo-200") : (noCart ? "bg-emerald-700 text-white" : "bg-emerald-50 hover:bg-emerald-700 text-emerald-800 hover:text-white border border-emerald-200")} text-xs py-2 px-3.5">
+                            ${noCart ? `+1 (${noCart.qtd})` : (modoCarrinhoPedido === "ENTRADA" ? "+ Entrada" : "+ Pedir")}
                         </button>
                     </div>
                 </div>`;
             }).join("") + (filtrados.length > 60 ? `<div class="text-center text-[11px] font-bold text-slate-400 py-1">Mostrando 60 de ${filtrados.length} peças — refine a busca para filtrar mais rápido.</div>` : "");
+        };
+
+        let modoCarrinhoPedido = "PEDIDO";
+
+        window.setModoCarrinhoPedido = (modo) => {
+            if (modo === "ENTRADA" && !temPermissaoAlm("entrada_direta_estoque")) {
+                showToast("Sem permissão para Entrada Direta no estoque.", "warn");
+                return;
+            }
+            modoCarrinhoPedido = modo === "ENTRADA" ? "ENTRADA" : "PEDIDO";
+            const ehEnt = modoCarrinhoPedido === "ENTRADA";
+
+            const form = document.getElementById("formEnviarPedido");
+            if (form) {
+                form.classList.toggle("border-emerald-200/80", !ehEnt);
+                form.classList.toggle("border-indigo-400", ehEnt);
+            }
+            const bPed = document.getElementById("btnModoCarPedido");
+            const bEnt = document.getElementById("btnModoCarEntrada");
+            if (bPed) bPed.className = !ehEnt
+                ? "py-1.5 px-2.5 rounded-xl text-[11px] font-black bg-emerald-700 text-white shadow-2xs transition-colors"
+                : "py-1.5 px-2.5 rounded-xl text-[11px] font-black text-slate-600 hover:text-emerald-700 transition-colors";
+            if (bEnt) bEnt.className = ehEnt
+                ? "py-1.5 px-2.5 rounded-xl text-[11px] font-black bg-indigo-600 text-white shadow-2xs transition-colors"
+                : "py-1.5 px-2.5 rounded-xl text-[11px] font-black text-slate-600 hover:text-indigo-700 transition-colors";
+
+            const iconBox = document.getElementById("pedCarrinhoIconBox");
+            if (iconBox) {
+                iconBox.className = ehEnt
+                    ? "w-8 h-8 rounded-xl bg-indigo-100 text-indigo-800 flex items-center justify-center"
+                    : "w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center";
+            }
+            const tit = document.getElementById("pedCarrinhoTitulo");
+            if (tit) tit.textContent = ehEnt ? "Carrinho de Entrada Direta" : "Carrinho do Pedido";
+
+            const saidaWrap = document.getElementById("pedCamposSaidaWrap");
+            const entWrap = document.getElementById("pedCamposEntradaWrap");
+            if (saidaWrap) { saidaWrap.classList.toggle("hidden", ehEnt); saidaWrap.toggleAttribute("hidden", ehEnt); }
+            if (entWrap) { entWrap.classList.toggle("hidden", !ehEnt); entWrap.toggleAttribute("hidden", !ehEnt); }
+
+            ["pedOsNumero", "pedSetorArvore", "pedMaquinaArvore", "pedRetiranteNome"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.required = !ehEnt;
+            });
+
+            const btnSub = document.getElementById("btnEnviarPedidoAlm");
+            const btnTxt = document.getElementById("btnEnviarPedidoAlmTxt");
+            if (btnSub) {
+                btnSub.classList.toggle("bg-emerald-700", !ehEnt);
+                btnSub.classList.toggle("hover:bg-emerald-800", !ehEnt);
+                btnSub.classList.toggle("bg-indigo-600", ehEnt);
+                btnSub.classList.toggle("hover:bg-indigo-700", ehEnt);
+            }
+            if (btnTxt) btnTxt.textContent = ehEnt ? "Confirmar Entrada Direta no Estoque" : "Enviar Pedido para Fila do Almoxarifado";
+
+            const toggleTxt = document.getElementById("pedDataManualToggleTxt");
+            const inpDt = document.getElementById("pedDataManualInput");
+            if (toggleTxt && !inpDt?.value) {
+                toggleTxt.textContent = ehEnt ? "Definir data/hora manual de entrada" : "Definir data/hora manual de saída";
+            }
+
+            renderCarrinhoPedido();
+            renderListaPecasPedido();
         };
 
         window.adicionarAoCarrinho = (codigo) => {
@@ -3965,7 +4169,8 @@
             const sub = document.getElementById("pedCarrinhoSub");
             const badge = document.getElementById("badgeTabCarrinho");
             const totalItens = carrinhoPedido.length;
-            if (sub) sub.textContent = `${totalItens} item(ns) no carrinho`;
+            const ehEnt = modoCarrinhoPedido === "ENTRADA";
+            if (sub) sub.textContent = ehEnt ? `${totalItens} item(ns) para entrada direta` : `${totalItens} item(ns) no carrinho`;
             if (badge) {
                 badge.textContent = String(totalItens);
                 badge.classList.toggle("hidden", totalItens === 0);
@@ -3973,36 +4178,262 @@
             }
             if (!box) return;
             if (!totalItens) {
-                box.innerHTML = `<div class="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-[11px] font-semibold text-slate-500">Adicione peças ao lado clicando em <strong>+ Pedir</strong>.</div>`;
+                box.innerHTML = ehEnt
+                    ? `<div class="p-4 rounded-2xl bg-indigo-50/50 border border-dashed border-indigo-300 text-center text-[11px] font-semibold text-indigo-800">Adicione peças ao lado clicando em <strong>+ Entrada</strong>.</div>`
+                    : `<div class="p-4 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-[11px] font-semibold text-slate-500">Adicione peças ao lado clicando em <strong>+ Pedir</strong>.</div>`;
                 return;
             }
             const reservas = getReservasPorCodigo();
             box.innerHTML = carrinhoPedido.map((c, idx) => {
                 const it = estoqueByCode.get(c.codigo);
-                const disp = it ? (Number(it.qtd_atual || 0) - (reservas.get(c.codigo) || 0)) : 0;
-                const alerta = c.qtd > disp;
+                const saldoAtual = it ? Number(it.qtd_atual || 0) : 0;
+                const disp = it ? (saldoAtual - (reservas.get(c.codigo) || 0)) : 0;
+                const alerta = !ehEnt && c.qtd > disp;
+                const aposEnt = Number((saldoAtual + Number(c.qtd || 0)).toFixed(4));
                 return `
-                <div class="p-2.5 rounded-xl bg-white border ${alerta ? "border-amber-300 bg-amber-50/40" : "border-slate-200"} flex items-center justify-between gap-2 text-xs">
+                <div class="p-2.5 rounded-xl bg-white border ${ehEnt ? "border-indigo-200 bg-indigo-50/20" : (alerta ? "border-amber-300 bg-amber-50/40" : "border-slate-200")} flex items-center justify-between gap-2 text-xs">
                     <div class="min-w-0 flex-1">
                         <div class="font-extrabold text-slate-900 truncate">${escapeHtml(c.titulo)}</div>
                         <div class="text-[10px] font-mono text-slate-500">Cód ${escapeHtml(c.codigo)} • ${escapeHtml(c.localizacao_fmt)}</div>
-                        ${alerta ? `<div class="text-[10px] font-bold text-amber-800 mt-0.5">Qtd acima do disponível (${disp}) — almoxarife validará na entrega.</div>` : ""}
+                        ${ehEnt
+                            ? `<div class="text-[10px] font-bold text-emerald-700 mt-0.5">Saldo: ${saldoAtual} → <strong>${aposEnt} ${escapeHtml(c.unidade || "UN")}</strong></div>`
+                            : (alerta ? `<div class="text-[10px] font-bold text-amber-800 mt-0.5">Qtd acima do disponível (${disp}) — almoxarife validará na entrega.</div>` : "")}
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
                         <button type="button" onclick="alterarQtdCarrinho(${idx}, -1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-black text-slate-700">-</button>
-                        <input type="number" min="1" step="any" value="${c.qtd}" onchange="setQtdCarrinhoDireto(${idx}, this.value)" class="w-12 text-center py-1 rounded-lg border border-slate-200 font-mono font-black text-xs">
-                        <button type="button" onclick="alterarQtdCarrinho(${idx}, 1)" class="w-7 h-7 rounded-lg bg-emerald-100 hover:bg-emerald-200 font-black text-emerald-800">+</button>
+                        <input type="number" min="0.01" step="any" value="${c.qtd}" onchange="setQtdCarrinhoDireto(${idx}, this.value)" class="w-12 text-center py-1 rounded-lg border border-slate-200 font-mono font-black text-xs">
+                        <button type="button" onclick="alterarQtdCarrinho(${idx}, 1)" class="w-7 h-7 rounded-lg ${ehEnt ? "bg-indigo-100 hover:bg-indigo-200 text-indigo-800" : "bg-emerald-100 hover:bg-emerald-200 text-emerald-800"} font-black">+</button>
                     </div>
                 </div>`;
             }).join("");
         }
 
+        async function processarEntradaDiretaEmLote(itensReq, { motivo, docNum, obs, dataManualIso }) {
+            const agoraReal = new Date().toISOString();
+            const dataMov = dataManualIso || agoraReal;
+            const almoxNome = usuarioLogado?.nome || usuarioLogado?.user || "Almoxarife";
+            const partesJust = [motivo || "Entrada direta no estoque"];
+            if (docNum) partesJust.push(`Doc: ${docNum}`);
+            if (obs) partesJust.push(obs);
+            const justificativaFinal = partesJust.join(" • ");
+
+            for (const itemReq of itensReq) {
+                const it = estoqueByCode.get(itemReq.codigo);
+                if (!it) { showToast(`Peça ${itemReq.codigo} não encontrada no estoque.`, "error"); return false; }
+            }
+
+            for (const itemReq of itensReq) {
+                const it = estoqueByCode.get(itemReq.codigo);
+                const qtd = Number(itemReq.qtd || 0);
+                if (qtd <= 0) continue;
+                const saldoAntes = Number(it.qtd_atual || 0);
+                const saldoDepois = Number((saldoAntes + qtd).toFixed(4));
+
+                it.qtd_atual = saldoDepois;
+                it.atualizado_em = agoraReal;
+                try { await updateDoc(doc(colEstoque, it.codigo), { qtd_atual: saldoDepois, atualizado_em: agoraReal }); } catch (_) {}
+
+                const movId = `mov_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+                const movDoc = {
+                    id: movId,
+                    tipo: "ENTRADA",
+                    codigo: it.codigo,
+                    titulo: it.titulo,
+                    localizacao_fmt: it.localizacao_fmt || "SEM ENDEREÇO",
+                    quantidade: qtd,
+                    saldo_antes: saldoAntes,
+                    saldo_depois: saldoDepois,
+                    ocorrencia_saldo_negativo: false,
+                    justificativa: justificativaFinal,
+                    os_numero: docNum || "",
+                    setor: "",
+                    maquina: "",
+                    retirante_tipo: "ENTRADA_DIRETA",
+                    retirante_nome: almoxNome,
+                    almoxarife_nome: almoxNome,
+                    mes_key: getMesKey(dataMov),
+                    data_mov: dataMov,
+                    criado_em: dataMov,
+                    ...(dataManualIso ? { data_manual: true, registrado_em_sistema: agoraReal } : {})
+                };
+                movsList = [movDoc, ...movsList];
+                try { await setDoc(doc(colMovs, movId), movDoc); } catch (_) {}
+            }
+            return true;
+        }
+
+        // ================= MODAL: ENTRADA DIRETA NO ESTOQUE (FILA DE SEPARAÇÃO) =================
+        let edCarrinhoItens = [];
+
+        window.abrirModalEntradaDireta = () => {
+            if (!temPermissaoAlm("entrada_direta_estoque")) { showToast("Sem permissão para Entrada Direta no estoque.", "error"); return; }
+            edCarrinhoItens = [];
+            document.getElementById("edBuscaPeca").value = "";
+            document.getElementById("edQtd").value = "1";
+            document.getElementById("edDocNumero").value = "";
+            document.getElementById("edObs").value = "";
+            document.getElementById("edPecaPreview").textContent = "";
+            limparDataManualSaida("ed");
+            renderCarrinhoEntradaDireta();
+            abrirModalAlm("modalEntradaDireta");
+            setTimeout(() => document.getElementById("edBuscaPeca")?.focus(), 60);
+        };
+
+        window.atualizarPreviewEntradaDireta = () => {
+            const cod = resolverCodigoDeInput(document.getElementById("edBuscaPeca")?.value);
+            const qtd = Number(document.getElementById("edQtd")?.value || 0);
+            const prev = document.getElementById("edPecaPreview");
+            const it = estoqueByCode.get(cod);
+            if (!it) {
+                if (prev) prev.textContent = cod ? "Peça não encontrada no estoque físico." : "";
+                return;
+            }
+            const saldo = Number(it.qtd_atual || 0);
+            const depois = Number((saldo + qtd).toFixed(4));
+            if (prev) prev.innerHTML = `Saldo atual: <strong>${saldo} ${escapeHtml(it.unidade || "UN")}</strong> → Após entrada: <strong class="text-emerald-700">${depois}</strong> • ${escapeHtml(it.localizacao_fmt || "")}`;
+        };
+
+        window.adicionarItemCarrinhoEntradaDireta = () => {
+            const cod = resolverCodigoDeInput(document.getElementById("edBuscaPeca")?.value);
+            const qtd = Number(document.getElementById("edQtd")?.value || 0);
+            const it = estoqueByCode.get(cod);
+            if (!it) { showToast("Selecione uma peça válida do estoque antes de adicionar.", "error"); document.getElementById("edBuscaPeca")?.focus(); return; }
+            if (!Number.isFinite(qtd) || qtd <= 0) { showToast("Informe uma quantidade válida maior que zero.", "error"); document.getElementById("edQtd")?.focus(); return; }
+
+            const ex = edCarrinhoItens.find(x => x.codigo === it.codigo);
+            if (ex) ex.qtd = Number((ex.qtd + qtd).toFixed(4));
+            else edCarrinhoItens.push({ codigo: it.codigo, titulo: it.titulo, unidade: it.unidade || "UN", localizacao_fmt: it.localizacao_fmt || "SEM ENDEREÇO", qtd });
+
+            document.getElementById("edBuscaPeca").value = "";
+            document.getElementById("edQtd").value = "1";
+            document.getElementById("edPecaPreview").textContent = "";
+            renderCarrinhoEntradaDireta();
+            document.getElementById("edBuscaPeca")?.focus();
+        };
+
+        window.alterarQtdCarrinhoEntradaDireta = (idx, novaQtd) => {
+            const q = Number(novaQtd || 0);
+            if (!edCarrinhoItens[idx]) return;
+            if (!Number.isFinite(q) || q <= 0) edCarrinhoItens.splice(idx, 1);
+            else edCarrinhoItens[idx].qtd = q;
+            renderCarrinhoEntradaDireta();
+        };
+
+        window.removerItemCarrinhoEntradaDireta = (idx) => {
+            edCarrinhoItens.splice(idx, 1);
+            renderCarrinhoEntradaDireta();
+        };
+
+        window.limparCarrinhoEntradaDireta = () => {
+            edCarrinhoItens = [];
+            renderCarrinhoEntradaDireta();
+        };
+
+        function renderCarrinhoEntradaDireta() {
+            const wrap = document.getElementById("edCarrinhoWrap");
+            const lista = document.getElementById("edCarrinhoLista");
+            const cnt = document.getElementById("edCarrinhoCount");
+            const btn = document.getElementById("edBtnConfirmar");
+            const n = edCarrinhoItens.length;
+            if (wrap) { wrap.classList.toggle("hidden", n === 0); wrap.toggleAttribute("hidden", n === 0); }
+            if (cnt) cnt.textContent = `${n} ${n === 1 ? "item" : "itens"}`;
+            if (btn) btn.textContent = n > 1 ? `Confirmar Entrada (${n} itens)` : "Confirmar Entrada no Estoque";
+            if (!lista) return;
+            lista.innerHTML = edCarrinhoItens.map((ci, idx) => {
+                const it = estoqueByCode.get(ci.codigo);
+                const saldo = it ? Number(it.qtd_atual || 0) : 0;
+                const apos = Number((saldo + Number(ci.qtd || 0)).toFixed(4));
+                return `
+                <div class="p-2 rounded-xl bg-white border border-emerald-200 flex items-center justify-between gap-2 text-xs">
+                    <div class="min-w-0 flex-1">
+                        <div class="font-extrabold text-slate-900 truncate">${escapeHtml(ci.titulo)}</div>
+                        <div class="text-[10px] font-mono text-slate-500">Cód ${escapeHtml(ci.codigo)} • Saldo: ${saldo} → <strong class="text-emerald-700">${apos} ${escapeHtml(ci.unidade || "UN")}</strong></div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <input type="number" min="0.01" step="any" value="${ci.qtd}" onchange="alterarQtdCarrinhoEntradaDireta(${idx}, this.value)" class="w-16 text-center py-1 rounded-lg border border-slate-200 font-mono font-black text-xs">
+                        <button type="button" onclick="removerItemCarrinhoEntradaDireta(${idx})" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-[10px]">Remover</button>
+                    </div>
+                </div>`;
+            }).join("");
+        }
+
+        window.salvarEntradaDiretaSubmit = async (e) => {
+            e.preventDefault();
+            if (!temPermissaoAlm("entrada_direta_estoque")) return;
+
+            const itensParaProcessar = [...edCarrinhoItens];
+            const codDigitado = resolverCodigoDeInput(document.getElementById("edBuscaPeca").value);
+            if (codDigitado) {
+                const itDig = estoqueByCode.get(codDigitado);
+                const qtdDig = Number(document.getElementById("edQtd").value || 0);
+                if (itDig && qtdDig > 0) {
+                    const ex = itensParaProcessar.find(x => x.codigo === itDig.codigo);
+                    if (ex) ex.qtd = Number((ex.qtd + qtdDig).toFixed(4));
+                    else itensParaProcessar.push({ codigo: itDig.codigo, titulo: itDig.titulo, qtd: qtdDig });
+                }
+            }
+            if (!itensParaProcessar.length) {
+                showToast("Adicione pelo menos uma peça ao carrinho ou selecione uma peça válida.", "error");
+                document.getElementById("edBuscaPeca")?.focus();
+                return;
+            }
+
+            const motivo = document.getElementById("edMotivo")?.value || "Compra / Reposição Direta";
+            const docNum = (document.getElementById("edDocNumero")?.value || "").trim();
+            const obs = (document.getElementById("edObs")?.value || "").trim();
+            const dataManualIso = obterDataManualSaidaIso("ed");
+
+            const ok = await processarEntradaDiretaEmLote(itensParaProcessar, { motivo, docNum, obs, dataManualIso });
+            if (!ok) return;
+
+            edCarrinhoItens = [];
+            limparDataManualSaida("ed");
+            fecharModalAlm("modalEntradaDireta");
+            atualizarBadgesGlobais();
+            renderAbaAtual();
+            const sufManual = dataManualIso ? " (Data manual aplicada)" : "";
+            if (itensParaProcessar.length === 1) {
+                const unico = itensParaProcessar[0];
+                const itUnico = estoqueByCode.get(unico.codigo);
+                showToast(`Entrada de +${unico.qtd}× ${unico.titulo} registrada (Novo saldo: ${itUnico?.qtd_atual ?? 0})!${sufManual}`, "success");
+            } else {
+                showToast(`Entrada direta de ${itensParaProcessar.length} itens registrada no estoque!${sufManual}`, "success");
+            }
+        };
+
         window.enviarPedidoAlmoxarifado = async (e) => {
             e.preventDefault();
             if (!carrinhoPedido.length) {
-                showToast("Adicione pelo menos 1 peça ao carrinho antes de enviar o pedido.", "error");
+                showToast("Adicione pelo menos 1 peça ao carrinho antes de confirmar.", "error");
                 return;
             }
+
+            // MODO ENTRADA DIRETA NO CARRINHO (EXCLUSIVO ALMOXARIFE / ADMIN)
+            if (modoCarrinhoPedido === "ENTRADA") {
+                if (!temPermissaoAlm("entrada_direta_estoque")) {
+                    showToast("Sem permissão para Entrada Direta no estoque.", "error");
+                    return;
+                }
+                const motivo = document.getElementById("pedEntMotivo")?.value || "Compra / Reposição Direta";
+                const docNum = (document.getElementById("pedEntDoc")?.value || "").trim();
+                const obs = (document.getElementById("pedObs")?.value || "").trim();
+                const dataManualIso = obterDataManualSaidaIso("ped");
+                const itensLote = carrinhoPedido.map(c => ({ codigo: c.codigo, titulo: c.titulo, qtd: Number(c.qtd || 1) }));
+
+                const ok = await processarEntradaDiretaEmLote(itensLote, { motivo, docNum, obs, dataManualIso });
+                if (!ok) return;
+
+                carrinhoPedido = [];
+                if (document.getElementById("pedEntDoc")) document.getElementById("pedEntDoc").value = "";
+                document.getElementById("pedObs").value = "";
+                limparDataManualSaida("ped");
+                atualizarBadgesGlobais();
+                renderAbaAtual();
+                const sufManual = dataManualIso ? " (Data manual aplicada)" : "";
+                showToast(`Entrada direta de ${itensLote.length} item(ns) confirmada no estoque!${sufManual}`, "success");
+                return;
+            }
+
             const osNum = (document.getElementById("pedOsNumero")?.value || "").trim();
             const setor = document.getElementById("pedSetorArvore")?.value || "";
             const maquina = document.getElementById("pedMaquinaArvore")?.value || "";
