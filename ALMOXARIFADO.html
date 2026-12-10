@@ -574,17 +574,24 @@
                     </button>
                 </div>
 
-                <!-- FILTROS DA FILA -->
+                <!-- FILTROS DA FILA (TIPO DE OPERAÇÃO + STATUS) -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                    <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-slate-100 border border-slate-200" id="filaTipoPills">
+                        <button type="button" data-ftipo="TODOS" onclick="setFiltroTipoFila('TODOS')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white shadow-2xs transition">Todos (<span id="cntFilaTipoTodos">0</span>)</button>
+                        <button type="button" data-ftipo="SAIDA" onclick="setFiltroTipoFila('SAIDA')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold text-slate-700 hover:bg-white transition">Saídas / Pedidos (<span id="cntFilaTipoSaida">0</span>)</button>
+                        <button type="button" data-ftipo="ENTRADA_DIRETA" onclick="setFiltroTipoFila('ENTRADA_DIRETA')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold text-emerald-800 hover:bg-white transition">Entradas Diretas (<span id="cntFilaTipoEntrada">0</span>)</button>
+                    </div>
+                    <input type="text" id="filaBuscaInput" oninput="debounceAlm('filaBusca', renderFilaSeparacao, 150)" placeholder="Filtrar por O.S., doc, máquina, peça ou responsável..." class="input-clean py-1.5 text-xs font-bold flex-1 min-w-[220px]">
+                </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <div class="flex flex-wrap gap-1.5" id="filaStatusPills">
                         <button type="button" data-fstatus="ABERTOS" onclick="setFiltroStatusFila('ABERTOS')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white">Abertos</button>
                         <button type="button" data-fstatus="SOLICITADO" onclick="setFiltroStatusFila('SOLICITADO')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">Solicitados</button>
                         <button type="button" data-fstatus="EM_SEPARACAO" onclick="setFiltroStatusFila('EM_SEPARACAO')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">Em Separação</button>
                         <button type="button" data-fstatus="PRONTO_RETIRADA" onclick="setFiltroStatusFila('PRONTO_RETIRADA')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">Pronto Retirada</button>
-                        <button type="button" data-fstatus="ENTREGUE" onclick="setFiltroStatusFila('ENTREGUE')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">Entregues</button>
+                        <button type="button" data-fstatus="ENTREGUE" onclick="setFiltroStatusFila('ENTREGUE')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">Concluídos</button>
                         <button type="button" data-fstatus="CANCELADO" onclick="setFiltroStatusFila('CANCELADO')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">Cancelados</button>
                     </div>
-                    <input type="text" id="filaBuscaInput" oninput="debounceAlm('filaBusca', renderFilaSeparacao, 150)" placeholder="Filtrar por O.S., máquina, peça ou retirante..." class="input-clean py-1.5 text-xs font-bold flex-1 min-w-[220px]">
                 </div>
 
                 <div id="listaFilaPedidos" class="space-y-3"></div>
@@ -821,7 +828,8 @@
                         <select id="movFiltroTipo" onchange="movPaginaAtual=1; renderTabelaMovimentacoes()" class="input-clean py-2 font-extrabold sm:col-span-3">
                             <option value="">Todos os Tipos</option>
                             <option value="SAIDA">SAÍDA</option>
-                            <option value="ENTRADA">ENTRADA</option>
+                            <option value="ENTRADA_DIRETA">ENTRADA DIRETA</option>
+                            <option value="ENTRADA">ENTRADA (S.C. / NF)</option>
                             <option value="DEVOLUCAO">DEVOLUÇÃO</option>
                             <option value="AJUSTE_INVENTARIO">AJUSTE / INVENTÁRIO</option>
                         </select>
@@ -1640,7 +1648,7 @@
         <div class="bg-white w-full sm:max-w-2xl sm:rounded-3xl rounded-t-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto space-y-4">
             <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
                 <div>
-                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700">Baixa Oficial de Estoque</span>
+                    <span id="entModalTag" class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700">Baixa Oficial de Estoque</span>
                     <h2 id="entModalTitulo" class="text-base sm:text-lg font-black text-slate-900">Confirmar Entrega do Pedido</h2>
                 </div>
                 <button type="button" onclick="fecharModalAlm('modalConfirmarEntrega')" aria-label="Fechar" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
@@ -1653,17 +1661,17 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
-                        <label for="entRetiranteNome" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nome de quem retirou no balcão *</label>
+                        <label id="entRetiranteLabel" for="entRetiranteNome" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nome de quem retirou no balcão *</label>
                         <input type="text" id="entRetiranteNome" list="datalistFuncionariosAlm" required class="input-clean py-2 text-xs font-bold">
                     </div>
                     <div>
-                        <label for="entOsNumero" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nº da O.S. vinculada *</label>
+                        <label id="entOsLabel" for="entOsNumero" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nº da O.S. vinculada *</label>
                         <input type="text" id="entOsNumero" required class="input-clean py-2 font-mono font-bold text-xs">
                     </div>
                 </div>
 
                 <div class="space-y-2">
-                    <div class="text-[10px] font-extrabold uppercase text-slate-500">Conferência de Quantidades Entregues</div>
+                    <div id="entItensLabel" class="text-[10px] font-extrabold uppercase text-slate-500">Conferência de Quantidades Entregues</div>
                     <div id="entItensLista" class="space-y-2"></div>
                 </div>
 
@@ -4119,7 +4127,7 @@
                 btnSub.classList.toggle("bg-indigo-600", ehEnt);
                 btnSub.classList.toggle("hover:bg-indigo-700", ehEnt);
             }
-            if (btnTxt) btnTxt.textContent = ehEnt ? "Confirmar Entrada Direta no Estoque" : "Enviar Pedido para Fila do Almoxarifado";
+            if (btnTxt) btnTxt.textContent = ehEnt ? "Enviar Entrada Direta para Fila de Separação" : "Enviar Pedido para Fila do Almoxarifado";
 
             const toggleTxt = document.getElementById("pedDataManualToggleTxt");
             const inpDt = document.getElementById("pedDataManualInput");
@@ -4208,57 +4216,69 @@
             }).join("");
         }
 
+        function isPedidoEntradaDireta(p) {
+            return Boolean(p && (p.tipo_operacao === "ENTRADA_DIRETA" || p.retirante_tipo === "ENTRADA_DIRETA"));
+        }
+
         async function processarEntradaDiretaEmLote(itensReq, { motivo, docNum, obs, dataManualIso }) {
             const agoraReal = new Date().toISOString();
-            const dataMov = dataManualIso || agoraReal;
+            const dataEfetiva = dataManualIso || agoraReal;
             const almoxNome = usuarioLogado?.nome || usuarioLogado?.user || "Almoxarife";
-            const partesJust = [motivo || "Entrada direta no estoque"];
-            if (docNum) partesJust.push(`Doc: ${docNum}`);
-            if (obs) partesJust.push(obs);
-            const justificativaFinal = partesJust.join(" • ");
+            const itensNormalizados = [];
 
             for (const itemReq of itensReq) {
                 const it = estoqueByCode.get(itemReq.codigo);
                 if (!it) { showToast(`Peça ${itemReq.codigo} não encontrada no estoque.`, "error"); return false; }
-            }
-
-            for (const itemReq of itensReq) {
-                const it = estoqueByCode.get(itemReq.codigo);
                 const qtd = Number(itemReq.qtd || 0);
                 if (qtd <= 0) continue;
-                const saldoAntes = Number(it.qtd_atual || 0);
-                const saldoDepois = Number((saldoAntes + qtd).toFixed(4));
-
-                it.qtd_atual = saldoDepois;
-                it.atualizado_em = agoraReal;
-                try { await updateDoc(doc(colEstoque, it.codigo), { qtd_atual: saldoDepois, atualizado_em: agoraReal }); } catch (_) {}
-
-                const movId = `mov_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-                const movDoc = {
-                    id: movId,
-                    tipo: "ENTRADA",
+                itensNormalizados.push({
                     codigo: it.codigo,
                     titulo: it.titulo,
+                    unidade: it.unidade || "UN",
+                    area: it.area || "",
                     localizacao_fmt: it.localizacao_fmt || "SEM ENDEREÇO",
-                    quantidade: qtd,
-                    saldo_antes: saldoAntes,
-                    saldo_depois: saldoDepois,
-                    ocorrencia_saldo_negativo: false,
-                    justificativa: justificativaFinal,
-                    os_numero: docNum || "",
-                    setor: "",
-                    maquina: "",
-                    retirante_tipo: "ENTRADA_DIRETA",
-                    retirante_nome: almoxNome,
-                    almoxarife_nome: almoxNome,
-                    mes_key: getMesKey(dataMov),
-                    data_mov: dataMov,
-                    criado_em: dataMov,
-                    ...(dataManualIso ? { data_manual: true, registrado_em_sistema: agoraReal } : {})
-                };
-                movsList = [movDoc, ...movsList];
-                try { await setDoc(doc(colMovs, movId), movDoc); } catch (_) {}
+                    qtd
+                });
             }
+            if (!itensNormalizados.length) {
+                showToast("Nenhum item com quantidade válida para entrada direta.", "error");
+                return false;
+            }
+
+            const pedId = `ent_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+            const pedidoDoc = {
+                id: pedId,
+                tipo_operacao: "ENTRADA_DIRETA",
+                origem: "ENTRADA_DIRETA_ALMOX",
+                status: "SOLICITADO",
+                prioridade: "NORMAL",
+                os_numero: docNum || "ENTRADA DIRETA",
+                doc_numero: docNum || "",
+                motivo_entrada: motivo || "Compra / Reposição Direta",
+                setor: "ENTRADA DIRETA",
+                maquina: motivo || "Compra / Reposição Direta",
+                conjunto: "",
+                solicitante_id: usuarioLogado?.id || usuarioLogado?.user || "",
+                solicitante_nome: almoxNome,
+                retirante_tipo: "ENTRADA_DIRETA",
+                retirante_nome: almoxNome,
+                empresa_terceira: "",
+                observacao: obs || "",
+                itens: itensNormalizados,
+                ...(dataManualIso ? { data_saida_manual: dataManualIso, data_manual: true, registrado_em_sistema: agoraReal } : {}),
+                criado_em: dataEfetiva,
+                atualizado_em: agoraReal
+            };
+
+            try {
+                await setDoc(doc(colPedidos, pedId), pedidoDoc);
+            } catch (err) {
+                if (err?.code === "permission-denied") {
+                    showToast("Permissão negada em alm_pedidos: atualize as Regras do Firestore na aba Admin Master!", "error");
+                    return false;
+                }
+            }
+            pedidosList = [pedidoDoc, ...pedidosList.filter(p => p.id !== pedId)];
             return true;
         }
 
@@ -4337,7 +4357,7 @@
             const n = edCarrinhoItens.length;
             if (wrap) { wrap.classList.toggle("hidden", n === 0); wrap.toggleAttribute("hidden", n === 0); }
             if (cnt) cnt.textContent = `${n} ${n === 1 ? "item" : "itens"}`;
-            if (btn) btn.textContent = n > 1 ? `Confirmar Entrada (${n} itens)` : "Confirmar Entrada no Estoque";
+            if (btn) btn.textContent = n > 1 ? `Enviar Entrada p/ Fila (${n} itens)` : "Enviar Entrada Direta para Fila";
             if (!lista) return;
             lista.innerHTML = edCarrinhoItens.map((ci, idx) => {
                 const it = estoqueByCode.get(ci.codigo);
@@ -4392,13 +4412,7 @@
             atualizarBadgesGlobais();
             renderAbaAtual();
             const sufManual = dataManualIso ? " (Data manual aplicada)" : "";
-            if (itensParaProcessar.length === 1) {
-                const unico = itensParaProcessar[0];
-                const itUnico = estoqueByCode.get(unico.codigo);
-                showToast(`Entrada de +${unico.qtd}× ${unico.titulo} registrada (Novo saldo: ${itUnico?.qtd_atual ?? 0})!${sufManual}`, "success");
-            } else {
-                showToast(`Entrada direta de ${itensParaProcessar.length} itens registrada no estoque!${sufManual}`, "success");
-            }
+            showToast(`Entrada Direta (${itensParaProcessar.length} item(ns)) enviada para a Fila de Separação!${sufManual}`, "success");
         };
 
         window.enviarPedidoAlmoxarifado = async (e) => {
@@ -4408,7 +4422,7 @@
                 return;
             }
 
-            // MODO ENTRADA DIRETA NO CARRINHO (EXCLUSIVO ALMOXARIFE / ADMIN)
+            // MODO ENTRADA DIRETA NO CARRINHO (ENVIA PARA FILA DE SEPARAÇÃO)
             if (modoCarrinhoPedido === "ENTRADA") {
                 if (!temPermissaoAlm("entrada_direta_estoque")) {
                     showToast("Sem permissão para Entrada Direta no estoque.", "error");
@@ -4430,7 +4444,7 @@
                 atualizarBadgesGlobais();
                 renderAbaAtual();
                 const sufManual = dataManualIso ? " (Data manual aplicada)" : "";
-                showToast(`Entrada direta de ${itensLote.length} item(ns) confirmada no estoque!${sufManual}`, "success");
+                showToast(`Entrada Direta (${itensLote.length} item(ns)) enviada para a Fila de Separação!${sufManual}`, "success");
                 return;
             }
 
@@ -4527,21 +4541,46 @@
             };
             const statusLbl = {
                 SOLICITADO: "Solicitado", EM_SEPARACAO: "Em Separação", PRONTO_RETIRADA: "Pronto p/ Retirada",
-                ENTREGUE: "Entregue", CANCELADO: "Cancelado"
+                ENTREGUE: "Concluído", CANCELADO: "Cancelado"
             };
-            box.innerHTML = meus.map(p => `
-                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
+            box.innerHTML = meus.map(p => {
+                const ehEntDir = isPedidoEntradaDireta(p);
+                return `
+                <div class="p-3 rounded-2xl ${ehEntDir ? "bg-emerald-50/70 border border-emerald-200" : "bg-slate-50 border border-slate-200"} space-y-1 text-xs">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="font-mono font-black text-slate-900">O.S. ${escapeHtml(p.os_numero)}</span>
-                        <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase ${statusStyle[p.status] || "bg-slate-200"}">${escapeHtml(statusLbl[p.status] || p.status)}</span>
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            ${ehEntDir ? `<span class="px-1.5 py-0.5 rounded bg-emerald-700 text-white text-[9px] font-black uppercase shrink-0">ENTRADA DIRETA</span>` : ""}
+                            <span class="font-mono font-black text-slate-900 truncate">${ehEntDir ? escapeHtml(p.doc_numero ? `Doc ${p.doc_numero}` : (p.motivo_entrada || "Entrada Direta")) : `O.S. ${escapeHtml(p.os_numero)}`}</span>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase shrink-0 ${statusStyle[p.status] || "bg-slate-200"}">${escapeHtml(ehEntDir && p.status === "ENTREGUE" ? "Entrada Confirmada" : (statusLbl[p.status] || p.status))}</span>
                     </div>
-                    <div class="text-[11px] font-bold text-slate-700">${escapeHtml(p.setor)} › ${escapeHtml(p.maquina)}</div>
-                    <div class="text-[10px] font-semibold text-slate-500">${(p.itens || []).map(i => `${i.qtd}× ${i.titulo}`).join(" • ")}</div>
-                    <div class="text-[10px] font-medium text-slate-400">${formatarDataHoraBr(p.criado_em)}${p.almoxarife_entrega ? ` • Entregue por ${escapeHtml(p.almoxarife_entrega)}` : ""}</div>
-                </div>`).join("");
+                    <div class="text-[11px] font-bold text-slate-700">${ehEntDir ? escapeHtml(p.motivo_entrada || "Entrada direta no estoque") : `${escapeHtml(p.setor)} › ${escapeHtml(p.maquina)}`}</div>
+                    <div class="text-[10px] font-semibold text-slate-500">${(p.itens || []).map(i => `${ehEntDir ? "+" : ""}${i.qtd}× ${i.titulo}`).join(" • ")}</div>
+                    <div class="text-[10px] font-medium text-slate-400">${formatarDataHoraBr(p.criado_em)}${p.almoxarife_entrega ? ` • ${ehEntDir ? "Confirmado" : "Entregue"} por ${escapeHtml(p.almoxarife_entrega)}` : ""}</div>
+                </div>`;
+            }).join("");
         }
 
         // ================= ABA 2: FILA DE SEPARAÇÃO & ENTREGAS =================
+        let filtroTipoFila = "TODOS";
+
+        window.setFiltroTipoFila = (tp) => {
+            filtroTipoFila = tp || "TODOS";
+            document.querySelectorAll("#filaTipoPills button").forEach(b => {
+                const ativo = b.dataset.ftipo === filtroTipoFila;
+                if (ativo) {
+                    b.className = filtroTipoFila === "ENTRADA_DIRETA"
+                        ? "px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-700 text-white shadow-2xs transition"
+                        : "px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white shadow-2xs transition";
+                } else {
+                    b.className = b.dataset.ftipo === "ENTRADA_DIRETA"
+                        ? "px-3 py-1.5 rounded-xl text-xs font-extrabold text-emerald-800 hover:bg-white transition"
+                        : "px-3 py-1.5 rounded-xl text-xs font-extrabold text-slate-700 hover:bg-white transition";
+                }
+            });
+            renderFilaSeparacao();
+        };
+
         window.setFiltroStatusFila = (st) => {
             filtroStatusFila = st;
             document.querySelectorAll("#filaStatusPills button").forEach(b => {
@@ -4556,11 +4595,29 @@
         window.renderFilaSeparacao = () => {
             const box = document.getElementById("listaFilaPedidos");
             if (!box) return;
-            const abertos = pedidosList.filter(p => ["SOLICITADO", "EM_SEPARACAO", "PRONTO_RETIRADA"].includes(p.status));
-            const solCnt = pedidosList.filter(p => p.status === "SOLICITADO").length;
-            const sepCnt = pedidosList.filter(p => p.status === "EM_SEPARACAO").length;
-            const proCnt = pedidosList.filter(p => p.status === "PRONTO_RETIRADA").length;
-            const entCnt = pedidosList.filter(p => p.status === "ENTREGUE").length;
+
+            const listaPorStatus = pedidosList.filter(p => {
+                if (filtroStatusFila === "ABERTOS") return ["SOLICITADO", "EM_SEPARACAO", "PRONTO_RETIRADA"].includes(p.status);
+                return p.status === filtroStatusFila;
+            });
+            const cntTodos = listaPorStatus.length;
+            const cntEntDir = listaPorStatus.filter(p => isPedidoEntradaDireta(p)).length;
+            const cntSaida = cntTodos - cntEntDir;
+            if (document.getElementById("cntFilaTipoTodos")) document.getElementById("cntFilaTipoTodos").textContent = String(cntTodos);
+            if (document.getElementById("cntFilaTipoSaida")) document.getElementById("cntFilaTipoSaida").textContent = String(cntSaida);
+            if (document.getElementById("cntFilaTipoEntrada")) document.getElementById("cntFilaTipoEntrada").textContent = String(cntEntDir);
+
+            const baseTipo = pedidosList.filter(p => {
+                if (filtroTipoFila === "ENTRADA_DIRETA") return isPedidoEntradaDireta(p);
+                if (filtroTipoFila === "SAIDA") return !isPedidoEntradaDireta(p);
+                return true;
+            });
+
+            const abertos = baseTipo.filter(p => ["SOLICITADO", "EM_SEPARACAO", "PRONTO_RETIRADA"].includes(p.status));
+            const solCnt = baseTipo.filter(p => p.status === "SOLICITADO").length;
+            const sepCnt = baseTipo.filter(p => p.status === "EM_SEPARACAO").length;
+            const proCnt = baseTipo.filter(p => p.status === "PRONTO_RETIRADA").length;
+            const entCnt = baseTipo.filter(p => p.status === "ENTREGUE").length;
 
             document.getElementById("kpiFilaAbertos").textContent = String(abertos.length);
             document.getElementById("kpiFilaSolicitado").textContent = String(solCnt);
@@ -4569,21 +4626,22 @@
             document.getElementById("kpiFilaEntregue").textContent = String(entCnt);
 
             const q = normKey(document.getElementById("filaBuscaInput")?.value || "");
-            const lista = pedidosList.filter(p => {
+            const lista = baseTipo.filter(p => {
                 if (filtroStatusFila === "ABERTOS") {
                     if (!["SOLICITADO", "EM_SEPARACAO", "PRONTO_RETIRADA"].includes(p.status)) return false;
                 } else if (p.status !== filtroStatusFila) return false;
                 if (!q) return true;
-                const hay = normKey(`${p.os_numero} ${p.setor} ${p.maquina} ${p.retirante_nome} ${p.empresa_terceira} ${p.solicitante_nome} ${(p.itens || []).map(i => `${i.codigo} ${i.titulo}`).join(" ")}`);
+                const hay = normKey(`${p.os_numero} ${p.doc_numero || ""} ${p.motivo_entrada || ""} ${p.setor} ${p.maquina} ${p.retirante_nome} ${p.empresa_terceira} ${p.solicitante_nome} ${(p.itens || []).map(i => `${i.codigo} ${i.titulo}`).join(" ")}`);
                 return hay.includes(q);
             });
 
             if (!lista.length) {
-                box.innerHTML = `<div class="p-10 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs font-bold text-slate-500">Nenhum pedido nesta fila no momento.</div>`;
+                box.innerHTML = `<div class="p-10 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center text-xs font-bold text-slate-500">Nenhum registro nesta fila no momento.</div>`;
                 return;
             }
 
             const podeSeparar = temPermissaoAlm("separar_entregar");
+            const podeEntDir = temPermissaoAlm("entrada_direta_estoque");
             const stMeta = {
                 SOLICITADO: { lbl: "SOLICITADO", cls: "bg-amber-500 text-white", border: "border-amber-300" },
                 EM_SEPARACAO: { lbl: "EM SEPARAÇÃO", cls: "bg-sky-600 text-white", border: "border-sky-300" },
@@ -4593,34 +4651,56 @@
             };
 
             box.innerHTML = lista.map(p => {
+                const ehEntDir = isPedidoEntradaDireta(p);
                 const m = stMeta[p.status] || stMeta.SOLICITADO;
-                const urg = p.prioridade === "URGENTE";
-                const retBadge = p.retirante_tipo === "TERCEIRO"
-                    ? `Terceiro (${p.empresa_terceira || "Prestador"}): ${p.retirante_nome}`
-                    : p.retirante_tipo === "PRODUCAO"
-                        ? `Produção: ${p.retirante_nome}`
-                        : `Interno: ${p.retirante_nome}`;
+                const urg = !ehEntDir && p.prioridade === "URGENTE";
+                const stLblCard = ehEntDir
+                    ? (p.status === "SOLICITADO" ? "AGUARDANDO CONFERÊNCIA" : p.status === "EM_SEPARACAO" ? "EM CONFERÊNCIA" : p.status === "PRONTO_RETIRADA" ? "PRONTO P/ GUARDAR" : p.status === "ENTREGUE" ? "ENTRADA CONFIRMADA" : "CANCELADO")
+                    : m.lbl;
+                const retBadge = ehEntDir
+                    ? `Lançado por: ${p.solicitante_nome || p.retirante_nome || "Almoxarife"}`
+                    : (p.retirante_tipo === "TERCEIRO"
+                        ? `Terceiro (${p.empresa_terceira || "Prestador"}): ${p.retirante_nome}`
+                        : p.retirante_tipo === "PRODUCAO"
+                            ? `Produção: ${p.retirante_nome}`
+                            : `Interno: ${p.retirante_nome}`);
+                const podeAcaoCard = ehEntDir ? (podeSeparar || podeEntDir) : podeSeparar;
+                const cardBorder = ehEntDir
+                    ? (p.status === "CANCELADO" ? "border-slate-300" : "border-emerald-400")
+                    : (urg && p.status !== "ENTREGUE" ? "border-rose-400" : m.border);
+
                 return `
-                <article data-pedido-id="${escapeHtml(p.id)}" class="p-4 rounded-2xl bg-white border-2 ${urg && p.status !== "ENTREGUE" ? "border-rose-400" : m.border} space-y-3 shadow-2xs">
-                    <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                <article data-pedido-id="${escapeHtml(p.id)}" class="p-4 rounded-2xl ${ehEntDir ? "bg-emerald-50/35" : "bg-white"} border-2 ${cardBorder} space-y-3 shadow-2xs">
+                    <div class="flex flex-wrap items-start justify-between gap-2 border-b ${ehEntDir ? "border-emerald-200/70" : "border-slate-100"} pb-2.5">
                         <div class="space-y-1">
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${m.cls}">${m.lbl}</span>
+                                ${ehEntDir
+                                    ? `<span class="px-2.5 py-0.5 rounded-full bg-teal-700 text-white text-[10px] font-black uppercase tracking-wide">+ ENTRADA DIRETA</span>`
+                                    : `<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-black uppercase tracking-wide">SAÍDA / PEDIDO</span>`}
+                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${m.cls}">${stLblCard}</span>
                                 ${urg ? `<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold uppercase">URGENTE • MÁQUINA PARADA</span>` : ""}
-                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-extrabold">${p.origem === "TOTEM_BALCAO" ? "Totem Balcão" : "Tablet Manutentor"}</span>
-                                <span class="px-2 py-0.5 rounded-full bg-slate-900 text-white font-mono text-[10px] font-extrabold">O.S. ${escapeHtml(p.os_numero)}</span>
+                                ${ehEntDir
+                                    ? (p.doc_numero ? `<span class="px-2 py-0.5 rounded-full bg-slate-900 text-white font-mono text-[10px] font-extrabold">Doc/NF ${escapeHtml(p.doc_numero)}</span>` : "")
+                                    : `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-extrabold">${p.origem === "TOTEM_BALCAO" ? "Totem Balcão" : "Tablet Manutentor"}</span>
+                                       <span class="px-2 py-0.5 rounded-full bg-slate-900 text-white font-mono text-[10px] font-extrabold">O.S. ${escapeHtml(p.os_numero)}</span>`}
                             </div>
-                            <div class="text-xs font-black text-slate-900">${escapeHtml(p.setor)} › ${escapeHtml(p.maquina)}${p.conjunto ? ` › ${escapeHtml(p.conjunto)}` : ""}</div>
+                            <div class="text-xs font-black text-slate-900">
+                                ${ehEntDir
+                                    ? `Motivo: ${escapeHtml(p.motivo_entrada || p.maquina || "Compra / Reposição Direta")}`
+                                    : `${escapeHtml(p.setor)} › ${escapeHtml(p.maquina)}${p.conjunto ? ` › ${escapeHtml(p.conjunto)}` : ""}`}
+                            </div>
                             <div class="text-[11px] font-semibold text-slate-600">
-                                <strong>Retirante:</strong> ${escapeHtml(retBadge)} • <strong>Aberto por:</strong> ${escapeHtml(p.solicitante_nome)} em ${formatarDataHoraBr(p.criado_em)}
+                                ${ehEntDir
+                                    ? `<strong>${escapeHtml(retBadge)}</strong> em ${formatarDataHoraBr(p.criado_em)}`
+                                    : `<strong>Retirante:</strong> ${escapeHtml(retBadge)} • <strong>Aberto por:</strong> ${escapeHtml(p.solicitante_nome)} em ${formatarDataHoraBr(p.criado_em)}`}
                             </div>
                             ${p.observacao ? `<div class="text-[11px] font-semibold text-indigo-800 bg-indigo-50 px-2.5 py-1 rounded-lg inline-block">Obs.: ${escapeHtml(p.observacao)}</div>` : ""}
                         </div>
-                        ${podeSeparar && ["SOLICITADO", "EM_SEPARACAO", "PRONTO_RETIRADA"].includes(p.status) ? `
+                        ${podeAcaoCard && ["SOLICITADO", "EM_SEPARACAO", "PRONTO_RETIRADA"].includes(p.status) ? `
                             <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                                ${p.status === "SOLICITADO" ? `<button type="button" onclick="avancarStatusPedido('${escapeHtml(p.id)}', 'EM_SEPARACAO')" class="btn-touch bg-sky-600 hover:bg-sky-700 text-white text-xs py-1.5 px-3">Iniciar Separação</button>` : ""}
-                                ${p.status === "EM_SEPARACAO" ? `<button type="button" onclick="avancarStatusPedido('${escapeHtml(p.id)}', 'PRONTO_RETIRADA')" class="btn-touch bg-indigo-600 hover:bg-indigo-700 text-white text-xs py-1.5 px-3">Marcar Pronto p/ Retirada</button>` : ""}
-                                <button type="button" onclick="abrirModalConfirmarEntrega('${escapeHtml(p.id)}')" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-xs py-1.5 px-3.5 shadow-2xs">Confirmar Entrega &amp; Baixar</button>
+                                ${p.status === "SOLICITADO" ? `<button type="button" onclick="avancarStatusPedido('${escapeHtml(p.id)}', 'EM_SEPARACAO')" class="btn-touch bg-sky-600 hover:bg-sky-700 text-white text-xs py-1.5 px-3">${ehEntDir ? "Iniciar Conferência" : "Iniciar Separação"}</button>` : ""}
+                                ${p.status === "EM_SEPARACAO" ? `<button type="button" onclick="avancarStatusPedido('${escapeHtml(p.id)}', 'PRONTO_RETIRADA')" class="btn-touch bg-indigo-600 hover:bg-indigo-700 text-white text-xs py-1.5 px-3">${ehEntDir ? "Pronto p/ Guardar" : "Marcar Pronto p/ Retirada"}</button>` : ""}
+                                <button type="button" onclick="abrirModalConfirmarEntrega('${escapeHtml(p.id)}')" class="btn-touch ${ehEntDir ? "bg-teal-700 hover:bg-teal-800" : "bg-emerald-700 hover:bg-emerald-800"} text-white text-xs py-1.5 px-3.5 shadow-2xs">${ehEntDir ? "Confirmar Entrada & Somar" : "Confirmar Entrega & Baixar"}</button>
                                 <button type="button" onclick="cancelarPedidoAlm('${escapeHtml(p.id)}')" class="btn-touch bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs py-1.5 px-2.5">Cancelar</button>
                             </div>` : ""}
                     </div>
@@ -4630,15 +4710,19 @@
                             const refEst = estoqueByCode.get(i.codigo);
                             const saldoAtual = refEst ? Number(refEst.qtd_atual || 0) : 0;
                             const locAtual = refEst?.localizacao_fmt || i.localizacao_fmt || "SEM ENDEREÇO";
+                            const qtdItem = Number(i.qtd_entregue ?? i.qtd ?? 0);
+                            const saldoPrevisto = Number((saldoAtual + qtdItem).toFixed(4));
                             return `
-                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                            <div class="p-2.5 rounded-xl ${ehEntDir ? "bg-white border border-emerald-200" : "bg-slate-50 border border-slate-200"} flex items-center justify-between gap-2 text-xs">
                                 <div class="min-w-0">
                                     <div class="font-extrabold text-slate-900 truncate">${escapeHtml(i.titulo)}</div>
                                     <div class="text-[10px] font-mono text-slate-600">Cód ${escapeHtml(i.codigo)} • <strong class="text-indigo-800">${escapeHtml(locAtual)}</strong></div>
                                 </div>
                                 <div class="text-right shrink-0">
-                                    <div class="font-mono font-black text-sm text-slate-900">${i.qtd_entregue ?? i.qtd} ${escapeHtml(i.unidade || "UN")}</div>
-                                    <div class="text-[10px] font-bold ${saldoAtual < i.qtd ? "text-rose-700" : "text-slate-500"}">Saldo físico: ${saldoAtual}</div>
+                                    <div class="font-mono font-black text-sm ${ehEntDir ? "text-emerald-700" : "text-slate-900"}">${ehEntDir ? "+" : ""}${qtdItem} ${escapeHtml(i.unidade || "UN")}</div>
+                                    ${ehEntDir
+                                        ? `<div class="text-[10px] font-bold text-emerald-700">Saldo: ${saldoAtual}${p.status !== "ENTREGUE" ? ` → ${saldoPrevisto}` : ""}</div>`
+                                        : `<div class="text-[10px] font-bold ${saldoAtual < i.qtd ? "text-rose-700" : "text-slate-500"}">Saldo físico: ${saldoAtual}</div>`}
                                 </div>
                             </div>`;
                         }).join("")}
@@ -4646,7 +4730,9 @@
 
                     ${p.status === "ENTREGUE" ? `
                         <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-900 flex flex-wrap justify-between gap-2">
-                            <span>Entregue por <strong>${escapeHtml(p.almoxarife_entrega || "Almoxarifado")}</strong> para <strong>${escapeHtml(p.retirante_confirmado || p.retirante_nome)}</strong> em ${formatarDataHoraBr(p.entregue_em)}</span>
+                            <span>${ehEntDir
+                                ? `Entrada Direta confirmada e somada ao estoque por <strong>${escapeHtml(p.almoxarife_entrega || "Almoxarifado")}</strong> em ${formatarDataHoraBr(p.entregue_em)}`
+                                : `Entregue por <strong>${escapeHtml(p.almoxarife_entrega || "Almoxarifado")}</strong> para <strong>${escapeHtml(p.retirante_confirmado || p.retirante_nome)}</strong> em ${formatarDataHoraBr(p.entregue_em)}`}</span>
                             ${p.justificativa_negativo ? `<span class="text-rose-800">Justificativa Saldo Negativo: ${escapeHtml(p.justificativa_negativo)}</span>` : ""}
                         </div>` : ""}
                     ${p.status === "CANCELADO" ? `<div class="text-[11px] font-bold text-slate-500">Cancelado por ${escapeHtml(p.cancelado_por || "—")} em ${formatarDataHoraBr(p.cancelado_em)}</div>` : ""}
@@ -4655,9 +4741,13 @@
         };
 
         window.avancarStatusPedido = async (pedId, novoStatus) => {
-            if (!temPermissaoAlm("separar_entregar")) { showToast("Seu perfil não tem permissão para separar pedidos.", "error"); return; }
             const p = pedidosList.find(x => x.id === pedId);
             if (!p) return;
+            const ehEntDir = isPedidoEntradaDireta(p);
+            if (!temPermissaoAlm("separar_entregar") && !(ehEntDir && temPermissaoAlm("entrada_direta_estoque"))) {
+                showToast("Seu perfil não tem permissão para movimentar a fila.", "error");
+                return;
+            }
             const agora = new Date().toISOString();
             const patch = { status: novoStatus, atualizado_em: agora };
             if (novoStatus === "EM_SEPARACAO") {
@@ -4671,33 +4761,73 @@
             try { await updateDoc(doc(colPedidos, pedId), patch); } catch (_) {}
             atualizarBadgesGlobais();
             renderFilaSeparacao();
-            showToast(novoStatus === "EM_SEPARACAO" ? "Pedido em separação!" : "Pedido marcado como Pronto para Retirada!", "success");
+            if (ehEntDir) {
+                showToast(novoStatus === "EM_SEPARACAO" ? "Entrada Direta em conferência!" : "Entrada Direta pronta para guardar!", "success");
+            } else {
+                showToast(novoStatus === "EM_SEPARACAO" ? "Pedido em separação!" : "Pedido marcado como Pronto para Retirada!", "success");
+            }
         };
 
         window.cancelarPedidoAlm = async (pedId) => {
-            if (!temPermissaoAlm("separar_entregar")) { showToast("Sem permissão para cancelar pedidos.", "error"); return; }
             const p = pedidosList.find(x => x.id === pedId);
             if (!p) return;
+            const ehEntDir = isPedidoEntradaDireta(p);
+            if (!temPermissaoAlm("separar_entregar") && !(ehEntDir && temPermissaoAlm("entrada_direta_estoque"))) {
+                showToast("Sem permissão para cancelar itens da fila.", "error");
+                return;
+            }
             const agora = new Date().toISOString();
             const patch = { status: "CANCELADO", cancelado_por: usuarioLogado?.nome || "Almoxarife", cancelado_em: agora, atualizado_em: agora };
             Object.assign(p, patch);
             try { await updateDoc(doc(colPedidos, pedId), patch); } catch (_) {}
             atualizarBadgesGlobais();
             renderAbaAtual();
-            showToast("Pedido cancelado e reserva liberada.", "info");
+            showToast(ehEntDir ? "Entrada Direta cancelada." : "Pedido cancelado e reserva liberada.", "info");
         };
 
         window.abrirModalConfirmarEntrega = (pedId) => {
-            if (!temPermissaoAlm("separar_entregar")) { showToast("Sem permissão para confirmar entregas.", "error"); return; }
             const p = pedidosList.find(x => x.id === pedId);
             if (!p) return;
+            const ehEntDir = isPedidoEntradaDireta(p);
+            if (!temPermissaoAlm("separar_entregar") && !(ehEntDir && temPermissaoAlm("entrada_direta_estoque"))) {
+                showToast("Sem permissão para confirmar operações da fila.", "error");
+                return;
+            }
             document.getElementById("entPedidoId").value = p.id;
-            document.getElementById("entModalTitulo").textContent = `Confirmar Entrega — O.S. ${p.os_numero}`;
-            document.getElementById("entResumoPedidoBox").innerHTML = `<strong>${escapeHtml(p.setor)} › ${escapeHtml(p.maquina)}</strong> • Solicitante: ${escapeHtml(p.solicitante_nome)} • Almoxarife responsável pela entrega: <strong>${escapeHtml(usuarioLogado?.nome || "Almoxarife")}</strong>`;
-            document.getElementById("entRetiranteNome").value = p.retirante_nome || "";
-            document.getElementById("entOsNumero").value = p.os_numero || "";
+            const tagEl = document.getElementById("entModalTag");
+            const titEl = document.getElementById("entModalTitulo");
+            const lblRet = document.getElementById("entRetiranteLabel");
+            const lblOs = document.getElementById("entOsLabel");
+            const lblItens = document.getElementById("entItensLabel");
+            const btnFinal = document.getElementById("btnConfirmarEntregaFinal");
+            const inpOs = document.getElementById("entOsNumero");
+
+            if (ehEntDir) {
+                if (tagEl) { tagEl.textContent = "Entrada Oficial no Estoque • Entrada Direta"; tagEl.className = "text-[10px] font-extrabold uppercase tracking-widest text-teal-700"; }
+                if (titEl) titEl.textContent = `Confirmar Entrada Direta — ${p.doc_numero || p.motivo_entrada || "Estoque"}`;
+                if (lblRet) lblRet.textContent = "Responsável pela conferência / entrada *";
+                if (lblOs) lblOs.textContent = "Nº Documento / NF / Referência (Opcional)";
+                if (lblItens) lblItens.textContent = "Conferência de Quantidades que Entrarão no Estoque";
+                if (btnFinal) btnFinal.textContent = "Confirmar Entrada Direta & Somar Saldo";
+                if (inpOs) { inpOs.required = false; inpOs.value = p.doc_numero || ""; }
+                document.getElementById("entResumoPedidoBox").innerHTML = `<strong class="text-teal-800">+ ENTRADA DIRETA</strong> • Motivo: <strong>${escapeHtml(p.motivo_entrada || "Compra / Reposição Direta")}</strong> • Lançado por: ${escapeHtml(p.solicitante_nome || "Almoxarife")} • Conferente: <strong>${escapeHtml(usuarioLogado?.nome || "Almoxarife")}</strong>`;
+                document.getElementById("entRetiranteNome").value = usuarioLogado?.nome || p.solicitante_nome || "Almoxarife";
+            } else {
+                if (tagEl) { tagEl.textContent = "Baixa Oficial de Estoque"; tagEl.className = "text-[10px] font-extrabold uppercase tracking-widest text-emerald-700"; }
+                if (titEl) titEl.textContent = `Confirmar Entrega — O.S. ${p.os_numero}`;
+                if (lblRet) lblRet.textContent = "Nome de quem retirou no balcão *";
+                if (lblOs) lblOs.textContent = "Nº da O.S. vinculada *";
+                if (lblItens) lblItens.textContent = "Conferência de Quantidades Entregues";
+                if (btnFinal) btnFinal.textContent = "Confirmar Entrega & Debitar Saldo";
+                if (inpOs) { inpOs.required = true; inpOs.value = p.os_numero || ""; }
+                document.getElementById("entResumoPedidoBox").innerHTML = `<strong>${escapeHtml(p.setor)} › ${escapeHtml(p.maquina)}</strong> • Solicitante: ${escapeHtml(p.solicitante_nome)} • Almoxarife responsável pela entrega: <strong>${escapeHtml(usuarioLogado?.nome || "Almoxarife")}</strong>`;
+                document.getElementById("entRetiranteNome").value = p.retirante_nome || "";
+            }
+
             document.getElementById("entJustificativaNegativo").value = "";
             limparDataManualSaida("ent");
+            const togTxt = document.getElementById("entDataManualToggleTxt");
+            if (togTxt) togTxt.textContent = ehEntDir ? "Definir data/hora manual da entrada" : "Definir data/hora manual de saída";
             if (podeDefinirDataManualSaida() && p.data_saida_manual) {
                 const inpEnt = document.getElementById("entDataManualInput");
                 const boxEnt = document.getElementById("entDataManualBox");
@@ -4710,14 +4840,15 @@
             listaEl.innerHTML = (p.itens || []).map((i, idx) => {
                 const est = estoqueByCode.get(i.codigo);
                 const saldo = est ? Number(est.qtd_atual || 0) : 0;
+                const aposEnt = Number((saldo + Number(i.qtd || 0)).toFixed(4));
                 return `
-                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                <div class="p-3 rounded-xl ${ehEntDir ? "bg-emerald-50/50 border border-emerald-200" : "bg-slate-50 border border-slate-200"} flex items-center justify-between gap-2">
                     <div class="min-w-0 flex-1">
                         <div class="font-extrabold text-slate-900 truncate">${escapeHtml(i.titulo)}</div>
-                        <div class="text-[10px] font-mono text-slate-500">Cód ${escapeHtml(i.codigo)} • Saldo físico atual: <strong>${saldo}</strong> • ${escapeHtml(est?.localizacao_fmt || i.localizacao_fmt || "")}</div>
+                        <div class="text-[10px] font-mono text-slate-500">Cód ${escapeHtml(i.codigo)} • Saldo físico atual: <strong>${saldo}</strong>${ehEntDir ? ` → <strong class="text-emerald-700">${aposEnt}</strong>` : ""} • ${escapeHtml(est?.localizacao_fmt || i.localizacao_fmt || "")}</div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                        <span class="text-[10px] font-bold text-slate-500">Entregar:</span>
+                        <span class="text-[10px] font-bold ${ehEntDir ? "text-emerald-700" : "text-slate-500"}">${ehEntDir ? "Entrada (+):" : "Entregar:"}</span>
                         <input type="number" min="0" step="any" data-ent-idx="${idx}" data-ent-cod="${escapeHtml(i.codigo)}" value="${i.qtd}" oninput="verificarNegativoEntregaModal()" class="ent-qtd-inp w-16 text-center py-1.5 rounded-lg border border-slate-300 font-mono font-black text-xs bg-white">
                     </div>
                 </div>`;
@@ -4728,14 +4859,19 @@
         };
 
         window.verificarNegativoEntregaModal = () => {
+            const pedId = document.getElementById("entPedidoId")?.value || "";
+            const pAtual = pedidosList.find(x => x.id === pedId);
+            const ehEntDir = isPedidoEntradaDireta(pAtual);
             let geraNegativo = false;
-            document.querySelectorAll(".ent-qtd-inp").forEach(inp => {
-                const cod = inp.dataset.entCod;
-                const qtdEnt = Number(inp.value || 0);
-                const est = estoqueByCode.get(cod);
-                const saldo = est ? Number(est.qtd_atual || 0) : 0;
-                if (qtdEnt > 0 && (saldo - qtdEnt) < 0) geraNegativo = true;
-            });
+            if (!ehEntDir) {
+                document.querySelectorAll(".ent-qtd-inp").forEach(inp => {
+                    const cod = inp.dataset.entCod;
+                    const qtdEnt = Number(inp.value || 0);
+                    const est = estoqueByCode.get(cod);
+                    const saldo = est ? Number(est.qtd_atual || 0) : 0;
+                    if (qtdEnt > 0 && (saldo - qtdEnt) < 0) geraNegativo = true;
+                });
+            }
             const box = document.getElementById("entAlertaNegativoBox");
             const txt = document.getElementById("entJustificativaNegativo");
             if (box) {
@@ -4748,14 +4884,15 @@
 
         window.confirmarEntregaPedidoSubmit = async (e) => {
             e.preventDefault();
-            if (!temPermissaoAlm("separar_entregar")) return;
             const pedId = document.getElementById("entPedidoId").value;
             const p = pedidosList.find(x => x.id === pedId);
             if (!p) return;
+            const ehEntDir = isPedidoEntradaDireta(p);
+            if (!temPermissaoAlm("separar_entregar") && !(ehEntDir && temPermissaoAlm("entrada_direta_estoque"))) return;
 
             const retiranteConf = (document.getElementById("entRetiranteNome").value || "").trim();
             const osConf = (document.getElementById("entOsNumero").value || "").trim();
-            const geraNeg = verificarNegativoEntregaModal();
+            const geraNeg = ehEntDir ? false : verificarNegativoEntregaModal();
             const justNeg = (document.getElementById("entJustificativaNegativo").value || "").trim();
 
             if (geraNeg && !temPermissaoAlm("permitir_saldo_negativo_justificado")) {
@@ -4774,6 +4911,11 @@
             const itensEntregues = [];
             const inps = [...document.querySelectorAll(".ent-qtd-inp")];
 
+            const partesJustEnt = [p.motivo_entrada || "Entrada direta no estoque"];
+            if (osConf) partesJustEnt.push(`Doc: ${osConf}`);
+            if (p.observacao) partesJustEnt.push(p.observacao);
+            const justEntFinal = partesJustEnt.join(" • ");
+
             for (const inp of inps) {
                 const idx = Number(inp.dataset.entIdx);
                 const itemBase = p.itens[idx];
@@ -4783,7 +4925,9 @@
 
                 const est = estoqueByCode.get(itemBase.codigo);
                 const saldoAntes = est ? Number(est.qtd_atual || 0) : 0;
-                const saldoDepois = saldoAntes - qtdEnt;
+                const saldoDepois = ehEntDir
+                    ? Number((saldoAntes + qtdEnt).toFixed(4))
+                    : Number((saldoAntes - qtdEnt).toFixed(4));
 
                 if (est) {
                     est.qtd_atual = saldoDepois;
@@ -4794,22 +4938,22 @@
                 const movId = `mov_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
                 const movDoc = {
                     id: movId,
-                    tipo: "SAIDA",
+                    tipo: ehEntDir ? "ENTRADA_DIRETA" : "SAIDA",
                     codigo: itemBase.codigo,
                     titulo: itemBase.titulo,
                     localizacao_fmt: est?.localizacao_fmt || itemBase.localizacao_fmt || "SEM ENDEREÇO",
                     quantidade: qtdEnt,
                     saldo_antes: saldoAntes,
                     saldo_depois: saldoDepois,
-                    ocorrencia_saldo_negativo: saldoDepois < 0,
-                    justificativa: saldoDepois < 0 ? justNeg : "",
+                    ocorrencia_saldo_negativo: !ehEntDir && saldoDepois < 0,
+                    justificativa: ehEntDir ? justEntFinal : (saldoDepois < 0 ? justNeg : ""),
                     os_numero: osConf,
-                    setor: p.setor,
-                    maquina: p.maquina,
-                    conjunto: p.conjunto || "",
-                    retirante_tipo: p.retirante_tipo || "INTERNO",
+                    setor: ehEntDir ? "ENTRADA DIRETA" : p.setor,
+                    maquina: ehEntDir ? (p.motivo_entrada || "Entrada Direta") : p.maquina,
+                    conjunto: ehEntDir ? "" : (p.conjunto || ""),
+                    retirante_tipo: ehEntDir ? "ENTRADA_DIRETA" : (p.retirante_tipo || "INTERNO"),
                     retirante_nome: retiranteConf,
-                    empresa_terceira: p.empresa_terceira || "",
+                    empresa_terceira: ehEntDir ? "" : (p.empresa_terceira || ""),
                     almoxarife_nome: almoxNome,
                     pedido_id: p.id,
                     mes_key: getMesKey(dataMov),
@@ -4819,12 +4963,13 @@
                 };
                 movsList = [movDoc, ...movsList];
                 try { await setDoc(doc(colMovs, movId), movDoc); } catch (_) {}
-                if (est) verificarAlertasPosMovimentacao(est, movDoc);
+                if (est && !ehEntDir) verificarAlertasPosMovimentacao(est, movDoc);
             }
 
             const patchPed = {
                 status: "ENTREGUE",
-                os_numero: osConf,
+                os_numero: ehEntDir ? (osConf || "ENTRADA DIRETA") : osConf,
+                ...(ehEntDir ? { doc_numero: osConf } : {}),
                 itens: itensEntregues,
                 retirante_confirmado: retiranteConf,
                 almoxarife_entrega: almoxNome,
@@ -4840,7 +4985,11 @@
             fecharModalAlm("modalConfirmarEntrega");
             atualizarBadgesGlobais();
             renderAbaAtual();
-            showToast(`Entrega da O.S. ${osConf} confirmada e saldo debitado com sucesso!${dataManualIso ? " (Data manual aplicada)" : ""}`, "success");
+            if (ehEntDir) {
+                showToast(`Entrada Direta confirmada! Saldo somado ao estoque e registrado em Movimentações.${dataManualIso ? " (Data manual aplicada)" : ""}`, "success");
+            } else {
+                showToast(`Entrega da O.S. ${osConf} confirmada e saldo debitado com sucesso!${dataManualIso ? " (Data manual aplicada)" : ""}`, "success");
+            }
         };
 
         // ================= SAÍDA DIRETA BALCÃO & DEVOLUÇÃO =================
@@ -6251,7 +6400,7 @@
                 return normKey(`${m.codigo} ${m.titulo} ${m.os_numero} ${m.setor} ${m.maquina} ${m.retirante_nome} ${m.empresa_terceira} ${m.almoxarife_nome} ${m.justificativa}`).includes(q);
             });
 
-            document.getElementById("kpiMovEntradas").textContent = String(filtradas.filter(m => m.tipo === "ENTRADA").length);
+            document.getElementById("kpiMovEntradas").textContent = String(filtradas.filter(m => m.tipo === "ENTRADA" || m.tipo === "ENTRADA_DIRETA").length);
             document.getElementById("kpiMovSaidas").textContent = String(filtradas.filter(m => m.tipo === "SAIDA").length);
             document.getElementById("kpiMovDevolucoes").textContent = String(filtradas.filter(m => m.tipo === "DEVOLUCAO").length);
             document.getElementById("kpiMovNegativos").textContent = String(filtradas.filter(m => m.ocorrencia_saldo_negativo).length);
@@ -6272,14 +6421,22 @@
             }
             const tCls = {
                 ENTRADA: "bg-emerald-100 text-emerald-800",
+                ENTRADA_DIRETA: "bg-teal-100 text-teal-900 border border-teal-300",
                 SAIDA: "bg-rose-100 text-rose-800",
                 DEVOLUCAO: "bg-sky-100 text-sky-900",
                 AJUSTE_INVENTARIO: "bg-amber-100 text-amber-900"
             };
+            const tLbl = {
+                ENTRADA: "ENTRADA",
+                ENTRADA_DIRETA: "ENTRADA DIRETA",
+                SAIDA: "SAÍDA",
+                DEVOLUCAO: "DEVOLUÇÃO",
+                AJUSTE_INVENTARIO: "AJUSTE / INV."
+            };
             tbody.innerHTML = slice.map(m => `
                 <tr class="${m.ocorrencia_saldo_negativo ? "bg-rose-50/50" : "hover:bg-slate-50/70"}">
                     <td class="py-2 px-3 font-mono text-[11px] font-bold text-slate-600 whitespace-nowrap">${formatarDataHoraBr(m.data_mov || m.criado_em)}</td>
-                    <td class="py-2 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${tCls[m.tipo] || "bg-slate-100"}">${escapeHtml(m.tipo)}</span></td>
+                    <td class="py-2 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${tCls[m.tipo] || "bg-slate-100"}">${escapeHtml(tLbl[m.tipo] || m.tipo)}</span></td>
                     <td class="py-2 px-3">
                         <div class="font-extrabold text-slate-900">${escapeHtml(m.titulo || "(Item histórico s/ código)")}</div>
                         <div class="text-[10px] font-mono text-slate-500">${m.codigo ? `Cód: ${escapeHtml(m.codigo)}` : "Histórico SharePoint"}</div>
@@ -6289,7 +6446,7 @@
                         ${m.saldo_depois !== undefined && m.saldo_depois !== null ? `<div class="text-[10px] font-bold text-slate-500">${m.saldo_antes} → ${m.saldo_depois}</div>` : ""}
                     </td>
                     <td class="py-2 px-3">
-                        ${m.os_numero ? `<div class="font-mono font-extrabold text-slate-900">O.S. ${escapeHtml(m.os_numero)}</div>` : ""}
+                        ${m.os_numero ? `<div class="font-mono font-extrabold text-slate-900">${m.tipo === "ENTRADA_DIRETA" ? `Doc ${escapeHtml(m.os_numero)}` : `O.S. ${escapeHtml(m.os_numero)}`}</div>` : ""}
                         <div class="text-[11px] font-semibold text-slate-600">${escapeHtml([m.setor, m.maquina].filter(Boolean).join(" › ") || "—")}</div>
                     </td>
                     <td class="py-2 px-3">
@@ -6317,12 +6474,12 @@
             if (box) {
                 box.innerHTML = `
                     <div class="flex items-center justify-between">
-                        <span class="font-extrabold text-slate-900">${escapeHtml(m.tipo)}</span>
+                        <span class="font-extrabold text-slate-900">${escapeHtml(m.tipo === "ENTRADA_DIRETA" ? "ENTRADA DIRETA" : m.tipo)}</span>
                         <span class="font-mono font-black ${m.tipo === "SAIDA" ? "text-rose-700" : "text-emerald-700"}">${m.tipo === "SAIDA" ? "-" : "+"}${m.quantidade}</span>
                     </div>
                     <div class="font-bold text-slate-800">${escapeHtml(m.titulo || "(Sem título)")}</div>
                     <div class="text-[11px] font-mono text-slate-500">Cód: ${escapeHtml(m.codigo || "—")} • ${formatarDataHoraBr(m.data_mov || m.criado_em)}</div>
-                    ${m.retirante_nome ? `<div class="text-[11px] text-slate-600">Retirante: <strong>${escapeHtml(m.retirante_nome)}</strong></div>` : ""}
+                    ${m.retirante_nome ? `<div class="text-[11px] text-slate-600">Responsável: <strong>${escapeHtml(m.retirante_nome)}</strong></div>` : ""}
                 `;
             }
             abrirModalAlm("modalExcluirMovAlm");
@@ -6336,7 +6493,7 @@
                     const it = estoqueByCode.get(m.codigo);
                     if (it) {
                         const qtdAtual = Number(it.qtd_atual || 0);
-                        const delta = m.tipo === "SAIDA" ? Number(m.quantidade) : (m.tipo === "ENTRADA" || m.tipo === "DEVOLUCAO" ? -Number(m.quantidade) : 0);
+                        const delta = m.tipo === "SAIDA" ? Number(m.quantidade) : ((m.tipo === "ENTRADA" || m.tipo === "ENTRADA_DIRETA" || m.tipo === "DEVOLUCAO") ? -Number(m.quantidade) : 0);
                         if (delta !== 0) {
                             await updateDoc(doc(colEstoque, m.codigo), {
                                 qtd_atual: qtdAtual + delta,
@@ -8519,7 +8676,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 return (agora - ts) <= janela;
             });
 
-            const ent = movsFiltradas.filter(m => m.tipo === "ENTRADA");
+            const ent = movsFiltradas.filter(m => m.tipo === "ENTRADA" || m.tipo === "ENTRADA_DIRETA");
             const sai = movsFiltradas.filter(m => m.tipo === "SAIDA");
             const dev = movsFiltradas.filter(m => m.tipo === "DEVOLUCAO");
             const neg = movsFiltradas.filter(m => m.ocorrencia_saldo_negativo);
@@ -8531,7 +8688,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             const linhasTabela = movsFiltradas.slice(0, 80).map(m => `
                 <tr style="border-bottom:1px solid #e2e8f0;">
                     <td style="padding:7px 8px;font-family:monospace;font-size:11px;">${formatarDataHoraBr(m.data_mov || m.criado_em)}</td>
-                    <td style="padding:7px 8px;font-weight:800;color:${m.tipo === "ENTRADA" ? "#15803d" : (m.tipo === "DEVOLUCAO" ? "#0369a1" : "#be123c")};">${escapeHtml(m.tipo)}</td>
+                    <td style="padding:7px 8px;font-weight:800;color:${(m.tipo === "ENTRADA" || m.tipo === "ENTRADA_DIRETA") ? "#0f766e" : (m.tipo === "DEVOLUCAO" ? "#0369a1" : "#be123c")};">${escapeHtml(m.tipo === "ENTRADA_DIRETA" ? "ENTRADA DIRETA" : m.tipo)}</td>
                     <td style="padding:7px 8px;"><strong>${escapeHtml(m.codigo || "—")}</strong> — ${escapeHtml(m.titulo || "")}</td>
                     <td style="padding:7px 8px;text-align:right;font-family:monospace;font-weight:800;">${m.quantidade}</td>
                     <td style="padding:7px 8px;font-size:11px;">${escapeHtml(m.os_numero || "—")} • ${escapeHtml(m.retirante_nome || "—")}</td>
