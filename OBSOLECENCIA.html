@@ -1217,7 +1217,7 @@
                     </div>
                     <div id="vincAlmInfoExistente" hidden class="hidden p-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 font-semibold"></div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
-                        <a id="vincAlmLinkAbrir" href="ALMOXARIFADO.html" target="_blank" rel="noopener" class="text-xs font-extrabold text-emerald-700 hover:underline">Abrir no Almoxarifado WMS ↗</a>
+                        <a id="vincAlmLinkAbrir" href="ALMOXARIFADO.html" target="_blank" rel="noopener" onclick="return abrirAlmoxarifadoDiretoObs((this.getAttribute('href') || '').split('?')[1] ? '?' + (this.getAttribute('href') || '').split('?')[1] : '', event)" class="text-xs font-extrabold text-emerald-700 hover:underline">Abrir no Almoxarifado WMS ↗</a>
                         <div class="flex items-center gap-2">
                             <button type="button" onclick="closeModal('modalVincularAlmObs')" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs">Cancelar</button>
                             <button type="submit" id="btnSalvarVincAlmObs" class="btn-pill-dark !bg-emerald-700 hover:!bg-emerald-800 text-xs">Salvar e Vincular Sobressalente</button>
@@ -1859,6 +1859,21 @@
             return { status: 'SEM_CADASTRO', codigo: rawCod, item: null, jaVinculada: false, tagMaq };
         }
 
+        window.abrirAlmoxarifadoDiretoObs = (queryStr, ev) => {
+            if (window.parent && window.parent !== window) {
+                if (ev) ev.preventDefault();
+                try {
+                    window.parent.postMessage({
+                        type: 'CEPERA_NAVEGAR_APP',
+                        appId: 'almoxarifado',
+                        query: queryStr || ''
+                    }, '*');
+                    return false;
+                } catch (_) {}
+            }
+            return true;
+        };
+
         function renderBadgeAlmObs(item) {
             const st = resolverStatusAlmObs(item);
             const idEsc = escapeHtmlObs(item.id);
@@ -1867,11 +1882,12 @@
                 const mn = Number(st.item.minimo || 0);
                 const crit = qtd <= 0 ? 'bg-rose-50 text-rose-700 border-rose-200' : (!st.item.sem_controle_minmax && mn > 0 && qtd <= mn ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200');
                 const loc = st.item.localizacao_fmt ? ` • ${escapeHtmlObs(st.item.localizacao_fmt)}` : '';
-                const linkUrl = `ALMOXARIFADO.html?tab=estoque&q=${encodeURIComponent(st.codigo)}`;
+                const queryStr = `?tab=estoque&q=${encodeURIComponent(st.codigo)}`;
+                const linkUrl = `ALMOXARIFADO.html${queryStr}`;
                 const btnVinc = st.jaVinculada
                     ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-200">Sobressalente Vinculado</span>`
                     : `<button type="button" onclick="vincularMaquinaRapidoAlmObs('${idEsc}', '${escapeHtmlObs(st.codigo)}')" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors" title="Vincular esta máquina como sobressalente no Almoxarifado">+ Vincular Máquina</button>`;
-                return `<a href="${linkUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${crit} hover:brightness-95" title="Abrir ficha no Almoxarifado WMS">
+                return `<a href="${linkUrl}" target="_blank" rel="noopener" onclick="return abrirAlmoxarifadoDiretoObs('${queryStr}', event)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${crit} hover:brightness-95" title="Abrir ficha no Almoxarifado WMS">
                     <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                     <span>Almox. ${escapeHtmlObs(st.codigo)}: Saldo ${qtd}${loc}</span>
                 </a>${btnVinc}`;

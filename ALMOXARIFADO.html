@@ -3462,7 +3462,7 @@
         };
 
         const app = initializeApp(firebaseConfig);
-        const db = initializeFirestore(app, { experimentalForceLongPolling: true });
+        const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
         const auth = getAuth(app);
 
         // Coleções Oficiais do Almoxarifado (alm_*) + Integrações Central PCM
@@ -14598,10 +14598,19 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             }
 
             let portalReadyAlmEnviado = false;
-            const cloudStreamsRequired = ["estoque", "linhas", "pedidos", "func", "governanca"];
+            const dentroDoPortal = Boolean(window.parent && window.parent !== window);
+            // Quando aberto dentro do Portal (iframe), usa apenas o loading moderno do Portal (evita tela duplicada)
+            if (dentroDoPortal) {
+                const gate = document.getElementById("almBootGateOverlay");
+                if (gate) { gate.classList.add("hidden"); gate.hidden = true; }
+            }
+
+            const cloudStreamsRequired = ["estoque"];
             const cloudStreamsReady = new Set();
+            let wave2Iniciada = false;
+
             function atualizarGateAlm(loadedReq, totalReq, statusTxt) {
-                const pct = Math.max(10, Math.min(100, Math.round((loadedReq / Math.max(1, totalReq)) * 100)));
+                const pct = Math.max(15, Math.min(100, Math.round((loadedReq / Math.max(1, totalReq)) * 100)));
                 const msgEl = document.getElementById("almBootGateMsg");
                 const barEl = document.getElementById("almBootGateBar");
                 if (msgEl && statusTxt) msgEl.textContent = statusTxt;
@@ -14612,10 +14621,10 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 cloudStreamsReady.add(chave);
                 const loadedReq = cloudStreamsRequired.filter(k => cloudStreamsReady.has(k)).length;
                 const totalReq = cloudStreamsRequired.length;
-                const txt = `Sincronizando banco de dados (${loadedReq}/${totalReq})...`;
+                const txt = loadedReq >= totalReq ? "Estoque carregado! Sincronizando demais dados..." : `Sincronizando estoque (${loadedReq}/${totalReq})...`;
                 atualizarGateAlm(loadedReq, totalReq, txt);
                 try {
-                    if (window.parent && window.parent !== window && !portalReadyAlmEnviado) {
+                    if (dentroDoPortal && !portalReadyAlmEnviado) {
                         window.parent.postMessage({
                             type: "CEPERA_APP_SYNC_STATUS",
                             loaded: loadedReq,
@@ -14626,6 +14635,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 } catch (_) {}
                 if (loadedReq >= totalReq) {
                     notificarPortalProntoAlm("Almoxarifado conectado à nuvem!");
+                    iniciarListenersSecundariosWave2();
                 }
             }
             function notificarPortalProntoAlm(statusTxt = "Almoxarifado conectado à nuvem!") {
@@ -14635,88 +14645,191 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 const gate = document.getElementById("almBootGateOverlay");
                 if (gate) { gate.classList.add("hidden"); gate.hidden = true; }
                 try {
-                    if (window.parent && window.parent !== window) {
+                    if (dentroDoPortal) {
                         window.parent.postMessage({ type: "CEPERA_APP_SYNC_STATUS", loaded: cloudStreamsRequired.length, total: cloudStreamsRequired.length, text: statusTxt }, "*");
                         window.parent.postMessage({ type: "CEPERA_APP_READY", appId: "almoxarifado" }, "*");
                     }
                 } catch (_) {}
             }
-            // Se demorar mais de 15s, NÃO libera a tela vazia: exibe botão para reconectar com segurança
+            // Se demorar mais de 12s, exibe botão para reconectar com segurança
             setTimeout(() => {
                 if (!portalReadyAlmEnviado) {
-                    atualizarGateAlm(cloudStreamsRequired.filter(k => cloudStreamsReady.has(k)).length, cloudStreamsRequired.length, "Conexão lenta com o Firestore — aguardando confirmação do estoque...");
+                    atualizarGateAlm(0, cloudStreamsRequired.length, "Conexão lenta com o Firestore — aguardando confirmação do estoque...");
                     const btn = document.getElementById("btnAlmBootRetry");
                     if (btn) { btn.hidden = false; btn.classList.remove("hidden"); }
                 }
-            }, 15000);
+            }, 12000);
 
-            // Dispara Auth anônima e Catálogo Sankhya em paralelo sem bloquear os listeners do Firestore!
+            // Dispara Auth anônima sem bloquear o listener prioritário do Estoque
             signInAnonymously(auth).catch(() => {});
-            carregarCatalogoSankhyaInteligente();
 
-            try {
-                onSnapshot(refCatalogoMeta, snap => {
-                    if (snap.exists()) {
-                        const metaCloud = snap.data();
-                        if (metaCloud?.versao && (sankhyaMeta?.versao !== metaCloud.versao || !sankhyaCatalogo.length)) {
-                            carregarCatalogoSankhyaInteligente(true);
-                        }
-                    }
-                }, () => {});
+            function iniciarListenersSecundariosWave2() {
+                if (wave2Iniciada) return;
+                wave2Iniciada = true;
+                carregarCatalogoSankhyaInteligente();
 
-                onSnapshot(refMasterCfg, snap => {
-                    if (snap.exists() && snap.data()?.hash) customMasterHash = String(snap.data().hash);
-                }, () => {});
+                try {
+                    onSnapshot(colPedidos, snap => {
+                        pedidosList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                            .sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
+                        atualizarBadgesGlobais();
+                        if (currentTab === "fila" || currentTab === "pedido" || currentTab === "estoque") renderAbaAtual();
+                        marcarStreamNuvemPronto("pedidos");
+                    }, () => marcarStreamNuvemPronto("pedidos"));
 
-                onSnapshot(refCentralNotifGlobal, snap => {
-                    if (snap.exists() && snap.data()?.webhookUrl) {
-                        globalWebhookCentralUrl = String(snap.data().webhookUrl).trim();
-                        if (currentTab === "admin") renderCentralNotifAlm();
-                    }
-                }, () => {});
+                    onSnapshot(colLinhas, snap => {
+                        linhasArvore = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                        popularSelectsArvore();
+                        if (currentTab === "movs" && movsSubTab === "sobressalentes") renderSobressalentesMaquina();
+                        marcarStreamNuvemPronto("linhas");
+                    }, () => marcarStreamNuvemPronto("linhas"));
 
-                onSnapshot(refAgendaNotifCompat, snap => {
-                    if (snap.exists() && snap.data()?.webhookUrl) {
-                        globalWebhookAgendaUrl = String(snap.data().webhookUrl).trim();
-                        if (currentTab === "admin") renderCentralNotifAlm();
-                    }
-                }, () => {});
+                    onSnapshot(colFunc, snap => {
+                        funcionariosList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                        popularDatalists();
+                        atualizarUIUsuarioPermissoes();
+                        if (currentTab === "admin") renderMatrizPermissoesAlm();
+                        marcarStreamNuvemPronto("func");
+                    }, () => marcarStreamNuvemPronto("func"));
 
-                onSnapshot(refNotifAlm, snap => {
-                    if (snap.exists()) {
-                        const d = snap.data() || {};
-                        const mergedRegras = {};
-                        Object.entries(REGRAS_NOTIF_ALM_DEFAULTS).forEach(([k, def]) => {
-                            mergedRegras[k] = { ...def, ...(d.regras?.[k] || {}) };
-                        });
-                        notifAlmCfg = {
-                            webhook_custom: d.webhook_custom || "",
-                            fallback_email: d.fallback_email || "pcm@cepera.com.br",
-                            regras: mergedRegras,
-                            ultimos_disparos_horario: d.ultimos_disparos_horario || {},
-                            historico: Array.isArray(d.historico) ? d.historico : []
-                        };
-                        if (currentTab === "admin") renderCentralNotifAlm();
-                    }
-                }, () => {});
-
-                onSnapshot(refLayout3d, snap => {
-                    if (snap.exists()) {
-                        const d = snap.data() || {};
-                        if (Array.isArray(d.estantes) && d.estantes.length) {
-                            layout3dEstantes = d.estantes;
-                            layout3dCarregadoCloud = true;
-                        }
-                        if (Array.isArray(d.estruturas)) {
-                            layout3dEstruturas = d.estruturas;
-                            layout3dCarregadoCloud = true;
-                        }
+                    onSnapshot(colMovs, snap => {
+                        movsList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                            .sort((a, b) => String(b.data_mov || b.criado_em || "").localeCompare(String(a.data_mov || a.criado_em || "")));
                         marcarCacheMetricas3dDirty();
-                        if (currentTab === "mapa3d") iniciarOuAtualizarMapa3d();
-                    }
-                    marcarStreamNuvemPronto("layout3d");
-                }, () => marcarStreamNuvemPronto("layout3d"));
+                        if (currentTab === "movs") renderAbaAtual();
+                        else if (currentTab === "mapa3d") renderMapa3dFrame(performance.now());
+                        marcarStreamNuvemPronto("movs");
+                    }, () => marcarStreamNuvemPronto("movs"));
 
+                    onSnapshot(colScs, snap => {
+                        scsList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                            .sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
+                        atualizarBadgesGlobais();
+                        if (currentTab === "compras" || currentTab === "aprovacoes") renderAbaAtual();
+                        marcarStreamNuvemPronto("scs");
+                    }, () => marcarStreamNuvemPronto("scs"));
+
+                    onSnapshot(colFerrColetivas, snap => {
+                        ferrColetivasList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                            .sort((a, b) => String(a.codigo || "").localeCompare(String(b.codigo || ""), "pt-BR"));
+                        const bdgFc = document.getElementById("badgeTabColetivas");
+                        if (bdgFc) bdgFc.textContent = String(ferrColetivasList.filter(f => f.status === "EM_USO").length);
+                        if (currentTab === "coletivas") renderFerramentasColetivas();
+                    }, () => {});
+
+                    onSnapshot(colAprovacoes, snap => {
+                        aprovacoesList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                            .sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
+                        atualizarBadgesGlobais();
+                        if (currentTab === "aprovacoes") renderFilaAprovacoes();
+                    }, () => {});
+
+                    onSnapshot(colInventarios, snap => {
+                        inventariosList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                            .sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
+                        atualizarBadgesGlobais();
+                        if (currentTab === "inventario") renderTelaInventario();
+                    }, () => {});
+
+                    onSnapshot(refLayout3d, snap => {
+                        if (snap.exists()) {
+                            const d = snap.data() || {};
+                            if (Array.isArray(d.estantes) && d.estantes.length) {
+                                layout3dEstantes = d.estantes;
+                                layout3dCarregadoCloud = true;
+                            }
+                            if (Array.isArray(d.estruturas)) {
+                                layout3dEstruturas = d.estruturas;
+                                layout3dCarregadoCloud = true;
+                            }
+                            marcarCacheMetricas3dDirty();
+                            if (currentTab === "mapa3d") iniciarOuAtualizarMapa3d();
+                        }
+                        marcarStreamNuvemPronto("layout3d");
+                    }, () => marcarStreamNuvemPronto("layout3d"));
+
+                    onSnapshot(refAreasOficiais, snap => {
+                        if (snap.exists() && Array.isArray(snap.data()?.lista) && snap.data().lista.length) {
+                            AREAS_OFICIAIS = snap.data().lista.map(x => String(x || "").trim()).filter(Boolean);
+                            popularSelectsAreas();
+                            renderLegendaMapa3d();
+                            if (typeof renderAreasAdminMaster === "function" && currentTab === "admin") renderAreasAdminMaster();
+                        }
+                    }, () => {});
+
+                    onSnapshot(refFamiliasManutencao, snap => {
+                        if (snap.exists() && Array.isArray(snap.data()?.lista) && snap.data().lista.length) {
+                            FAMILIAS_MANUTENCAO = new Set(snap.data().lista.map(x => String(x || "").trim().toUpperCase()).filter(Boolean));
+                            popularFiltroFamiliasSankhya();
+                            if (currentTab === "sankhya") renderTabelaSankhya();
+                            if (typeof renderFamiliasManutencaoAdminMaster === "function" && currentTab === "admin") renderFamiliasManutencaoAdminMaster();
+                        }
+                    }, () => {});
+
+                    onSnapshot(refQrConfig, snap => {
+                        if (snap.exists()) {
+                            qrLabelConfig = normalizarQrConfig(snap.data());
+                            try { localStorage.setItem("cepera_alm_qr_cfg_v1", JSON.stringify(qrLabelConfig)); } catch (_) {}
+                            if (typeof renderResumoQrStudioAdmin === "function" && currentTab === "admin") renderResumoQrStudioAdmin();
+                        }
+                    }, () => {});
+
+                    onSnapshot(refQrLayoutColetivas, snap => {
+                        if (snap.exists()) {
+                            qrColetivasCfg = normalizarQrColetivasCfg(snap.data());
+                            if (typeof renderResumoQrStudioColetivasAdmin === "function" && currentTab === "admin") renderResumoQrStudioColetivasAdmin();
+                        }
+                    }, () => {});
+
+                    onSnapshot(refNotifAlm, snap => {
+                        if (snap.exists()) {
+                            const d = snap.data() || {};
+                            const mergedRegras = {};
+                            Object.entries(REGRAS_NOTIF_ALM_DEFAULTS).forEach(([k, def]) => {
+                                mergedRegras[k] = { ...def, ...(d.regras?.[k] || {}) };
+                            });
+                            notifAlmCfg = {
+                                webhook_custom: d.webhook_custom || "",
+                                fallback_email: d.fallback_email || "pcm@cepera.com.br",
+                                regras: mergedRegras,
+                                ultimos_disparos_horario: d.ultimos_disparos_horario || {},
+                                historico: Array.isArray(d.historico) ? d.historico : []
+                            };
+                            if (currentTab === "admin") renderCentralNotifAlm();
+                        }
+                    }, () => {});
+
+                    onSnapshot(refCentralNotifGlobal, snap => {
+                        if (snap.exists() && snap.data()?.webhookUrl) {
+                            globalWebhookCentralUrl = String(snap.data().webhookUrl).trim();
+                            if (currentTab === "admin") renderCentralNotifAlm();
+                        }
+                    }, () => {});
+
+                    onSnapshot(refAgendaNotifCompat, snap => {
+                        if (snap.exists() && snap.data()?.webhookUrl) {
+                            globalWebhookAgendaUrl = String(snap.data().webhookUrl).trim();
+                            if (currentTab === "admin") renderCentralNotifAlm();
+                        }
+                    }, () => {});
+
+                    onSnapshot(refMasterCfg, snap => {
+                        if (snap.exists() && snap.data()?.hash) customMasterHash = String(snap.data().hash);
+                    }, () => {});
+
+                    onSnapshot(refCatalogoMeta, snap => {
+                        if (snap.exists()) {
+                            const metaCloud = snap.data();
+                            if (metaCloud?.versao && (sankhyaMeta?.versao !== metaCloud.versao || !sankhyaCatalogo.length)) {
+                                carregarCatalogoSankhyaInteligente(true);
+                            }
+                        }
+                    }, () => {});
+                } catch (_) {}
+            }
+
+            // WAVE 1 (PRIORIDADE MÁXIMA): Estoque + Governança para abrir instantaneamente sem congestionar conexões
+            try {
                 onSnapshot(refGovernanca, snap => {
                     if (snap.exists()) {
                         const d = snap.data() || {};
@@ -14731,21 +14844,6 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     }
                     marcarStreamNuvemPronto("governanca");
                 }, () => marcarStreamNuvemPronto("governanca"));
-
-                onSnapshot(colLinhas, snap => {
-                    linhasArvore = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                    popularSelectsArvore();
-                    if (currentTab === "movs" && movsSubTab === "sobressalentes") renderSobressalentesMaquina();
-                    marcarStreamNuvemPronto("linhas");
-                }, () => marcarStreamNuvemPronto("linhas"));
-
-                onSnapshot(colFunc, snap => {
-                    funcionariosList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                    popularDatalists();
-                    atualizarUIUsuarioPermissoes();
-                    if (currentTab === "admin") renderMatrizPermissoesAlm();
-                    marcarStreamNuvemPronto("func");
-                }, () => marcarStreamNuvemPronto("func"));
 
                 onSnapshot(colEstoque, snap => {
                     setSyncBadge(true);
@@ -14775,85 +14873,8 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     if (btn) { btn.hidden = false; btn.classList.remove("hidden"); }
                 });
 
-                onSnapshot(colPedidos, snap => {
-                    pedidosList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                        .sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
-                    atualizarBadgesGlobais();
-                    if (currentTab === "fila" || currentTab === "pedido" || currentTab === "estoque") renderAbaAtual();
-                    marcarStreamNuvemPronto("pedidos");
-                }, () => marcarStreamNuvemPronto("pedidos"));
-
-                onSnapshot(colMovs, snap => {
-                    movsList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                        .sort((a, b) => String(b.data_mov || b.criado_em || "").localeCompare(String(a.data_mov || a.criado_em || "")));
-                    marcarCacheMetricas3dDirty();
-                    if (currentTab === "movs") renderAbaAtual();
-                    else if (currentTab === "mapa3d") renderMapa3dFrame(performance.now());
-                    marcarStreamNuvemPronto("movs");
-                }, () => marcarStreamNuvemPronto("movs"));
-
-                onSnapshot(colScs, snap => {
-                    scsList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                        .sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
-                    atualizarBadgesGlobais();
-                    if (currentTab === "compras" || currentTab === "aprovacoes") renderAbaAtual();
-                    marcarStreamNuvemPronto("scs");
-                }, () => marcarStreamNuvemPronto("scs"));
-
-                onSnapshot(colFerrColetivas, snap => {
-                    ferrColetivasList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                        .sort((a, b) => String(a.codigo || "").localeCompare(String(b.codigo || ""), "pt-BR"));
-                    const bdgFc = document.getElementById("badgeTabColetivas");
-                    if (bdgFc) bdgFc.textContent = String(ferrColetivasList.filter(f => f.status === "EM_USO").length);
-                    if (currentTab === "coletivas") renderFerramentasColetivas();
-                }, () => {});
-
-                onSnapshot(refAreasOficiais, snap => {
-                    if (snap.exists() && Array.isArray(snap.data()?.lista) && snap.data().lista.length) {
-                        AREAS_OFICIAIS = snap.data().lista.map(x => String(x || "").trim()).filter(Boolean);
-                        popularSelectsAreas();
-                        renderLegendaMapa3d();
-                        if (typeof renderAreasAdminMaster === "function" && currentTab === "admin") renderAreasAdminMaster();
-                    }
-                }, () => {});
-
-                onSnapshot(refFamiliasManutencao, snap => {
-                    if (snap.exists() && Array.isArray(snap.data()?.lista) && snap.data().lista.length) {
-                        FAMILIAS_MANUTENCAO = new Set(snap.data().lista.map(x => String(x || "").trim().toUpperCase()).filter(Boolean));
-                        popularFiltroFamiliasSankhya();
-                        if (currentTab === "sankhya") renderTabelaSankhya();
-                        if (typeof renderFamiliasManutencaoAdminMaster === "function" && currentTab === "admin") renderFamiliasManutencaoAdminMaster();
-                    }
-                }, () => {});
-
-                onSnapshot(refQrConfig, snap => {
-                    if (snap.exists()) {
-                        qrLabelConfig = normalizarQrConfig(snap.data());
-                        try { localStorage.setItem("cepera_alm_qr_cfg_v1", JSON.stringify(qrLabelConfig)); } catch (_) {}
-                        if (typeof renderResumoQrStudioAdmin === "function" && currentTab === "admin") renderResumoQrStudioAdmin();
-                    }
-                }, () => {});
-
-                onSnapshot(refQrLayoutColetivas, snap => {
-                    if (snap.exists()) {
-                        qrColetivasCfg = normalizarQrColetivasCfg(snap.data());
-                        if (typeof renderResumoQrStudioColetivasAdmin === "function" && currentTab === "admin") renderResumoQrStudioColetivasAdmin();
-                    }
-                }, () => {});
-
-                onSnapshot(colAprovacoes, snap => {
-                    aprovacoesList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                        .sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
-                    atualizarBadgesGlobais();
-                    if (currentTab === "aprovacoes") renderFilaAprovacoes();
-                }, () => {});
-
-                onSnapshot(colInventarios, snap => {
-                    inventariosList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                        .sort((a, b) => String(b.criado_em || "").localeCompare(String(a.criado_em || "")));
-                    atualizarBadgesGlobais();
-                    if (currentTab === "inventario") renderTelaInventario();
-                }, () => {});
+                // Garante Wave 2 mesmo se o estoque demorar um pouco mais
+                setTimeout(iniciarListenersSecundariosWave2, 1800);
             } catch (_) {
                 setSyncBadge(false);
             }
