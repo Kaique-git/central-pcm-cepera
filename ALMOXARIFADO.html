@@ -2262,7 +2262,14 @@
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
-                        <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Nº S.C. Sankhya *</label>
+                        <div class="flex items-center justify-between gap-1 mb-1">
+                            <label id="scNovaTipoDocLabel" for="scNovaNumero" class="text-[10px] font-extrabold uppercase text-slate-500 truncate">Nº S.C. Sankhya *</label>
+                            <div class="inline-flex items-center rounded-lg bg-slate-100 p-0.5 border border-slate-200 shrink-0" title="Alternar entre S.C. Sankhya e Pedido de Compra">
+                                <button type="button" id="btnScTipoSC" onclick="setTipoDocNovaSc('SC')" class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-slate-900 text-white transition">S.C.</button>
+                                <button type="button" id="btnScTipoPC" onclick="setTipoDocNovaSc('PC')" class="px-1.5 py-0.5 rounded-md text-[9px] font-black text-slate-500 hover:text-slate-800 transition">P.C.</button>
+                            </div>
+                        </div>
+                        <input type="hidden" id="scNovaTipoDoc" value="SC">
                         <input id="scNovaNumero" type="text" required placeholder="Ex: 78450" class="input-clean py-2 text-xs font-mono font-black">
                     </div>
                     <div>
@@ -7742,7 +7749,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="space-y-1 min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black font-mono bg-slate-900 text-white">S.C. ${escapeHtml(sc.sc_sankhya || "S/N")}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black font-mono ${sc.tipo_documento === "PC" ? "bg-indigo-900 text-white" : "bg-slate-900 text-white"}">${sc.tipo_documento === "PC" ? "P.C." : "S.C."} ${escapeHtml(sc.sc_sankhya || "S/N")}</span>
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${sb.cls}">${sb.lbl}</span>
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${urgBadge[sc.urgencia || "NORMAL"] || urgBadge.NORMAL}">${escapeHtml(sc.urgencia || "NORMAL")}</span>
                                 ${aberta ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold ${atras ? "bg-rose-100 text-rose-800 border border-rose-200" : (dias > 7 ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-600")}">${dias} dia(s) em aberto${atras ? " • ATRASADA" : ""}</span>` : ""}
@@ -7786,8 +7793,27 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             }).join("");
         };
 
+        window.setTipoDocNovaSc = (tipo = "SC") => {
+            const ehPc = tipo === "PC";
+            const hid = document.getElementById("scNovaTipoDoc");
+            if (hid) hid.value = ehPc ? "PC" : "SC";
+            const lbl = document.getElementById("scNovaTipoDocLabel");
+            if (lbl) lbl.textContent = ehPc ? "Nº Pedido de Compra *" : "Nº S.C. Sankhya *";
+            const inp = document.getElementById("scNovaNumero");
+            if (inp) inp.placeholder = ehPc ? "Ex: PC 12345" : "Ex: 78450";
+            const bSc = document.getElementById("btnScTipoSC");
+            const bPc = document.getElementById("btnScTipoPC");
+            if (bSc) bSc.className = !ehPc
+                ? "px-1.5 py-0.5 rounded-md text-[9px] font-black bg-slate-900 text-white transition"
+                : "px-1.5 py-0.5 rounded-md text-[9px] font-black text-slate-500 hover:text-slate-800 transition";
+            if (bPc) bPc.className = ehPc
+                ? "px-1.5 py-0.5 rounded-md text-[9px] font-black bg-indigo-700 text-white transition"
+                : "px-1.5 py-0.5 rounded-md text-[9px] font-black text-slate-500 hover:text-indigo-800 transition";
+        };
+
         window.abrirModalNovaSc = (presetCod = "", presetQtd = "") => {
             if (!temPermissaoAlm("entrada_sc")) { showToast("Sem permissão para abrir Solicitações de Compra.", "error"); return; }
+            window.setTipoDocNovaSc("SC");
             document.getElementById("scNovaBuscaPeca").value = "";
             document.getElementById("scNovaNumero").value = "";
             document.getElementById("scNovaQtd").value = presetQtd ? String(presetQtd) : "";
@@ -7805,8 +7831,8 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             const av = document.getElementById("scNovaAvisoGovernanca");
             if (av) {
                 av.textContent = isAdm
-                    ? "Como Admin/PCM, esta S.C. já nasce validada pelo PCM em status Em Compra (aguardando ciência do Almoxarifado)."
-                    : "S.C. registrada pelo Almoxarifado entra em Aguardando Validação PCM para comprovação conjunta na aba Aprovações.";
+                    ? "Como Admin/PCM, esta S.C. / Pedido de Compra já nasce validado pelo PCM em status Em Compra (aguardando ciência do Almoxarifado)."
+                    : "S.C. / Pedido de Compra registrado pelo Almoxarifado entra em Aguardando Validação PCM para comprovação conjunta na aba Aprovações.";
             }
             window.atualizarPreviewNovaSc();
             abrirModalAlm("modalNovaSc");
@@ -7840,8 +7866,10 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             const est = estoqueByCode.get(cod);
             const sank = !est ? sankhyaCatalogo.find(s => s.codigo === cod) : null;
             const titulo = est?.titulo || sank?.titulo || rawPeca.trim();
-            if (!cod || !titulo) { showToast("Selecione uma peça válida para a S.C.", "error"); return; }
+            if (!cod || !titulo) { showToast("Selecione uma peça válida para o registro.", "error"); return; }
 
+            const tipoDoc = document.getElementById("scNovaTipoDoc")?.value === "PC" ? "PC" : "SC";
+            const prefDoc = tipoDoc === "PC" ? "P.C." : "S.C.";
             const scNum = (document.getElementById("scNovaNumero").value || "").trim();
             const qtd = Math.max(0.01, Number(document.getElementById("scNovaQtd").value || 0));
             const urg = document.getElementById("scNovaUrgencia").value || "NORMAL";
@@ -7858,6 +7886,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 id: scId,
                 codigo: cod,
                 titulo,
+                tipo_documento: tipoDoc,
                 sc_sankhya: scNum,
                 qtd_solicitada: qtd,
                 qtd_recebida: 0,
@@ -7886,6 +7915,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     id: apId,
                     tipo: "VALIDACAO_SC",
                     sc_id: scId,
+                    tipo_documento: tipoDoc,
                     sc_sankhya: scNum,
                     codigo: cod,
                     titulo,
@@ -7906,7 +7936,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             fecharModalAlm("modalNovaSc");
             atualizarBadgesGlobais();
             renderAbaAtual();
-            showToast(`S.C. ${scNum} registrada com sucesso!`, "success");
+            showToast(`${prefDoc} ${scNum} registrada com sucesso!`, "success");
         };
 
         window.validarScConjunta = async (scId, papel) => {
@@ -7950,8 +7980,9 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             document.getElementById("entScNf").value = "";
             document.getElementById("entScFornecedor").value = sc.fornecedor || "";
             document.getElementById("entScObs").value = "";
+            const prefDocSc = sc.tipo_documento === "PC" ? "P.C." : "S.C.";
             document.getElementById("entScResumoBox").innerHTML = `
-                <div class="font-black text-slate-900">S.C. ${escapeHtml(sc.sc_sankhya || "S/N")} • ${escapeHtml(sc.titulo)}</div>
+                <div class="font-black text-slate-900">${prefDocSc} ${escapeHtml(sc.sc_sankhya || "S/N")} • ${escapeHtml(sc.titulo)}</div>
                 <div class="text-[11px] font-semibold text-slate-600">Cód. <strong class="font-mono">${escapeHtml(sc.codigo)}</strong> • Solicitado: <strong>${sc.qtd_solicitada}</strong> • Já recebido: <strong>${sc.qtd_recebida || 0}</strong> • Restante: <strong class="text-amber-800">${rest}</strong></div>`;
             abrirModalAlm("modalEntradaSc");
         };
@@ -8006,6 +8037,8 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 try { await setDoc(doc(colEstoque, novoEst.codigo), novoEst); } catch (_) {}
             }
 
+            const prefDocMov = sc.tipo_documento === "PC" ? "P.C." : "S.C.";
+            const prefCodMov = sc.tipo_documento === "PC" ? "PC" : "SC";
             const movId = `mov_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
             const movDoc = {
                 id: movId,
@@ -8017,15 +8050,16 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 saldo_antes: saldoAntes,
                 saldo_depois: saldoDepois,
                 sc_sankhya: sc.sc_sankhya || "",
+                tipo_documento: sc.tipo_documento || "SC",
                 nf_numero: nf,
                 fornecedor: forn,
-                os_numero: `SC ${sc.sc_sankhya || ""}`.trim(),
+                os_numero: `${prefCodMov} ${sc.sc_sankhya || ""}`.trim(),
                 setor: "ALMOXARIFADO",
                 maquina: forn || "Recebimento de Compras",
                 retirante_tipo: "INTERNO",
                 retirante_nome: forn || autor,
                 almoxarife_nome: autor,
-                justificativa: obs || `Entrada S.C. ${sc.sc_sankhya} (NF ${nf})`,
+                justificativa: obs || `Entrada ${prefDocMov} ${sc.sc_sankhya} (NF ${nf})`,
                 mes_key: getMesKey(agora),
                 data_mov: agora,
                 criado_em: agora
@@ -8342,7 +8376,8 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     const paraStr = a.para_sob_dem ? "Sob Demanda" : `Mín ${a.para_min} / Máx ${a.para_max}`;
                     detalheHtml = `<div class="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 font-mono text-[11px] font-bold text-indigo-950">De: ${deStr} → Para: <span class="text-emerald-800 font-black">${paraStr}</span></div>`;
                 } else if (a.tipo === "VALIDACAO_SC") {
-                    detalheHtml = `<div class="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-[11px] font-bold text-amber-950">S.C. Sankhya: <span class="font-mono font-black">${escapeHtml(a.sc_sankhya || "—")}</span> • Qtd: <span class="font-mono font-black">${a.quantidade || 0}</span>${a.fornecedor ? ` • Fornecedor: ${escapeHtml(a.fornecedor)}` : ""}</div>`;
+                    const docLbl = a.tipo_documento === "PC" ? "Pedido de Compra" : "S.C. Sankhya";
+                    detalheHtml = `<div class="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-[11px] font-bold text-amber-950">${docLbl}: <span class="font-mono font-black">${escapeHtml(a.sc_sankhya || "—")}</span> • Qtd: <span class="font-mono font-black">${a.quantidade || 0}</span>${a.fornecedor ? ` • Fornecedor: ${escapeHtml(a.fornecedor)}` : ""}</div>`;
                 } else {
                     const est = estoqueByCode.get(a.codigo);
                     detalheHtml = est
@@ -8642,9 +8677,12 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
         function notificarScEmailAlm(scDoc) {
             const r = notifAlmCfg?.regras?.sc_compras;
             if (!r?.ativo) return;
-            const assunto = `[Almoxarifado • Nova S.C. ${scDoc.sc_sankhya}] ${scDoc.codigo} — ${scDoc.titulo}`;
-            const corpoTexto = `Nova S.C. ${scDoc.sc_sankhya} aberta por ${scDoc.criado_por} para ${scDoc.qtd_solicitada}x ${scDoc.codigo} (${scDoc.titulo}). Status: ${scDoc.status}.`;
-            const html = montarHtmlEmailCeperaAlm(`Nova S.C. Registrada — ${scDoc.sc_sankhya}`, "Controle de Compras & Validação Conjunta PCM/Almoxarifado", `
+            const ehPc = scDoc.tipo_documento === "PC";
+            const docCurto = ehPc ? "Pedido de Compra" : "S.C.";
+            const assunto = `[Almoxarifado • ${ehPc ? "Novo Pedido de Compra" : "Nova S.C."} ${scDoc.sc_sankhya}] ${scDoc.codigo} — ${scDoc.titulo}`;
+            const corpoTexto = `${ehPc ? "Novo Pedido de Compra" : "Nova S.C."} ${scDoc.sc_sankhya} aberto por ${scDoc.criado_por} para ${scDoc.qtd_solicitada}x ${scDoc.codigo} (${scDoc.titulo}). Status: ${scDoc.status}.`;
+            const html = montarHtmlEmailCeperaAlm(`${ehPc ? "Novo Pedido de Compra Registrado" : "Nova S.C. Registrada"} — ${scDoc.sc_sankhya}`, "Controle de Compras & Validação Conjunta PCM/Almoxarifado", `
+                <p><strong>Documento:</strong> ${docCurto} ${escapeHtml(scDoc.sc_sankhya || "—")}</p>
                 <p><strong>Peça:</strong> ${escapeHtml(scDoc.codigo)} — ${escapeHtml(scDoc.titulo)}</p>
                 <p><strong>Quantidade:</strong> ${scDoc.qtd_solicitada} • <strong>Urgência:</strong> ${escapeHtml(scDoc.urgencia || "NORMAL")} • <strong>Status:</strong> ${escapeHtml(scDoc.status)}</p>
                 <p><strong>Fornecedor:</strong> ${escapeHtml(scDoc.fornecedor || "Não informado")} • <strong>Previsão:</strong> ${escapeHtml(scDoc.previsao_entrega || "Não informada")}</p>
