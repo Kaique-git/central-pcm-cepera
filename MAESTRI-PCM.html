@@ -14550,6 +14550,136 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
         // EDITOR DE ISHIKAWA (6M), 5 PORQUÊS & ANÁLISES COMPLEMENTARES (GRILL-ME IA / GEMINI / MANUAL)
         // =========================================================================
         const ISHIKAWA_CHAVES_ORDEM = ["MAQUINA", "MAO_DE_OBRA", "MATERIAL", "METODO", "MEDICAO", "MEIO_AMBIENTE"];
+        const ishikawaModoVisualMap = new Map(); // estudoId -> "cards" | "peixe"
+
+        window.alternarModoIshikawaAqf = (estudoId, modo) => {
+            ishikawaModoVisualMap.set(estudoId, modo === "peixe" ? "peixe" : "cards");
+            renderCacadorView();
+        };
+
+        function quebrarTextoSvgIshikawa(texto, maxChars = 34, maxLinhas = 8) {
+            const limpo = String(texto || "Sem evidências informadas.").replace(/\s+/g, " ").trim();
+            if (!limpo) return ["Sem evidências informadas."];
+            const palavras = limpo.split(" ");
+            const linhas = [];
+            let atual = "";
+            for (const p of palavras) {
+                const cand = atual ? `${atual} ${p}` : p;
+                if (cand.length <= maxChars) {
+                    atual = cand;
+                } else {
+                    if (atual) linhas.push(atual);
+                    atual = p.length > maxChars ? `${p.slice(0, maxChars - 1)}…` : p;
+                    if (linhas.length >= maxLinhas) break;
+                }
+            }
+            if (atual && linhas.length < maxLinhas) linhas.push(atual);
+            if (linhas.length === maxLinhas && palavras.join(" ").length > linhas.join(" ").length + 2) {
+                linhas[maxLinhas - 1] = `${linhas[maxLinhas - 1].replace(/[.,;:\s]+$/, "").slice(0, maxChars - 1)}…`;
+            }
+            return linhas;
+        }
+
+        function renderIshikawaPeixeSvg(ish, efeitoTexto = "", ativoNome = "") {
+            const src = ish || {};
+            const efeito = String(efeitoTexto || ativoNome || "Falha / Quebra em Análise").trim();
+            const ativoShort = String(ativoNome || "").trim();
+            const efeitoLinhas = quebrarTextoSvgIshikawa(efeito, 20, 5);
+            const ativoLinhas = ativoShort && normKey(ativoShort) !== normKey(efeito) ? quebrarTextoSvgIshikawa(ativoShort, 22, 2) : [];
+
+            const topSlots = [
+                { key: "MAO_DE_OBRA", label: "MÃO DE OBRA", x: 94, spineX: 292, cor: "#0284c7", bg: "#f0f9ff", border: "#bae6fd" },
+                { key: "METODO", label: "MÉTODO", x: 356, spineX: 554, cor: "#4f46e5", bg: "#eef2ff", border: "#c7d2fe" },
+                { key: "MAQUINA", label: "MÁQUINA", x: 618, spineX: 816, cor: "#e11d48", bg: "#fff1f2", border: "#fecdd3" }
+            ];
+            const botSlots = [
+                { key: "MEIO_AMBIENTE", label: "MEIO AMBIENTE", x: 94, spineX: 292, cor: "#059669", bg: "#ecfdf5", border: "#a7f3d0" },
+                { key: "MATERIAL", label: "MATERIAL", x: 356, spineX: 554, cor: "#d97706", bg: "#fffbeb", border: "#fde68a" },
+                { key: "MEDICAO", label: "MEDIÇÃO", x: 618, spineX: 816, cor: "#7c3aed", bg: "#f5f3ff", border: "#ddd6fe" }
+            ];
+
+            const renderBloco = (slot, isTop) => {
+                const boxW = 246;
+                const boxH = 198;
+                const boxY = isTop ? 18 : 364;
+                const ribStartX = slot.x + 188;
+                const ribStartY = isTop ? (boxY + boxH) : boxY;
+                const ribEndX = slot.spineX;
+                const ribEndY = 290;
+                // Duas espinhas secundárias sutis ao longo da costela diagonal
+                const mx1 = ribStartX + (ribEndX - ribStartX) * 0.38;
+                const my1 = ribStartY + (ribEndY - ribStartY) * 0.38;
+                const mx2 = ribStartX + (ribEndX - ribStartX) * 0.7;
+                const my2 = ribStartY + (ribEndY - ribStartY) * 0.7;
+                const linhas = quebrarTextoSvgIshikawa(src[slot.key] || "Sem evidências informadas.", 35, 9);
+                const tspans = linhas.map((ln, idx) =>
+                    `<tspan x="${slot.x + 12}" dy="${idx === 0 ? 0 : 16}">${escapeHtml(ln)}</tspan>`
+                ).join("");
+                return `
+                    <g>
+                        <line x1="${ribStartX}" y1="${ribStartY}" x2="${ribEndX}" y2="${ribEndY}" stroke="${slot.cor}" stroke-width="3.2" stroke-linecap="round"/>
+                        <line x1="${mx1 - 24}" y1="${my1}" x2="${mx1}" y2="${my1}" stroke="${slot.cor}" stroke-width="1.6" stroke-opacity="0.55" stroke-linecap="round"/>
+                        <line x1="${mx2 - 18}" y1="${my2}" x2="${mx2}" y2="${my2}" stroke="${slot.cor}" stroke-width="1.6" stroke-opacity="0.55" stroke-linecap="round"/>
+                        <circle cx="${ribEndX}" cy="${ribEndY}" r="5.5" fill="${slot.cor}" stroke="#ffffff" stroke-width="2"/>
+                        <rect x="${slot.x}" y="${boxY}" width="${boxW}" height="${boxH}" rx="12" fill="#ffffff" stroke="${slot.border}" stroke-width="1.8"/>
+                        <path d="M ${slot.x} ${boxY + 12} Q ${slot.x} ${boxY} ${slot.x + 12} ${boxY} L ${slot.x + boxW - 12} ${boxY} Q ${slot.x + boxW} ${boxY} ${slot.x + boxW} ${boxY + 12} L ${slot.x + boxW} ${boxY + 28} L ${slot.x} ${boxY + 28} Z" fill="${slot.bg}"/>
+                        <line x1="${slot.x}" y1="${boxY + 28}" x2="${slot.x + boxW}" y2="${boxY + 28}" stroke="${slot.border}" stroke-width="1"/>
+                        <circle cx="${slot.x + 14}" cy="${boxY + 14}" r="4" fill="${slot.cor}"/>
+                        <text x="${slot.x + 24}" y="${boxY + 18}" font-family="'Segoe UI',Arial,sans-serif" font-size="11" font-weight="800" fill="${slot.cor}" letter-spacing="0.5">${escapeHtml(slot.label)}</text>
+                        <text x="${slot.x + 12}" y="${boxY + 46}" font-family="'Segoe UI',Arial,sans-serif" font-size="11.5" font-weight="600" fill="#334155">${tspans}</text>
+                    </g>`;
+            };
+
+            const efeitoTspans = efeitoLinhas.map((ln, idx) =>
+                `<tspan x="975" dy="${idx === 0 ? 0 : 15}">${escapeHtml(ln)}</tspan>`
+            ).join("");
+            const ativoTspans = ativoLinhas.map((ln, idx) =>
+                `<tspan x="975" dy="${idx === 0 ? 0 : 13}">${escapeHtml(ln)}</tspan>`
+            ).join("");
+            const yEfeitoStart = ativoLinhas.length ? 292 : 272;
+
+            return `
+                <svg viewBox="0 0 1120 580" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;background:#f8fafc;border-radius:14px;border:1px solid #e2e8f0;">
+                    <defs>
+                        <linearGradient id="ishTailGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#1e293b"/>
+                            <stop offset="100%" stop-color="#0f172a"/>
+                        </linearGradient>
+                        <linearGradient id="ishHeadGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#0f172a"/>
+                            <stop offset="100%" stop-color="#1e293b"/>
+                        </linearGradient>
+                    </defs>
+
+                    <!-- CAUDA DO PEIXE -->
+                    <path d="M 86 290 L 18 222 Q 44 290 18 358 Z" fill="url(#ishTailGrad)"/>
+                    <line x1="34" y1="252" x2="72" y2="286" stroke="#38bdf8" stroke-width="1.4" stroke-opacity="0.45" stroke-linecap="round"/>
+                    <line x1="30" y1="290" x2="72" y2="290" stroke="#38bdf8" stroke-width="1.4" stroke-opacity="0.45" stroke-linecap="round"/>
+                    <line x1="34" y1="328" x2="72" y2="294" stroke="#38bdf8" stroke-width="1.4" stroke-opacity="0.45" stroke-linecap="round"/>
+
+                    <!-- ESPINHA DORSAL PRINCIPAL -->
+                    <line x1="80" y1="290" x2="876" y2="290" stroke="#0f172a" stroke-width="6" stroke-linecap="round"/>
+                    <polygon points="884,290 866,279 866,301" fill="#0f172a"/>
+
+                    <!-- COSTELAS SUPERIORES E INFERIORES (6M) -->
+                    ${topSlots.map(s => renderBloco(s, true)).join("")}
+                    ${botSlots.map(s => renderBloco(s, false)).join("")}
+
+                    <!-- CABEÇA DO PEIXE (EFEITO / PROBLEMA) -->
+                    <path d="M 886 192 C 982 186, 1084 224, 1106 290 C 1084 356, 982 394, 886 388 Q 868 290 886 192 Z" fill="url(#ishHeadGrad)" stroke="#334155" stroke-width="2"/>
+                    <path d="M 902 214 Q 888 290 902 366" fill="none" stroke="#38bdf8" stroke-width="2" stroke-opacity="0.35" stroke-linecap="round"/>
+                    <!-- OLHO DO PEIXE -->
+                    <circle cx="1064" cy="252" r="8.5" fill="#ffffff"/>
+                    <circle cx="1066" cy="252" r="4.5" fill="#0f172a"/>
+                    <circle cx="1068" cy="250" r="1.6" fill="#ffffff"/>
+
+                    <!-- TEXTO DO EFEITO DENTRO DA CABEÇA -->
+                    <text x="975" y="232" text-anchor="middle" font-family="'Segoe UI',Arial,sans-serif" font-size="9.5" font-weight="800" fill="#38bdf8" letter-spacing="0.8">EFEITO / PROBLEMA</text>
+                    ${ativoLinhas.length ? `<text x="975" y="252" text-anchor="middle" font-family="'Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="800" fill="#cbd5e1">${ativoTspans}</text>` : ""}
+                    <text x="975" y="${yEfeitoStart}" text-anchor="middle" font-family="'Segoe UI',Arial,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff">${efeitoTspans}</text>
+                </svg>`;
+        }
+
         let analiseAqfEditorState = {
             estudoId: "",
             modo: "editar_principal",
@@ -16432,24 +16562,38 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     <div id="aqfSubPainel_${est.id}_analise" ${subAtiva !== "analise" ? "hidden" : ""} class="${subAtiva !== "analise" ? "hidden " : ""}space-y-4">
                     <!-- SEÇÕES 2 E 3: ISHIKAWA 6M + 5 PORQUÊS -->
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                        ${(() => {
+                            const modoIsh = ishikawaModoVisualMap.get(est.id) || "cards";
+                            const ehPeixe = modoIsh === "peixe";
+                            const efeitoIsh = pqs.falha_dominante || rae.clarificacao_fenomeno?.fenomeno || est.ativo;
+                            return `
+                        <div class="${ehPeixe ? "lg:col-span-2 " : ""}p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div class="space-y-0.5">
                                     <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-800">2. Diagrama de Ishikawa (6M)</div>
                                     ${revIshTxt ? `<div class="text-[10px] font-bold text-indigo-700">${escapeHtml(revIshTxt)}</div>` : ""}
                                 </div>
-                                ${podeEditarAnalise
-                                    ? `<button type="button" onclick="abrirModalEditarAnalisePrincipalAqf('${est.id}', 'ishikawa')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold shadow-2xs" title="Editar Diagrama de Ishikawa (6M)">${SVG_ICO.edit}<span>Editar Ishikawa</span></button>`
-                                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600 text-[9px] font-extrabold uppercase" title="Bloqueado após aprovação de todos os signatários">${SVG_ICO.lock}<span>Aprovado</span></span>`}
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <div class="inline-flex items-center p-0.5 rounded-xl bg-slate-200/80 border border-slate-300/70" title="Alternar visualização (também aplicada na impressão PDF / A4)">
+                                        <button type="button" onclick="alternarModoIshikawaAqf('${est.id}', 'cards')" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition ${!ehPeixe ? "bg-white text-slate-900 shadow-2xs" : "text-slate-600 hover:text-slate-900"}">Cards (6M)</button>
+                                        <button type="button" onclick="alternarModoIshikawaAqf('${est.id}', 'peixe')" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition ${ehPeixe ? "bg-indigo-600 text-white shadow-2xs" : "text-slate-600 hover:text-indigo-800"}">Espinha de Peixe</button>
+                                    </div>
+                                    ${podeEditarAnalise
+                                        ? `<button type="button" onclick="abrirModalEditarAnalisePrincipalAqf('${est.id}', 'ishikawa')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white hover:bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold shadow-2xs" title="Editar Diagrama de Ishikawa (6M)">${SVG_ICO.edit}<span>Editar Ishikawa</span></button>`
+                                        : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-600 text-[9px] font-extrabold uppercase" title="Bloqueado após aprovação de todos os signatários">${SVG_ICO.lock}<span>Aprovado</span></span>`}
+                                </div>
                             </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                                ${Object.entries(ish).map(([k, txt]) => `
-                                    <div class="p-2.5 rounded-xl bg-white border border-slate-200">
-                                        <div class="text-[10px] font-extrabold uppercase text-sky-700">${escapeHtml(ishLabels[k] || k)}</div>
-                                        <div class="text-[11px] font-semibold text-slate-700 mt-0.5 leading-snug">${escapeHtml(txt)}</div>
-                                    </div>`).join("")}
-                            </div>
-                        </div>
+                            ${ehPeixe
+                                ? `<div class="overflow-x-auto pt-1">${renderIshikawaPeixeSvg(ish, efeitoIsh, est.ativo)}</div>`
+                                : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                    ${Object.entries(ish).map(([k, txt]) => `
+                                        <div class="p-2.5 rounded-xl bg-white border border-slate-200">
+                                            <div class="text-[10px] font-extrabold uppercase text-sky-700">${escapeHtml(ishLabels[k] || k)}</div>
+                                            <div class="text-[11px] font-semibold text-slate-700 mt-0.5 leading-snug">${escapeHtml(txt)}</div>
+                                        </div>`).join("")}
+                                </div>`}
+                        </div>`;
+                        })()}
 
                         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -17082,7 +17226,9 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
 
                 <div class="box">
                     <div class="sec-title">2. Diagrama de Ishikawa (6M)${est.ishikawa_editado_por ? ` <span style="font-weight:600;color:#475569;text-transform:none">(Revisado por ${escapeHtml(est.ishikawa_editado_por)})</span>` : ""}</div>
-                    <ul>${Object.entries(ish).map(([k, v]) => `<li><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</li>`).join("")}</ul>
+                    ${(ishikawaModoVisualMap.get(est.id) === "peixe")
+                        ? `<div style="margin-top:6px;">${renderIshikawaPeixeSvg(ish, pqs.falha_dominante || rae.clarificacao_fenomeno?.fenomeno || est.ativo, est.ativo)}</div>`
+                        : `<ul>${Object.entries(ish).map(([k, v]) => `<li><strong>${escapeHtml(k)}:</strong> ${escapeHtml(v)}</li>`).join("")}</ul>`}
                 </div>
 
                 <div class="box">
