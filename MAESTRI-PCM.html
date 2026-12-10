@@ -4302,6 +4302,26 @@ service cloud.firestore {
         }
         window.isOmForaEstudosAqf = isOmForaEstudosAqf;
 
+        const STOP_TOK_ATIVO = new Set(["linha", "maquina", "equipamento", "setor", "geral", "envasadora", "bomba", "tanque", "esteira", "painel", "motor"]);
+        function matchAtivoComDoc(refAtivo, ativoStr, docMod) {
+            if (!docMod) return false;
+            const dMaq = normKey(docMod.maquina || docMod.linha || "");
+            const dEq = normKey(docMod.equipamento || "");
+            const dFull = normKey(`${docMod.maquina || docMod.linha || ""} ${docMod.equipamento || ""} ${docMod.ativo || ""} ${docMod.titulo || ""} ${docMod.conjunto || ""}`);
+            if (!dFull) return false;
+            const rMaq = normKey(refAtivo?.maquina || "");
+            const rEq = normKey(refAtivo?.equipamento || "");
+            if (rMaq && dMaq && (dMaq === rMaq || dMaq.includes(rMaq) || rMaq.includes(dMaq))) {
+                if (!rEq || !dEq || dEq === rEq || dEq.includes(rEq) || rEq.includes(dEq)) return true;
+            }
+            const na = normKey(ativoStr);
+            if (dMaq && dMaq.length >= 4 && na.includes(dMaq)) return true;
+            const sigToks = na.split(" ").filter(w => w.length >= 4 && !STOP_TOK_ATIVO.has(w));
+            if (!sigToks.length) return false;
+            const hits = sigToks.filter(t => dFull.includes(t));
+            return hits.length >= Math.min(2, sigToks.length);
+        }
+
         // ================= EXECUÇÃO DOS 9 NÓS NO NAVEGADOR =================
         function construirItemAuditadoCompleto(omRaw, decisao) {
             const ativoErp = String(omRaw.ativo_erp || omRaw.ativo || "ATIVO GERAL").trim();
@@ -4501,26 +4521,6 @@ service cloud.firestore {
                     }
                 }
             });
-
-            const STOP_TOK_ATIVO = new Set(["linha", "maquina", "equipamento", "setor", "geral", "envasadora", "bomba", "tanque", "esteira", "painel", "motor"]);
-            const matchAtivoComDoc = (refAtivo, ativoStr, docMod) => {
-                if (!docMod) return false;
-                const dMaq = normKey(docMod.maquina || docMod.linha || "");
-                const dEq = normKey(docMod.equipamento || "");
-                const dFull = normKey(`${docMod.maquina || docMod.linha || ""} ${docMod.equipamento || ""} ${docMod.ativo || ""} ${docMod.titulo || ""} ${docMod.conjunto || ""}`);
-                if (!dFull) return false;
-                const rMaq = normKey(refAtivo?.maquina || "");
-                const rEq = normKey(refAtivo?.equipamento || "");
-                if (rMaq && dMaq && (dMaq === rMaq || dMaq.includes(rMaq) || rMaq.includes(dMaq))) {
-                    if (!rEq || !dEq || dEq === rEq || dEq.includes(rEq) || rEq.includes(dEq)) return true;
-                }
-                const na = normKey(ativoStr);
-                if (dMaq && dMaq.length >= 4 && na.includes(dMaq)) return true;
-                const sigToks = na.split(" ").filter(w => w.length >= 4 && !STOP_TOK_ATIVO.has(w));
-                if (!sigToks.length) return false;
-                const hits = sigToks.filter(t => dFull.includes(t));
-                return hits.length >= Math.min(2, sigToks.length);
-            };
 
             const obsSomenteList = obsolEquipList.filter(e => !e.tipoPeca || e.tipoPeca === "Obsolescencia" || e.tipoPeca === "Obsolescência");
 
@@ -13576,7 +13576,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 if (!byAtivo.has(k)) byAtivo.set(k, []);
                 byAtivo.get(k).push(o);
             });
-            const obsSomenteList = obsolEquipList.filter(e => !e.tipo || e.tipo === "equipamento");
+            const obsSomenteList = obsolEquipList.filter(e => !e.tipoPeca || e.tipoPeca === "Obsolescencia" || e.tipoPeca === "Obsolescência");
             return [...byAtivo.entries()].map(([ativo, list]) => {
                 const ref = list[0] || {};
                 const quebras = list.filter(x => x.categoria === "QUEBRA");
