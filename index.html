@@ -2995,7 +2995,7 @@
             }
         }
 
-        window.abrirAppWorkspace = (appId, forceReload = false) => {
+        window.abrirAppWorkspace = (appId, forceReload = false, queryOverride = "") => {
             if (!usuarioLogado) return;
             if (!usuarioPodeAcessarApp(usuarioLogado, appId)) {
                 showToast("Acesso negado pelo controle RBAC para este aplicativo.", "error");
@@ -3026,7 +3026,14 @@
             };
             const frame = document.getElementById('centralAppFrame');
             frame.onload = onFrameLoaded;
-            frame.src = getAppUrlCacheBusted(appObj.file, forceReload);
+            let targetUrl = getAppUrlCacheBusted(appObj.file, forceReload);
+            if (queryOverride && typeof queryOverride === 'string') {
+                const cleanQuery = queryOverride.trim().replace(/^[?&]+/, '');
+                if (cleanQuery) {
+                    targetUrl += (targetUrl.includes('?') ? '&' : '?') + cleanQuery;
+                }
+            }
+            frame.src = targetUrl;
         };
 
         window.recarregarAppWorkspace = () => {
@@ -3693,7 +3700,7 @@
                     return;
                 }
                 try { ev.source?.postMessage?.({ type: 'CEPERA_NAVEGAR_ACK', appId: targetId }, '*'); } catch (_) {}
-                abrirAppWorkspace(targetId, false);
+                abrirAppWorkspace(targetId, false, typeof ev.data.query === 'string' ? ev.data.query : '');
             } else if (ev.data.type === 'CEPERA_APP_SYNC_STATUS') {
                 const frame = document.getElementById('centralAppFrame');
                 if (frame && frame.contentWindow === ev.source && _wsAguardandoSync) {
