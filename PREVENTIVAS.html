@@ -12132,6 +12132,8 @@
                         aplicada: Boolean(m.proposta.aplicada),
                         aplicadaEm: m.proposta.aplicadaEm || "",
                         bloqueadasIgnoradas: Number(m.proposta.bloqueadasIgnoradas || 0),
+                        colisoesEvitadasAuto: Number(m.proposta.colisoesEvitadasAuto || 0),
+                        truncadoRecuperado: Boolean(m.proposta.truncadoRecuperado),
                         acoes: (m.proposta.acoes || []).slice(0, 80)
                     } : null
                 }));
@@ -12213,6 +12215,201 @@
             } catch (_) { return []; }
         }
 
+        function repararJsonTruncadoCeperaPlan(clean) {
+            const startObj = clean.indexOf("{");
+            if (startObj < 0) return null;
+            const src = clean.slice(startObj);
+
+            const pularEspacos = (str, i) => {
+                while (i < str.length && /\s/.test(str[i])) i++;
+                return i;
+            };
+
+            const lerJsonStringTruncavel = (str, qPos) => {
+                let i = qPos + 1;
+                while (i < str.length) {
+                    const ch = str[i];
+                    if (ch === "\\") { i += 2; continue; }
+                    if (ch === '"') {
+                        const raw = str.slice(qPos, i + 1);
+                        try { return { value: JSON.parse(raw), endPos: i + 1, complete: true }; }
+                        catch (_) { return { value: raw.slice(1, -1), endPos: i + 1, complete: true }; }
+                    }
+                    i++;
+                }
+                // String cortada no fim do stream: limpa escapes pendentes e fecha com segurança
+                let partial = str.slice(qPos);
+                partial = partial.replace(/\\u[0-9a-fA-F]{0,3}$/, "");
+                let trailBs = 0;
+                for (let k = partial.length - 1; k >= 0 && partial[k] === "\\"; k--) trailBs++;
+                if (trailBs % 2 === 1) partial = partial.slice(0, -1);
+                try {
+                    return { value: JSON.parse(partial + '"'), endPos: str.length, complete: false };
+                } catch (_) {
+                    const fallback = partial.slice(1)
+                        .replace(/\\n/g, "\n")
+                        .replace(/\\r/g, "")
+                        .replace(/\\t/g, " ")
+                        .replace(/\\"/g, '"')
+                        .replace(/\\\\/g, "\\");
+                    return { value: fallback, endPos: str.length, complete: false };
+                }
+            };
+
+            const lerBlocoJsonBalanceado = (str, openPos) => {
+                const openCh = str[openPos];
+                const closeCh = openCh === "{" ? "}" : "]";
+                let depth = 0;
+                let inStr = false;
+                let esc = false;
+                for (let i = openPos; i < str.length; i++) {
+                    const ch = str[i];
+                    if (inStr) {
+                        if (esc) { esc = false; continue; }
+                        if (ch === "\\") { esc = true; continue; }
+                        if (ch === '"') inStr = false;
+                        continue;
+                    }
+                    if (ch === '"') { inStr = true; continue; }
+                    if (ch === openCh) depth++;
+                    else if (ch === closeCh) {
+                        depth--;
+                        if (depth === 0) return { raw: str.slice(openPos, i + 1), endPos: i + 1, complete: true };
+                    }
+                }
+                return { raw: str.slice(openPos), endPos: str.length, complete: false };
+            };
+
+            const extrairCamposObjetoJson = (objSrc) => {
+                const campos = {};
+                const incompletos = {};
+                const openIdx = objSrc.indexOf("{");
+                if (openIdx < 0) return { campos, incompletos };
+                let pos = openIdx + 1;
+                while (pos < objSrc.length) {
+                    pos = pularEspacos(objSrc, pos);
+                    if (pos >= objSrc.length || objSrc[pos] === "}") break;
+                    if (objSrc[pos] === ",") { pos++; continue; }
+                    if (objSrc[pos] !== '"') break;
+                    const keyRes = lerJsonStringTruncavel(objSrc, pos);
+                    if (!keyRes.complete) break;
+                    const key = String(keyRes.value || "");
+                    pos = pularEspacos(objSrc, keyRes.endPos);
+                    if (pos >= objSrc.length || objSrc[pos] !== ":") break;
+                    pos = pularEspacos(objSrc, pos + 1);
+                    if (pos >= objSrc.length) break;
+
+                    const ch = objSrc[pos];
+                    if (ch === '"') {
+                        const valRes = lerJsonStringTruncavel(objSrc, pos);
+                        campos[key] = valRes.value;
+                        pos = valRes.endPos;
+                        if (!valRes.complete) break;
+                    } else if (ch === "{" || ch === "[") {
+                        const blk = lerBlocoJsonBalanceado(objSrc, pos);
+                        if (blk.complete) {
+                            try { campos[key] = JSON.parse(blk.raw); }
+                            catch (_) { incompletos[key] = pos; }
+                            pos = blk.endPos;
+                        } else {
+                            incompletos[key] = pos;
+                            break;
+                        }
+                    } else {
+                        let endTok = pos;
+                        while (endTok < objSrc.length && !/[,}\]\s]/.test(objSrc[endTok])) endTok++;
+                        const tok = objSrc.slice(pos, endTok);
+                        if (!tok) break;
+                        try { campos[key] = JSON.parse(tok); } catch (_) {}
+                        pos = endTok;
+                    }
+                }
+                return { campos, incompletos };
+            };
+
+            const extrairObjetosCompletosArray = (str, arrOpenPos) => {
+                const out = [];
+                let pos = arrOpenPos + 1;
+                while (pos < str.length) {
+                    pos = pularEspacos(str, pos);
+                    if (pos >= str.length || str[pos] === "]") break;
+                    if (str[pos] === ",") { pos++; continue; }
+                    if (str[pos] !== "{") break;
+                    const blk = lerBlocoJsonBalanceado(str, pos);
+                    if (!blk.complete) break;
+                    try {
+                        const obj = JSON.parse(blk.raw);
+                        if (obj && typeof obj === "object" && !Array.isArray(obj)) out.push(obj);
+                    } catch (_) {}
+                    pos = blk.endPos;
+                }
+                return out;
+            };
+
+            const extrairStringsCompletasArray = (str, arrOpenPos) => {
+                const out = [];
+                let pos = arrOpenPos + 1;
+                while (pos < str.length) {
+                    pos = pularEspacos(str, pos);
+                    if (pos >= str.length || str[pos] === "]") break;
+                    if (str[pos] === ",") { pos++; continue; }
+                    if (str[pos] !== '"') break;
+                    const sRes = lerJsonStringTruncavel(str, pos);
+                    if (!sRes.complete) break;
+                    if (sRes.value) out.push(String(sRes.value));
+                    pos = sRes.endPos;
+                }
+                return out;
+            };
+
+            const { campos, incompletos } = extrairCamposObjetoJson(src);
+
+            let raciocinioSenior = Array.isArray(campos.raciocinio_senior) ? campos.raciocinio_senior : [];
+            if (!raciocinioSenior.length && typeof incompletos.raciocinio_senior === "number" && src[incompletos.raciocinio_senior] === "[") {
+                raciocinioSenior = extrairObjetosCompletosArray(src, incompletos.raciocinio_senior);
+            }
+
+            let sugestoesRapidas = Array.isArray(campos.sugestoes_rapidas) ? campos.sugestoes_rapidas : [];
+            if (!sugestoesRapidas.length && typeof incompletos.sugestoes_rapidas === "number" && src[incompletos.sugestoes_rapidas] === "[") {
+                sugestoesRapidas = extrairStringsCompletasArray(src, incompletos.sugestoes_rapidas);
+            }
+
+            const sugestoesMemoria = Array.isArray(campos.sugestoes_memoria) ? campos.sugestoes_memoria : [];
+
+            let planoAcao = (campos.plano_acao && typeof campos.plano_acao === "object" && !Array.isArray(campos.plano_acao))
+                ? campos.plano_acao
+                : null;
+            if (!planoAcao && typeof incompletos.plano_acao === "number" && src[incompletos.plano_acao] === "{") {
+                const planoSrc = src.slice(incompletos.plano_acao);
+                const { campos: pCampos, incompletos: pInc } = extrairCamposObjetoJson(planoSrc);
+                let acoesRec = Array.isArray(pCampos.acoes) ? pCampos.acoes : [];
+                if (!acoesRec.length && typeof pInc.acoes === "number" && planoSrc[pInc.acoes] === "[") {
+                    acoesRec = extrairObjetosCompletosArray(planoSrc, pInc.acoes);
+                }
+                if (acoesRec.length) {
+                    planoAcao = {
+                        titulo: String(pCampos.titulo || "Proposta Estratégica (Onda Recuperada)").trim(),
+                        resumo_estrategico: String(pCampos.resumo_estrategico || pCampos.resumo || "").trim(),
+                        acoes: acoesRec
+                    };
+                }
+            }
+
+            const respostaMd = String(campos.resposta_markdown || campos.resposta || "").trim();
+            const temAlgoUtil = Boolean(respostaMd || (planoAcao && Array.isArray(planoAcao.acoes) && planoAcao.acoes.length) || raciocinioSenior.length);
+            if (!temAlgoUtil) return null;
+
+            return {
+                modo_detectado: String(campos.modo_detectado || (planoAcao ? "COMANDO" : "PERGUNTA")).trim(),
+                raciocinio_senior: raciocinioSenior,
+                resposta_markdown: respostaMd || `Recuperei **${planoAcao.acoes.length} ação(ões) válidas** desta onda antes do limite de tamanho da resposta.`,
+                sugestoes_rapidas: sugestoesRapidas,
+                sugestoes_memoria: sugestoesMemoria,
+                plano_acao: planoAcao,
+                _truncadoRecuperado: true
+            };
+        }
+
         function extrairJsonObjetoCeperaPlan(rawTxt) {
             const clean = String(rawTxt || "").replace(/```json/gi, "").replace(/```/g, "").trim();
             if (!clean) return null;
@@ -12228,7 +12425,7 @@
                     if (sub && typeof sub === "object" && !Array.isArray(sub)) return sub;
                 } catch (_) {}
             }
-            return null;
+            return repararJsonTruncadoCeperaPlan(clean);
         }
 
         async function chamarGeminiCeperaPlan(apiKeyRaw, promptText, opts = {}) {
@@ -12272,11 +12469,13 @@
                     } catch (_) {}
 
                     if (resp.ok) {
-                        const outTxt = (payload?.candidates?.[0]?.content?.parts || []).map(p => p?.text || "").join("");
+                        const cand = payload?.candidates?.[0];
+                        const outTxt = (cand?.content?.parts || []).map(p => p?.text || "").join("");
+                        const finishReason = String(cand?.finishReason || "");
                         if (outTxt) {
                             ceperaPlanUltimoModeloOk = modelo;
                             safeStorage.set("cepera_maestri_gemini_modelo_ok", modelo);
-                            return { ok: true, model: modelo, text: outTxt };
+                            return { ok: true, model: modelo, text: outTxt, finishReason };
                         }
                         ultimoErro = `[${modelo}] Resposta vazia.`;
                         break;
@@ -12519,7 +12718,7 @@
             return diasSem.slice(startIdx, startIdx + nDias).map(x => x.iso);
         }
 
-        function validarENormalizarPropostaCeperaPlan(rawPlanoAcao, anoPadrao) {
+        function validarENormalizarPropostaCeperaPlan(rawPlanoAcao, anoPadrao, opts = {}) {
             if (!rawPlanoAcao || !Array.isArray(rawPlanoAcao.acoes) || !rawPlanoAcao.acoes.length) return null;
             const planos = getPlanosPreventiva();
             const mapPlanoId = new Map(planos.map(p => [p.id, p]));
@@ -12556,7 +12755,8 @@
                     if (chavesDuplicadas.has(dedupKey)) return;
                     chavesDuplicadas.add(dedupKey);
 
-                    const novasDatas = resolverDatasParaSemanaDestino(anoDest, semDest, diaDest, datasOrig.length || 1);
+                    const qtdDias = datasOrig.length || 1;
+                    const novasDatas = resolverDatasParaSemanaDestino(anoDest, semDest, diaDest, qtdDias);
                     acoesValidas.push({
                         uid: `ac_${Date.now()}_${idx}`,
                         selecionada: true,
@@ -12572,7 +12772,9 @@
                         semanaDestino: semDest,
                         anoDestino: anoDest,
                         novasDatas,
-                        motivo
+                        motivo,
+                        _diaDest: diaDest,
+                        _qtdDias: qtdDias
                     });
                 } else if (tipo === "AGENDAR") {
                     const p = mapPlanoId.get(String(raw.planoId || "").trim())
@@ -12606,12 +12808,134 @@
                         semanaDestino: semDest,
                         anoDestino: anoDest,
                         novasDatas,
-                        motivo
+                        motivo,
+                        _diaDest: diaDest,
+                        _qtdDias: 1
                     });
                 }
             });
 
             if (!acoesValidas.length) return null;
+
+            // VERIFICADOR SÊNIOR PÓS-IA (DETERMINÍSTICO): garante ZERO colisões simultâneas entre máquinas Classe A diferentes!
+            const estadosPorAno = new Map();
+            const curIsoNow = getIsoWeekInfo(new Date());
+            const bloqGlobal = getSemanasBloqueadasSet();
+            const getEstadoAno = (anoAlvo) => {
+                const key = Number(anoAlvo || anoPadrao || ceperaPlanAno);
+                if (estadosPorAno.has(key)) return estadosPorAno.get(key);
+                const diag = calcularDiagnostico52Semanas(key);
+                const semInicioDisp = (curIsoNow.isoYear === key) ? Math.min(diag.totalWeeks, curIsoNow.week) : 1;
+                const carga = diag.semanas.map(s => s.qtd);
+                const classAMap = diag.semanas.map(b => {
+                    const mapM = new Map();
+                    b.ordens.forEach(o => {
+                        const idt = getIdentidadeAtivoCeperaPlan(o);
+                        if (idt.classe === "A" && idt.parada && idt.chaveMaquina) {
+                            mapM.set(idt.chaveMaquina, (mapM.get(idt.chaveMaquina) || 0) + 1);
+                        }
+                    });
+                    return mapM;
+                });
+                const planosPorSemana = diag.semanas.map(b => {
+                    const setP = new Set();
+                    b.ordens.forEach(o => {
+                        const pid = getPlanoMatchIdParaOrdem(o, planos);
+                        if (pid) setP.add(pid);
+                    });
+                    return setP;
+                });
+                const st = { diag, bloq: bloqGlobal, semInicioDisp, carga, classAMap, planosPorSemana };
+                estadosPorAno.set(key, st);
+                return st;
+            };
+
+            // 1º passo: libera semanas de origem dos REAGENDAR para não gerar falso positivo de colisão
+            acoesValidas.forEach(ac => {
+                if (ac.tipo === "REAGENDAR" && ac.semanaOrigem >= 1) {
+                    const stOrig = getEstadoAno(ac.anoOrigem);
+                    const idxOrig = ac.semanaOrigem - 1;
+                    if (idxOrig >= 0 && idxOrig < stOrig.carga.length) {
+                        stOrig.carga[idxOrig] = Math.max(0, stOrig.carga[idxOrig] - 1);
+                        const ordObj = mapOrdemId.get(ac.ordemId);
+                        const idt = ordObj ? getIdentidadeAtivoCeperaPlan(ordObj) : null;
+                        if (idt && idt.classe === "A" && idt.parada && idt.chaveMaquina) {
+                            const mW = stOrig.classAMap[idxOrig];
+                            const novoC = (mW.get(idt.chaveMaquina) || 0) - 1;
+                            if (novoC <= 0) mW.delete(idt.chaveMaquina);
+                            else mW.set(idt.chaveMaquina, novoC);
+                        }
+                    }
+                }
+            });
+
+            // 2º passo: valida cada destino e realoca automaticamente se houver outra máquina Classe A parando na mesma semana
+            let colisoesEvitadasAuto = 0;
+            acoesValidas.forEach(ac => {
+                const st = getEstadoAno(ac.anoDestino);
+                const srcObj = ac.tipo === "REAGENDAR" ? mapOrdemId.get(ac.ordemId) : mapPlanoId.get(ac.planoId);
+                const idt = srcObj ? getIdentidadeAtivoCeperaPlan(srcObj) : null;
+                const ehClasseAParada = Boolean(idt && idt.classe === "A" && idt.parada && idt.chaveMaquina);
+
+                const semAtual = Math.max(1, Math.min(st.diag.totalWeeks, Number(ac.semanaDestino) || 1));
+                const maqsAtual = st.classAMap[semAtual - 1];
+                const colideOutraClasseA = Boolean(ehClasseAParada && maqsAtual && [...maqsAtual.keys()].some(k => k !== idt.chaveMaquina));
+
+                if (colideOutraClasseA) {
+                    const buscarSemanaLimpa = (minW, maxW) => {
+                        let melhorW = -1;
+                        let melhorScore = Infinity;
+                        for (let w = Math.max(1, minW); w <= Math.min(st.diag.totalWeeks, maxW); w++) {
+                            if (w === semAtual || st.bloq.has(w)) continue;
+                            if (ac.tipo === "REAGENDAR" && ac.anoOrigem === ac.anoDestino && w === ac.semanaOrigem) continue;
+                            if (ac.tipo === "AGENDAR" && ac.planoId && st.planosPorSemana[w - 1]?.has(ac.planoId)) continue;
+                            const maqsW = st.classAMap[w - 1];
+                            const temOutraA = [...maqsW.keys()].some(k => k !== idt.chaveMaquina);
+                            if (temOutraA) continue;
+                            const c = st.carga[w - 1] || 0;
+                            const overCapPen = c >= st.diag.metaMax ? 120 + (c - st.diag.metaMax) * 25 : 0;
+                            const sinergiaBonus = maqsW.has(idt.chaveMaquina) ? -14 : 0;
+                            const vaziaBonus = c === 0 ? -4 : 0;
+                            const distPen = Math.abs(w - semAtual) * 1.5;
+                            const score = overCapPen + sinergiaBonus + vaziaBonus + (c * 6) + distPen;
+                            if (score < melhorScore) {
+                                melhorScore = score;
+                                melhorW = w;
+                            }
+                        }
+                        return melhorW;
+                    };
+
+                    const minSemestre = semAtual <= 26 ? st.semInicioDisp : Math.max(st.semInicioDisp, 27);
+                    const maxSemestre = semAtual <= 26 ? Math.min(26, st.diag.totalWeeks) : st.diag.totalWeeks;
+                    let bestW = buscarSemanaLimpa(minSemestre, maxSemestre);
+                    if (bestW < 0) bestW = buscarSemanaLimpa(st.semInicioDisp, st.diag.totalWeeks);
+
+                    if (bestW > 0) {
+                        const semOrigIA = ac.semanaDestino;
+                        ac.semanaDestino = bestW;
+                        ac.novasDatas = resolverDatasParaSemanaDestino(ac.anoDestino, bestW, ac._diaDest, ac._qtdDias);
+                        ac.motivo = ac.motivo
+                            ? `${ac.motivo} (Verificador Sênior: S${semOrigIA}→S${bestW} p/ evitar colisão Cl.A)`
+                            : `Verificador Sênior: S${semOrigIA}→S${bestW} p/ evitar colisão Cl.A`;
+                        ac.ajustadaColisaoA = true;
+                        colisoesEvitadasAuto++;
+                    }
+                }
+
+                const idxFinal = Math.max(0, Math.min(st.diag.totalWeeks - 1, Number(ac.semanaDestino) - 1));
+                st.carga[idxFinal] = (st.carga[idxFinal] || 0) + 1;
+                if (ehClasseAParada) {
+                    const mDest = st.classAMap[idxFinal];
+                    mDest.set(idt.chaveMaquina, (mDest.get(idt.chaveMaquina) || 0) + 1);
+                }
+                if (ac.planoId && st.planosPorSemana[idxFinal]) {
+                    st.planosPorSemana[idxFinal].add(ac.planoId);
+                }
+                delete ac._diaDest;
+                delete ac._qtdDias;
+            });
+
             return {
                 id: `prop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
                 titulo: String(rawPlanoAcao.titulo || "Proposta Estratégica de Calendário").trim(),
@@ -12619,6 +12943,8 @@
                 ano: Number(anoPadrao || ceperaPlanAno),
                 acoes: acoesValidas,
                 bloqueadasIgnoradas,
+                colisoesEvitadasAuto,
+                truncadoRecuperado: Boolean(opts.truncadoRecuperado),
                 aplicada: false,
                 aplicadaEm: ""
             };
@@ -13061,11 +13387,16 @@ ROTEAMENTO POR INTENÇÃO DO GESTOR (3 MODOS):
 2. **BRAINSTORM / OPINIÃO / SIMULAÇÃO DE IDEIA**: avalie trade-offs na Árvore de Ativos, alerte se a ideia colidir ativos Classe A ou estourar HH, contraponha construtivamente quando houver opção melhor e ofereça cenários A vs B.
 3. **COMANDO / EXECUÇÃO**: gere "plano_acao" com IDs REAIS ("oid" / "id") garantindo ZERO novas colisões Classe A, protegendo 100% das ordens com "lock": true (concluídas/em andamento), e explicando a lógica de engenharia aplicada.
 
-REGRAS INVIOLÁVEIS DE SEGURANÇA E MEMÓRIA:
+REGRAS INVIOLÁVEIS DE SEGURANÇA, LOTES EM ONDAS E MEMÓRIA:
 1. NUNCA altere ordens com "lock": true. Avise se alguma ordem relevante estiver bloqueada.
 2. Respeite "memorias_permanentes" e "config".
 3. **MEMÓRIA ("sugestoes_memoria")**: retorne [] em 95% das conversas! NUNCA sugira memória em perguntas/consultas ou regras que já existam em "memorias_permanentes" ou já façam parte das 7 Leis acima. Só sugira quando o gestor ditar uma NOVA restrição específica da fábrica Cepêra.
 4. Use APENAS IDs REAIS de "planos_sem_agenda" ou "planos_agendados".
+5. **LOTES EM ONDAS (OBRIGATÓRIO PARA PEDIDOS GRANDES — EVITA CORTE DE RESPOSTA)**:
+   - Se o comando envolver mais de **25 planos/ordens** (ex.: "distribuir os 78 planos"), NUNCA tente colocar tudo numa única resposta gigante!
+   - Gere **NO MÁXIMO 25 ações por onda** (ex.: Onda 1 com os 25 planos mais críticos primeiro: P1 / Classe A, depois P2 / Classe B).
+   - Mantenha cada "motivo" ultra-objetivo (**máximo 10 palavras**).
+   - Informe claramente em "resposta_markdown" quantos planos entraram nesta onda e quantos restam, e coloque "Continuar com a próxima onda (próximos 25 planos)" como 1ª opção em "sugestoes_rapidas".
 
 RESPONDA OBRIGATORIAMENTE EM JSON VÁLIDO:
 {
@@ -13078,13 +13409,13 @@ RESPONDA OBRIGATORIAMENTE EM JSON VÁLIDO:
   "sugestoes_memoria": [],
   "plano_acao": null
 }
-Quando modo_detectado for COMANDO com alterações reais no calendário, preencha "plano_acao":
+Quando modo_detectado for COMANDO com alterações reais no calendário, preencha "plano_acao" (máx. 25 ações por onda):
 {
-  "titulo": "Título objetivo do plano de ação",
+  "titulo": "Título objetivo do plano de ação (ex.: Onda 1 — 25 Planos Críticos)",
   "resumo_estrategico": "Resumo do ganho de disponibilidade/OEE e equilíbrio",
   "acoes": [
-    { "tipo": "REAGENDAR", "ordemId": "OID_REAL", "planoId": "PLANO_ID_REAL", "semanaDestino": 14, "anoDestino": ${ano}, "diaSemanaDestino": ${ceperaPlanState.config.diaPadrao || 6}, "motivo": "Motivo técnico objetivo" },
-    { "tipo": "AGENDAR", "planoId": "PLANO_ID_REAL", "semanaDestino": 16, "anoDestino": ${ano}, "diaSemanaDestino": ${ceperaPlanState.config.diaPadrao || 6}, "motivo": "Motivo técnico objetivo" }
+    { "tipo": "REAGENDAR", "ordemId": "OID_REAL", "planoId": "PLANO_ID_REAL", "semanaDestino": 14, "anoDestino": ${ano}, "diaSemanaDestino": ${ceperaPlanState.config.diaPadrao || 6}, "motivo": "Curto (máx. 10 palavras)" },
+    { "tipo": "AGENDAR", "planoId": "PLANO_ID_REAL", "semanaDestino": 16, "anoDestino": ${ano}, "diaSemanaDestino": ${ceperaPlanState.config.diaPadrao || 6}, "motivo": "Curto (máx. 10 palavras)" }
   ]
 }
 
@@ -13097,10 +13428,10 @@ ${JSON.stringify(contexto)}
 MENSAGEM DO GESTOR AGORA${ehPergunta ? " (PERGUNTA/CONSULTA — responda com precisão exata da Árvore de Ativos + visão de Planejador Sênior + opções; NÃO gere regras de memória!)" : ""}:
 ${textoUsuario}`;
 
-                const { text, model } = await chamarGeminiCeperaPlan(apiKey, promptSistema, {
+                const { text, model, finishReason } = await chamarGeminiCeperaPlan(apiKey, promptSistema, {
                     temperature: 0.35,
                     jsonMode: true,
-                    maxOutputTokens: 8192
+                    maxOutputTokens: 16384
                 });
 
                 const parsed = extrairJsonObjetoCeperaPlan(text);
@@ -13109,8 +13440,10 @@ ${textoUsuario}`;
                 let proposta = null;
                 const sugestoesMemoria = [];
                 let raciocinioSenior = [];
+                let fallbackButtons = [];
 
                 if (parsed) {
+                    const foiTruncado = Boolean(parsed._truncadoRecuperado || finishReason === "MAX_TOKENS");
                     respostaTxt = String(parsed.resposta_markdown || parsed.resposta || "Análise concluída.").trim();
                     sugestoes = Array.isArray(parsed.sugestoes_rapidas) ? parsed.sugestoes_rapidas.map(s => String(s || "").trim()).filter(Boolean).slice(0, 4) : [];
                     if (Array.isArray(parsed.raciocinio_senior)) {
@@ -13147,10 +13480,36 @@ ${textoUsuario}`;
                     }
 
                     if (parsed.plano_acao && Array.isArray(parsed.plano_acao.acoes) && parsed.plano_acao.acoes.length) {
-                        proposta = validarENormalizarPropostaCeperaPlan(parsed.plano_acao, ano);
+                        proposta = validarENormalizarPropostaCeperaPlan(parsed.plano_acao, ano, { truncadoRecuperado: foiTruncado });
+                    }
+
+                    if (foiTruncado) {
+                        if (proposta && proposta.acoes.length) {
+                            respostaTxt += `\n\n**Onda parcial recuperada com segurança:** o lote pedido era grande demais para uma única resposta da IA, então recuperei automaticamente as **${proposta.acoes.length} ação(ões) válidas** abaixo (já auditadas pelo Verificador Sênior). Aplique esta onda e clique em **"Continuar com a próxima onda"** para concluir os planos restantes.`;
+                        } else {
+                            respostaTxt += `\n\n**Nota:** esta resposta atingiu o limite de tamanho antes de concluir todas as ações. Peça para dividir em ondas de até 25 planos para máxima precisão.`;
+                        }
+                        const chipProxOnda = "Continuar com a próxima onda (próximos 25 planos)";
+                        if (!sugestoes.some(s => normKey(s).includes("onda"))) {
+                            sugestoes = [chipProxOnda, ...sugestoes].slice(0, 4);
+                        }
                     }
                 } else {
-                    respostaTxt = String(text || "Não consegui estruturar a resposta.").trim();
+                    const rawClean = String(text || "").trim();
+                    const pareceJsonCru = /^\s*[\{\[]/.test(rawClean) || /"(?:modo_detectado|plano_acao|resposta_markdown|raciocinio_senior)"\s*:/.test(rawClean);
+                    if (pareceJsonCru || !rawClean) {
+                        respostaTxt = `O volume de planos pedidos de uma só vez excedeu o limite de saída da IA, e a resposta foi interrompida antes de fechar. Para manter 100% de precisão na Árvore de Ativos e zero colisões Classe A, vamos dividir em **ondas de até 25 planos** (ou acionar o **Motor Local** abaixo):`;
+                        sugestoes = [
+                            "Montar Onda 1 com os 25 planos mais críticos (Classe A / P1 primeiro)",
+                            "Mostrar o que falta agendar agrupado por equipamento e prioridade"
+                        ];
+                        fallbackButtons = [
+                            { label: "Preencher Lacunas (Motor Local)", modo: "preencher_lacunas" },
+                            { label: "Separar Colisões Cl.A (Motor Local)", modo: "colisoes_a" }
+                        ];
+                    } else {
+                        respostaTxt = rawClean;
+                    }
                 }
 
                 const aiMsg = {
@@ -13160,6 +13519,7 @@ ${textoUsuario}`;
                     modelo: model,
                     ts: new Date().toISOString(),
                     sugestoes,
+                    fallbackButtons,
                     memoriasSalvas: [],
                     sugestoesMemoria,
                     raciocinioSenior,
@@ -13482,6 +13842,7 @@ ${textoUsuario}`;
         // ==================== RENDERIZAÇÃO DA ABA 1: CHAT & CARTÃO DE PROPOSTA ====================
         function formatarTextoMarkdownCeperaPlan(txt) {
             let safe = escapeHtml(String(txt || ""));
+            safe = safe.replace(/^#{2,3}\s+([^\n]+)\n?/gm, '<span class="block font-extrabold text-slate-900 mt-1 mb-0.5">$1</span>');
             safe = safe.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
             safe = safe.replace(/\bS([1-9]|[1-4]\d|5[0-3])\b/g, (match, num) =>
                 `<button type="button" onclick="focarSemanaNo52Semanas(${num})" title="Destacar e ir para S${num} no Calendário 52 Semanas" class="inline-flex items-center px-1.5 py-0.2 mx-0.5 rounded bg-teal-100/90 hover:bg-teal-600 text-teal-900 hover:text-white font-mono font-extrabold text-[10.5px] cursor-pointer transition-colors">S${num}</button>`
@@ -13503,6 +13864,9 @@ ${textoUsuario}`;
                 const badgeTipo = ac.tipo === "REAGENDAR"
                     ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-extrabold">REAGENDAR</span>'
                     : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[9px] font-extrabold">AGENDAR</span>';
+                const badgeBlindada = ac.ajustadaColisaoA
+                    ? '<span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-900 text-[8.5px] font-extrabold">Cl.A Blindada</span>'
+                    : "";
                 const rotaTxt = ac.tipo === "REAGENDAR"
                     ? `<span class="font-mono font-extrabold text-slate-500">S${ac.semanaOrigem}${dataOrigBr ? " (" + dataOrigBr + ")" : ""}</span> <span class="text-teal-700 font-black">→</span> <span class="font-mono font-extrabold text-teal-800">S${ac.semanaDestino}${dataDestBr ? " (" + dataDestBr + ")" : ""}</span>`
                     : `<span class="text-slate-400 font-bold">Sem agenda</span> <span class="text-teal-700 font-black">→</span> <span class="font-mono font-extrabold text-teal-800">S${ac.semanaDestino}${dataDestBr ? " (" + dataDestBr + ")" : ""}</span>`;
@@ -13512,6 +13876,7 @@ ${textoUsuario}`;
                         <div class="min-w-0 flex-1 space-y-0.5">
                             <div class="flex flex-wrap items-center gap-1.5">
                                 ${badgeTipo}
+                                ${badgeBlindada}
                                 <span class="font-mono text-[10px] font-extrabold text-sky-700">${escapeHtml(ac.codigo)}</span>
                                 <span class="text-[10.5px] font-extrabold text-slate-900 truncate">${escapeHtml(ac.titulo)}</span>
                             </div>
@@ -13554,6 +13919,10 @@ ${textoUsuario}`;
                     </div>
 
                     ${sim.alertasColisaoDestino && sim.alertasColisaoDestino.length ? `<div class="px-2.5 py-2 rounded-xl bg-red-50 border border-red-300 text-red-900 text-[10px] font-bold">Alerta Produtivo (Árvore de Ativos): esta seleção deixaria 2+ máquinas Classe A parando juntas em ${sim.alertasColisaoDestino.map(c => `<strong>S${c.semana}</strong> (${escapeHtml(c.maquinas.join(" × "))})`).join("; ")}. Desmarque ou peça para separar!</div>` : ""}
+
+                    ${prop.colisoesEvitadasAuto ? `<div class="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-[10px] font-bold">✓ Verificador Sênior: ${prop.colisoesEvitadasAuto} colisão(ões) Classe A evitada(s) automaticamente (realocada para janela limpa).</div>` : ""}
+
+                    ${prop.truncadoRecuperado ? `<div class="px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-[10px] font-bold">Onda parcial recuperada: aplique estas ${prop.acoes.length} ação(ões) e clique em "Continuar com a próxima onda" para concluir os demais planos.</div>` : ""}
 
                     ${prop.bloqueadasIgnoradas ? `<div class="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-bold">Proteção ativa: ${prop.bloqueadasIgnoradas} ordem(ns) concluída(s) ou em andamento foram ignoradas automaticamente.</div>` : ""}
 
