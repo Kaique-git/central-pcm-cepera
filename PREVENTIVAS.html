@@ -12954,15 +12954,65 @@
                 return true;
             };
 
+            const parseSemanaFlex = (v, fallback = 1) => {
+                if (typeof v === "number" && Number.isFinite(v)) return v;
+                const m = String(v ?? "").match(/\d+/);
+                return m ? Number(m[0]) : fallback;
+            };
+
+            const resolverOrdemPorRefFlex = (refRaw, anoDest, semDest, paraExcluir = false) => {
+                const ref = String(refRaw || "").trim();
+                if (!ref) return null;
+                const dir = mapOrdemId.get(ref);
+                if (dir) return dir;
+                // Se a IA passou planoId ou código (ex.: "PM-110") no lugar do oid, localiza a melhor ordem pendente real desse plano!
+                const p = mapPlanoId.get(ref) || mapPlanoCod.get(normKey(ref));
+                if (!p) return null;
+                const stAno = getEstadoAno(anoDest);
+                const chavePA = `${p.id}::${anoDest}`;
+                const existentes = (ordensPorPlanoAno.get(chavePA) || [])
+                    .filter(x => !x.lock && !ordensExcluidasSet.has(x.ord.id) && !ordensReagendadasSet.has(x.ord.id));
+                if (!existentes.length) return null;
+                if (paraExcluir) {
+                    const regra = getRegrasPeriodicidadeCeperaPlan(p.periodicidade);
+                    const totalVivas = (ordensPorPlanoAno.get(chavePA) || []).filter(x => !ordensExcluidasSet.has(x.ord.id)).length;
+                    const contSem = new Map();
+                    existentes.forEach(x => contSem.set(x.semana, (contSem.get(x.semana) || 0) + 1));
+                    const temDupSem = [...contSem.values()].some(q => q > 1);
+                    if (totalVivas <= regra.maxAno && !temDupSem) return null;
+                    existentes.sort((a, b) => {
+                        const cpA = /cepera plan/i.test(String(a.ord.criadoPor || "")) ? 0 : 1;
+                        const cpB = /cepera plan/i.test(String(b.ord.criadoPor || "")) ? 0 : 1;
+                        if (cpA !== cpB) return cpA - cpB;
+                        const colA = stAno.semanasColisaoSet.has(a.semana) ? 0 : 1;
+                        const colB = stAno.semanasColisaoSet.has(b.semana) ? 0 : 1;
+                        if (colA !== colB) return colA - colB;
+                        return String(b.ord.criadoEm || "").localeCompare(String(a.ord.criadoEm || ""));
+                    });
+                    return existentes[0].ord;
+                }
+                const cands = existentes.filter(x => x.semana !== semDest).sort((a, b) => {
+                    const colA = stAno.semanasColisaoSet.has(a.semana) ? 0 : 1;
+                    const colB = stAno.semanasColisaoSet.has(b.semana) ? 0 : 1;
+                    if (colA !== colB) return colA - colB;
+                    const sA = stAno.semanasSobreSet.has(a.semana) ? 0 : 1;
+                    const sB = stAno.semanasSobreSet.has(b.semana) ? 0 : 1;
+                    if (sA !== sB) return sA - sB;
+                    return Math.abs(a.semana - semDest) - Math.abs(b.semana - semDest);
+                });
+                return cands.length ? cands[0].ord : null;
+            };
+
             itensNorm.forEach(({ item, tipo, idx }) => {
                 const anoDest = Number(item.anoDestino ?? item.ano ?? item.a ?? anoPadrao ?? ceperaPlanAno) || Number(anoPadrao || ceperaPlanAno);
                 const totalW = getIsoWeeksInYear(anoDest);
-                const semDest = Math.max(1, Math.min(totalW, Number(item.semanaDestino ?? item.semana ?? item.s ?? 1) || 1));
+                const semDest = Math.max(1, Math.min(totalW, parseSemanaFlex(item.semanaDestino ?? item.semana ?? item.s, 1)));
                 const diaDest = Math.max(1, Math.min(7, Number(item.diaSemanaDestino ?? item.dia ?? item.d ?? ceperaPlanState.config.diaPadrao ?? 6) || 6));
                 const motivo = String(item.motivo || item.m || (tipo === "EXCLUIR" ? "Remover preventiva excedente/duplicada" : "Otimização estratégica de capacidade")).trim();
 
                 if (tipo === "EXCLUIR") {
-                    const ord = mapOrdemId.get(String(item.ordemId || item.oid || item.o || item.id || "").trim());
+                    const refOrd = String(item.ordemId || item.oid || item.o || item.id || item.planoId || item.codigo || "").trim();
+                    const ord = resolverOrdemPorRefFlex(refOrd, anoDest, semDest, true);
                     if (!ord) return;
                     // TRAVA ABSOLUTA DE SEGURANÇA: nunca exclui concluída, em andamento ou cancelada!
                     if (ord.status === "concluido" || ord.status === "andamento" || ord.status === "cancelado") {
@@ -12994,7 +13044,8 @@
                         motivo
                     });
                 } else if (tipo === "REAGENDAR") {
-                    const ord = mapOrdemId.get(String(item.ordemId || item.oid || item.o || "").trim());
+                    const refOrd = String(item.ordemId || item.oid || item.o || item.planoId || item.codigo || "").trim();
+                    const ord = resolverOrdemPorRefFlex(refOrd, anoDest, semDest, false);
                     registrarReagendamento(ord, anoDest, semDest, diaDest, motivo, idx, false);
                 } else if (tipo === "AGENDAR") {
                     const refPlano = String(item.planoId || item.pid || item.p || item.id || "").trim();
@@ -13317,9 +13368,11 @@
                 return melhor;
             };
 
-            if (modo === "limpar_duplicatas") {
+            const coletarAcoesLimparDuplicatas = () => {
                 const ordensMap = new Map(getOrdensPreventiva().map(o => [o.id, o]));
                 const planosMap = new Map(getPlanosPreventiva().map(p => [p.id, p]));
+                const acoesExc = [];
+                const excluidasIdsSet = new Set();
                 let planosAfetados = 0;
 
                 (audit.excessoPeriodicidade || []).forEach(ex => {
@@ -13330,7 +13383,6 @@
                         .filter(x => x.ord && x.ord.status !== "cancelado");
                     if (!itens.length) return;
 
-                    // Pontuação para MANTER (menor = melhor manter: travadas > originais > sem colisão Cl.A > mais antiga)
                     const scoreManter = (x) => {
                         let sc = 0;
                         if (x.lock) sc -= 10000;
@@ -13360,16 +13412,13 @@
                         }
                     });
 
-                    // 2) Se ainda exceder a cota anual da periodicidade (ex.: Anual > 1, Semestral > 2), mantém as melhores e remove o excedente destravado
+                    // 2) Se ainda exceder a cota anual da periodicidade, mantém as melhores e remove o excedente destravado
                     const restantes = itens.filter(x => !removerSet.has(x.oid));
                     if (restantes.length > regra.maxAno) {
                         const mantidas = [];
-                        // Primeiro garante todas as travadas (concluídas / em andamento)
-                        const travadas = restantes.filter(x => x.lock).sort(cmpManter);
-                        travadas.forEach(t => mantidas.push(t));
+                        restantes.filter(x => x.lock).sort(cmpManter).forEach(t => mantidas.push(t));
                         const pool = restantes.filter(x => !x.lock).sort(cmpManter);
 
-                        // Seleciona iterativamente até atingir maxAno, privilegiando original + sem colisão + bom espaçamento
                         while (mantidas.length < regra.maxAno && pool.length) {
                             let bestIdx = 0;
                             let bestVal = Infinity;
@@ -13393,7 +13442,8 @@
 
                     if (removerSet.size > 0) planosAfetados++;
                     removerSet.forEach(oid => {
-                        acoes.push({
+                        excluidasIdsSet.add(oid);
+                        acoesExc.push({
                             tipo: "EXCLUIR",
                             ordemId: oid,
                             motivo: motivosRem.get(oid) || `Excedente de periodicidade (${ex.per})`
@@ -13401,24 +13451,12 @@
                     });
                 });
 
-                const prop = validarENormalizarPropostaCeperaPlan({
-                    titulo: `Faxina Segura de Preventivas Duplicadas / Excedentes (${ano})`,
-                    resumo_estrategico: `Remoção de ${acoes.length} preventiva(s) pendente(s) excedente(s) em ${planosAfetados} plano(s), preservando 100% das ordens concluídas, em andamento e datas originais.`,
-                    acoes
-                }, ano);
+                return { acoesExc, excluidasIdsSet, planosAfetados };
+            };
 
-                return {
-                    resposta: acoes.length
-                        ? `Auditei todas as periodicidades em ${ano} e encontrei **${planosAfetados} plano(s)** com datas acima do permitido (ou duplicadas na mesma semana). Montei abaixo a faxina segura removendo apenas as **${acoes.length} preventiva(s) pendente(s) excedente(s)** — mantendo suas datas originais, ordens concluídas e o melhor espaçamento. Confira os checkboxes e clique em **Aplicar** (com botão **Desfazer** 100% restaurável)!`
-                        : `Tudo limpo em ${ano}! Nenhum plano ativo está com datas duplicadas ou acima do limite da sua periodicidade.`,
-                    proposta: prop,
-                    sugestoes: acoes.length ? ["Separar Colisões Classe A (somente reagendando)", "Fazer Consultoria Sênior completa"] : ["Auditar Colisões Classe A", "Fazer Consultoria Sênior completa"]
-                };
-            }
-
-            if (modo === "colisoes_a") {
+            const coletarAcoesSepararColisoes = (excluidasSet = new Set()) => {
                 const planosTodosCol = getPlanosPreventiva();
-                const ordensTodasCol = getOrdensPreventiva().filter(o => o.status !== "cancelado");
+                const ordensTodasCol = getOrdensPreventiva().filter(o => o.status !== "cancelado" && !excluidasSet.has(o.id));
                 const semsPorPlanoCol = new Map();
                 ordensTodasCol.forEach(o => {
                     const pid = getPlanoMatchIdParaOrdem(o, planosTodosCol);
@@ -13429,80 +13467,166 @@
                     semsPorPlanoCol.get(pid).push(getIsoWeekInfo(dts[0]).week);
                 });
 
-                audit.colisoesClasseA.forEach(col => {
-                    const b = diag.semanas[col.semana - 1];
-                    if (!b) return;
-                    // Agrupa ordens Classe A por máquina distinta naquela semana; mantém a 1ª máquina e tenta mover as demais!
+                // Recalcula carga e máquinas Classe A por semana já descontando eventuais duplicatas marcadas para exclusão
+                const cargaCol = diag.semanas.map(b => b.ordens.filter(o => !excluidasSet.has(o.id)).length);
+                const classACol = diag.semanas.map(b => {
+                    const setM = new Set();
+                    b.ordens.forEach(o => {
+                        if (excluidasSet.has(o.id)) return;
+                        const idt = getIdentidadeAtivoCeperaPlan(o);
+                        if (idt.classe === "A" && idt.parada && idt.chaveMaquina) setM.add(idt.chaveMaquina);
+                    });
+                    return setM;
+                });
+
+                const acoesReag = [];
+                let colisoesVivas = 0;
+                let colisoesTravadas = 0;
+                let semJanela = 0;
+
+                diag.semanas.forEach(b => {
                     const porMaq = new Map();
                     b.ordens.forEach(o => {
+                        if (excluidasSet.has(o.id)) return;
                         const idt = getIdentidadeAtivoCeperaPlan(o);
                         if (idt.classe === "A" && idt.parada && idt.chaveMaquina) {
                             if (!porMaq.has(idt.chaveMaquina)) porMaq.set(idt.chaveMaquina, { idt, ordens: [] });
                             porMaq.get(idt.chaveMaquina).ordens.push(o);
                         }
                     });
+                    if (porMaq.size < 2) return;
+                    colisoesVivas++;
                     const grupos = [...porMaq.values()];
-                    // Ordena mantendo na semana a máquina que tiver ordens travadas (concluídas/em andamento)
+                    const nomesCol = grupos.map(g => g.idt.rotuloMaquina);
+                    // Mantém na semana a máquina que tiver ordens travadas (concluídas/em andamento)
                     grupos.sort((g1, g2) => {
                         const l1 = g1.ordens.some(x => x.status === "concluido" || x.status === "andamento") ? 0 : 1;
                         const l2 = g2.ordens.some(x => x.status === "concluido" || x.status === "andamento") ? 0 : 1;
                         return l1 - l2;
                     });
-                    for (let gi = 1; gi < grupos.length; gi++) {
-                        const grp = grupos[gi];
-                        const moviveis = grp.ordens.filter(x => x.status !== "concluido" && x.status !== "andamento" && x.status !== "cancelado");
-                        if (!moviveis.length) continue;
-                        const pidsGrupo = new Set(moviveis.map(o => getPlanoMatchIdParaOrdem(o, planosTodosCol)).filter(Boolean));
-                        // Escolhe semana próxima SEM outra máquina Classe A e sem duplicar plano do grupo
+
+                    const buscarJanelaLimpa = (grp, pidsGrupo, minW, maxW, capMax) => {
                         let melhor = -1;
-                        let melhorDist = Infinity;
-                        for (let w = semInicioDisp; w <= diag.totalWeeks; w++) {
-                            if (w === col.semana || bloq.has(w)) continue;
-                            if (carga[w - 1] >= diag.metaMax) continue;
-                            const maqsA = classASem[w - 1];
+                        let melhorScore = Infinity;
+                        for (let w = Math.max(1, minW); w <= Math.min(diag.totalWeeks, maxW); w++) {
+                            if (w === b.semana || bloq.has(w)) continue;
+                            if (cargaCol[w - 1] >= capMax) continue;
+                            const maqsA = classACol[w - 1];
                             if (maqsA.size > 0 && !maqsA.has(grp.idt.chaveMaquina)) continue;
                             const dupPlano = [...pidsGrupo].some(pid => (semsPorPlanoCol.get(pid) || []).includes(w));
                             if (dupPlano) continue;
-                            const dist = Math.abs(w - col.semana) + (carga[w - 1] * 1.4);
-                            if (dist < melhorDist) { melhorDist = dist; melhor = w; }
+                            const sinergia = maqsA.has(grp.idt.chaveMaquina) ? -12 : 0;
+                            const score = sinergia + Math.abs(w - b.semana) + (cargaCol[w - 1] * 1.4);
+                            if (score < melhorScore) { melhorScore = score; melhor = w; }
                         }
-                        if (melhor < 1) continue;
-                        classASem[col.semana - 1].delete(grp.idt.chaveMaquina);
-                        classASem[melhor - 1].add(grp.idt.chaveMaquina);
+                        return melhor;
+                    };
+
+                    for (let gi = 1; gi < grupos.length; gi++) {
+                        const grp = grupos[gi];
+                        const moviveis = grp.ordens.filter(x => x.status !== "concluido" && x.status !== "andamento" && x.status !== "cancelado");
+                        if (!moviveis.length) {
+                            colisoesTravadas++;
+                            continue;
+                        }
+                        const pidsGrupo = new Set(moviveis.map(o => getPlanoMatchIdParaOrdem(o, planosTodosCol)).filter(Boolean));
+                        // 1º tenta semanas futuras dentro da meta; 2º flexibiliza meta (+3) para nunca deixar 2 Classe A juntas; 3º se a colisão já está no passado e fim de ano sem vaga, busca no ano todo
+                        let melhor = buscarJanelaLimpa(grp, pidsGrupo, semInicioDisp, diag.totalWeeks, diag.metaMax);
+                        if (melhor < 1) melhor = buscarJanelaLimpa(grp, pidsGrupo, semInicioDisp, diag.totalWeeks, diag.metaMax + 3);
+                        if (melhor < 1 && b.semana < semInicioDisp) {
+                            melhor = buscarJanelaLimpa(grp, pidsGrupo, 1, diag.totalWeeks, diag.metaMax + 2);
+                        }
+                        if (melhor < 1) {
+                            semJanela++;
+                            continue;
+                        }
+                        classACol[b.semana - 1].delete(grp.idt.chaveMaquina);
+                        classACol[melhor - 1].add(grp.idt.chaveMaquina);
                         moviveis.forEach(ord => {
-                            carga[col.semana - 1] = Math.max(0, carga[col.semana - 1] - 1);
-                            carga[melhor - 1]++;
+                            cargaCol[b.semana - 1] = Math.max(0, cargaCol[b.semana - 1] - 1);
+                            cargaCol[melhor - 1]++;
                             const pid = getPlanoMatchIdParaOrdem(ord, planosTodosCol);
                             if (pid) {
                                 const arrS = semsPorPlanoCol.get(pid) || [];
-                                const idxS = arrS.indexOf(col.semana);
+                                const idxS = arrS.indexOf(b.semana);
                                 if (idxS >= 0) arrS.splice(idxS, 1);
                                 arrS.push(melhor);
                                 semsPorPlanoCol.set(pid, arrS);
                             }
-                            acoes.push({
+                            acoesReag.push({
                                 tipo: "REAGENDAR",
                                 ordemId: ord.id,
                                 planoId: ord.planoId || "",
                                 semanaDestino: melhor,
                                 anoDestino: ano,
                                 diaSemanaDestino: ceperaPlanState.config.diaPadrao || 6,
-                                motivo: `Separação Classe A: retirar ${grp.idt.rotuloMaquina} da colisão na S${col.semana} (${col.maquinasClasseA.join(" × ")}) → janela limpa S${melhor}`
+                                motivo: `Separação Classe A: retirar ${grp.idt.rotuloMaquina} da colisão na S${b.semana} (${nomesCol.join(" × ")}) → janela limpa S${melhor}`
                             });
                         });
                     }
                 });
+
+                return { acoesReag, colisoesVivas, colisoesTravadas, semJanela };
+            };
+
+            if (modo === "limpar_duplicatas") {
+                const { acoesExc, planosAfetados } = coletarAcoesLimparDuplicatas();
+                const prop = validarENormalizarPropostaCeperaPlan({
+                    titulo: `Faxina Segura de Preventivas Duplicadas / Excedentes (${ano})`,
+                    resumo_estrategico: `Remoção de ${acoesExc.length} preventiva(s) pendente(s) excedente(s) em ${planosAfetados} plano(s), preservando 100% das ordens concluídas, em andamento e datas originais.`,
+                    acoes: acoesExc
+                }, ano);
+
+                return {
+                    resposta: acoesExc.length
+                        ? `Auditei todas as periodicidades em ${ano} e encontrei **${planosAfetados} plano(s)** com datas acima do permitido (ou duplicadas na mesma semana). Montei abaixo a faxina segura removendo apenas as **${acoesExc.length} preventiva(s) pendente(s) excedente(s)** — mantendo suas datas originais, ordens concluídas e o melhor espaçamento. Confira os checkboxes e clique em **Aplicar** (com botão **Desfazer** 100% restaurável)!`
+                        : `Tudo limpo em ${ano}! Nenhum plano ativo está com datas pendentes duplicadas ou acima do limite da sua periodicidade.`,
+                    proposta: prop,
+                    sugestoes: acoesExc.length ? ["Separar Colisões Classe A (somente reagendando)", "Fazer Consultoria Sênior completa"] : ["Auditar Colisões Classe A", "Fazer Consultoria Sênior completa"]
+                };
+            }
+
+            if (modo === "saneamento_total") {
+                const { acoesExc, excluidasIdsSet, planosAfetados } = coletarAcoesLimparDuplicatas();
+                const { acoesReag, colisoesVivas, colisoesTravadas, semJanela } = coletarAcoesSepararColisoes(excluidasIdsSet);
+                const todasAcoes = [...acoesExc, ...acoesReag];
+                const prop = validarENormalizarPropostaCeperaPlan({
+                    titulo: `Saneamento Completo: Faxina de Duplicatas + Separação Classe A (${ano})`,
+                    resumo_estrategico: `Remoção de ${acoesExc.length} excedente(s) + reagendamento exclusivo de ${acoesReag.length} ordem(ns) em colisão Classe A (0 criações novas).`,
+                    acoes: todasAcoes
+                }, ano, { somenteReagendar: true });
+
+                const detalhesMotivo = [];
+                if (colisoesTravadas) detalhesMotivo.push(`${colisoesTravadas} grupo(s) em colisão estão com ordens já concluídas/em andamento (protegidas)`);
+                if (semJanela) detalhesMotivo.push(`${semJanela} grupo(s) ficaram sem janela futura limpa disponível em ${ano}`);
+
+                return {
+                    resposta: prop
+                        ? `Auditei o banco real de **${ano}** e montei o saneamento completo abaixo: **${acoesExc.length} exclusão(ões)** de datas duplicadas/excedentes (${planosAfetados} plano(s)) + **${acoesReag.length} reagendamento(s)** para separar colisões Classe A — com **zero criações novas**.${detalhesMotivo.length ? `\n\nNota: ${detalhesMotivo.join("; ")}.` : ""}`
+                        : `Auditei o banco real de **${ano}**: não há duplicatas pendentes nem colisões Classe A reprogramáveis.${detalhesMotivo.length ? ` (${detalhesMotivo.join("; ")}.)` : ""} Verifique também se o seletor de ano no topo do CEPERA PLAN está no ano desejado (**${ano}**).`,
+                    proposta: prop,
+                    sugestoes: ["Fazer Consultoria Sênior completa", "Mostrar o que ainda falta agendar"]
+                };
+            }
+
+            if (modo === "colisoes_a") {
+                const { acoesReag, colisoesVivas, colisoesTravadas, semJanela } = coletarAcoesSepararColisoes(new Set());
                 const prop = validarENormalizarPropostaCeperaPlan({
                     titulo: `Separação de Colisões de Parada Classe A (${ano})`,
-                    resumo_estrategico: `Reprogramação exclusiva de ${acoes.length} preventiva(s) existente(s) para eliminar paradas simultâneas de ativos Classe A (0 criações novas).`,
-                    acoes
+                    resumo_estrategico: `Reprogramação exclusiva de ${acoesReag.length} preventiva(s) existente(s) para eliminar paradas simultâneas de ativos Classe A (0 criações novas).`,
+                    acoes: acoesReag
                 }, ano, { somenteReagendar: true });
+                const extraDiag = [];
+                if (colisoesTravadas) extraDiag.push(`${colisoesTravadas} grupo(s) com ordens já concluídas/em andamento (protegidas)`);
+                if (semJanela) extraDiag.push(`${semJanela} grupo(s) sem semana livre disponível no horizonte de ${ano}`);
                 return {
-                    resposta: acoes.length
-                        ? `Auditei a Árvore de Ativos em ${ano} e encontrei **${audit.colisoesClasseA.length} semana(s)** com máquinas Classe A parando juntas. Montei abaixo o **reagendamento exclusivo** de **${acoes.length} ordem(ns) existente(s)** para janelas limpas (sem criar nenhuma preventiva nova).`
-                        : `Excelente! Não encontrei nenhuma colisão reprogramável de máquinas Classe A em ${ano}.`,
+                    resposta: prop
+                        ? `Auditei a Árvore de Ativos em **${ano}** e encontrei **${colisoesVivas} semana(s)** com máquinas Classe A parando juntas. Montei abaixo o **reagendamento exclusivo** de **${prop.acoes.length} ordem(ns) existente(s)** para janelas limpas (sem criar nenhuma preventiva nova).${extraDiag.length ? `\n\nNota: ${extraDiag.join("; ")}.` : ""}`
+                        : (colisoesVivas > 0
+                            ? `Encontrei **${colisoesVivas} semana(s)** com colisão Classe A em **${ano}**, mas nenhuma pôde ser movida automaticamente (${extraDiag.join("; ") || "todas protegidas ou sem janela livre"}).`
+                            : `Excelente! Não encontrei nenhuma colisão reprogramável de máquinas Classe A em **${ano}**.`),
                     proposta: prop,
-                    sugestoes: ["Fazer Consultoria Sênior completa", "Preencher semanas vazias"]
+                    sugestoes: ["Limpar duplicatas / excedentes", "Fazer Consultoria Sênior completa"]
                 };
             }
 
@@ -13751,6 +13875,7 @@ AS 7 LEIS DO PLANEJADOR SÊNIOR QUE VOCÊ DOMINA E APLICA SEMPRE:
 POSTURA E ESTILO (OBRIGATÓRIO):
 - NUNCA use frases robóticas/servis ("Compreendido, Admin Master!", "Entendido!", "Conforme solicitado"). Fale direto, afiado e colaborativo como um Engenheiro Sênior de PCM conversando na sala de planejamento.
 - NUNCA seja vago ("alguns equipamentos específicos"). Cite nomes exatos das máquinas (ex.: SERAC 1, SERAC 2), setores, códigos de plano, horas e semanas (formato S1..S52 — viram botões clicáveis!).
+- NUNCA diga "executei" ou "já apliquei" sem preencher "plano_acao.acoes" com IDs reais — nada muda no calendário até o gestor clicar em **Aplicar** no cartão! Diga "Montei o plano abaixo para sua conferência" e preencha "plano_acao.acoes" sempre que for COMANDO.
 
 ROTEAMENTO POR INTENÇÃO DO GESTOR (3 MODOS):
 1. **PERGUNTA / CONSULTA / AUDITORIA**: responda com números e máquinas exatas + traga os achados sênior mais críticos + ofereça 2–3 caminhos estratégicos com prós/contras. Retorne "plano_acao": null e "sugestoes_memoria": [].
@@ -13863,13 +13988,44 @@ ${textoUsuario}`;
                         });
                     }
 
-                    // Se a IA tentou criar novas ordens quando era pra reagendar/limpar e a trava bloqueou tudo, oferece o Motor Local determinístico na hora!
-                    if (tinhaAcoesBrutas && !proposta && somenteReagendar) {
-                        respostaTxt += `\n\n**Trava Anti-Duplicação acionada:** a IA tentou gerar novas datas em vez de reagendar as ordens existentes, então bloqueei automaticamente para não duplicar suas preventivas. Clique abaixo para executar pelo **Motor Local** (100% determinístico — só reagenda/limpa ordens reais):`;
-                        fallbackButtons = [
-                            { label: "Separar Colisões Cl.A (Só Reagendando)", modo: "colisoes_a" },
-                            { label: "Limpar Duplicatas / Excedentes", modo: "limpar_duplicatas" }
-                        ];
+                    // AUTO-RESGATE DETERMINÍSTICO: se a IA afirmou ter executado/realinhado ou retornou COMANDO sem gerar proposta válida (ex.: plano_acao vazio ou IDs inválidos),
+                    // NUNCA deixa o gestor sem ação — gera imediatamente a proposta real pelo Motor Determinístico ou entrega diagnóstico honesto!
+                    const modoIA = String(parsed.modo_detectado || "").toUpperCase();
+                    const iaAlegouExecucao = modoIA === "COMANDO"
+                        || /\b(?:executei|realinhei|separei|eliminei|removi|reagendei|distribui|aloquei|neutralizei|corrigi|ajustei|apliquei o|proposta abaixo|plano abaixo|realinhamento cirurgico)\b/.test(normKey(respostaTxt));
+
+                    if (!proposta && (tinhaAcoesBrutas || opts.fallbackLocal || (!ehPergunta && iaAlegouExecucao))) {
+                        const tudoNorm = normKey(`${textoUsuario} ${respostaTxt}`);
+                        const falaDup = /\b(?:duplic|excedent|exclu|remov|limp|faxin|3 semana|tres semana)/.test(tudoNorm);
+                        const falaCol = /\b(?:colis|conflit|separ|classe a|irma|serac|multipet|neutraliz|realinh)/.test(tudoNorm);
+                        const falaPico = /\b(?:pico|sobrecarg|alivi|desafog)/.test(tudoNorm);
+                        const falaLacuna = /\b(?:sem agenda|lacun|vazia|preench|distribu)/.test(tudoNorm);
+
+                        let modoResgate = opts.fallbackLocal || "";
+                        if (!modoResgate) {
+                            if (falaDup && falaCol) modoResgate = "saneamento_total";
+                            else if (falaDup) modoResgate = "limpar_duplicatas";
+                            else if (falaCol) modoResgate = "colisoes_a";
+                            else if (falaPico) modoResgate = "aliviar_picos";
+                            else if (falaLacuna) modoResgate = "preencher_lacunas";
+                            else modoResgate = "saneamento_total";
+                        } else if (modoResgate === "colisoes_a" && falaDup) {
+                            modoResgate = "saneamento_total";
+                        }
+
+                        const resAuto = gerarPropostaLocalCeperaPlan(modoResgate, ano);
+                        if (resAuto && resAuto.proposta && resAuto.proposta.acoes && resAuto.proposta.acoes.length) {
+                            proposta = resAuto.proposta;
+                            respostaTxt += `\n\n**Plano executável montado com IDs reais do banco (${proposta.acoes.length} ação(ões)):** confira os checkboxes abaixo e clique em **Aplicar** para gravar no calendário de **${ano}**.`;
+                        } else {
+                            // Nunca exibe frase mentirosa dizendo "executei" se nenhuma ação real existe!
+                            respostaTxt = `**Verificação real no banco de ${ano} (nenhuma ação pendente montada):**\n\n${resAuto?.resposta || `Nenhuma alteração elegível encontrada em ${ano}.`}`;
+                            fallbackButtons = [
+                                { label: "Saneamento Completo (Dup. + Colisões)", modo: "saneamento_total" },
+                                { label: "Limpar Duplicatas / Excedentes", modo: "limpar_duplicatas" },
+                                { label: "Separar Colisões Cl.A (Só Reagendando)", modo: "colisoes_a" }
+                            ];
+                        }
                     }
 
                     if (foiTruncado) {
@@ -14414,6 +14570,7 @@ ${textoUsuario}`;
                         </p>
                         <div class="space-y-1.5 pt-1">
                             <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Comece por aqui:</div>
+                            ${(qtdDup && audit.colisoesClasseA.length) ? `<button type="button" onclick="executarFallbackLocalCeperaPlan('saneamento_total')" class="w-full text-left px-3 py-2 rounded-xl bg-gradient-to-r from-rose-50 to-amber-50 hover:from-rose-100 hover:to-amber-100 border border-rose-300 text-[11px] font-extrabold text-rose-950 transition-colors">› Saneamento Completo em 1 clique: limpar ${qtdDup} excedente(s) + separar ${audit.colisoesClasseA.length} colisão(ões) Classe A</button>` : ""}
                             ${qtdDup ? `<button type="button" onclick="executarFallbackLocalCeperaPlan('limpar_duplicatas')" class="w-full text-left px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-[11px] font-extrabold text-amber-900 transition-colors">› Faxina Segura: revisar e remover excedentes/duplicatas em ${qtdDup} plano(s)</button>` : ""}
                             ${audit.colisoesClasseA.length ? `<button type="button" onclick="executarFallbackLocalCeperaPlan('colisoes_a')" class="w-full text-left px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-[11px] font-extrabold text-rose-800 transition-colors">› Separar as ${audit.colisoesClasseA.length} colisão(ões) Classe A agora (somente reagendando)</button>` : ""}
                             <button type="button" onclick="acionarPromptRapidoCeperaPlan('consultoria')" class="w-full text-left px-3 py-2 rounded-xl bg-white hover:bg-teal-50 border border-teal-200 hover:border-teal-400 text-[11px] font-bold text-teal-900 transition-colors">› Consultoria Sênior completa (Árvore de Ativos, OEE, Classe A e Ciclos)</button>
