@@ -129,10 +129,16 @@
         .matrix-52-table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 11px; }
         .matrix-52-table th, .matrix-52-table td { border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; }
         .matrix-52-table thead th { background: #f8fafc; position: sticky; top: 0; z-index: 10; }
-        .matrix-52-table thead tr.row-counts th { top: 34px; background: #f1f5f9; z-index: 9; }
+        .matrix-52-table thead tr.row-months th { top: 0; height: 26px; z-index: 11; }
+        .matrix-52-table thead tr.row-weeks th { top: 26px; height: 42px; z-index: 10; }
+        .matrix-52-table thead tr.row-counts th { top: 68px; background: #f1f5f9; z-index: 9; }
         .matrix-sticky-col { position: sticky; left: 0; z-index: 12; background: #ffffff; min-width: 265px; max-width: 295px; box-shadow: 4px 0 10px -6px rgba(15, 23, 42, 0.14); }
         .matrix-52-table thead th.matrix-sticky-col { z-index: 20; background: #f8fafc; }
+        .matrix-52-table thead tr.row-months th.matrix-sticky-col { z-index: 21; background: #f1f5f9; }
         .matrix-52-table thead tr.row-counts th.matrix-sticky-col { z-index: 19; background: #f1f5f9; }
+        .matrix-52-table .month-end-border { border-right: 2px solid #94a3b8 !important; }
+        .matrix-52-table thead tr.row-months th.month-odd { background: #e0f2fe; color: #0c4a6e; }
+        .matrix-52-table thead tr.row-months th.month-even { background: #f1f5f9; color: #334155; }
         .matrix-w-col { min-width: 58px; max-width: 72px; text-align: center; vertical-align: middle; }
         .matrix-w-cell { min-width: 58px; height: 48px; padding: 3px; text-align: center; vertical-align: middle; cursor: pointer; transition: background-color 0.12s ease; }
         .matrix-w-cell:hover { background: #f0f9ff; }
@@ -177,6 +183,9 @@
         body.theme-dark .bg-white { background: #1e293b !important; border-color: #334155 !important; color: #f1f5f9 !important; backdrop-filter: none !important; }
         body.theme-dark .matrix-52-table th, body.theme-dark .matrix-52-table td { border-color: #334155 !important; }
         body.theme-dark .matrix-52-table thead th, body.theme-dark .matrix-52-table thead tr.row-counts th { background: #0f172a !important; }
+        body.theme-dark .matrix-52-table thead tr.row-months th.month-odd { background: #0c4a6e !important; color: #e0f2fe !important; }
+        body.theme-dark .matrix-52-table thead tr.row-months th.month-even { background: #1e293b !important; color: #e2e8f0 !important; }
+        body.theme-dark .matrix-52-table .month-end-border { border-right-color: #64748b !important; }
         body.theme-dark .cal-cell.weekend,
         body.theme-dark .cal-cell.empty,
         body.theme-dark .bg-slate-50,
@@ -4598,6 +4607,38 @@
 
         const NOMES_MESES_PT = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
+        function agruparSemanasPorMes52(ano, weeks = []) {
+            const grupos = [];
+            const fimMesSet = new Set();
+            (weeks || []).forEach(w => {
+                const dts = getDatesOfIsoWeek(ano, w);
+                // Pela norma ISO-8601, a quinta-feira (índice 3) define o mês predominante da semana
+                const ref = dts[3] || dts[0];
+                const mes = ref ? Math.max(1, Math.min(12, Number(ref.iso.slice(5, 7)) || 1)) : 1;
+                const ult = grupos[grupos.length - 1];
+                if (ult && ult.mes === mes) {
+                    ult.weeks.push(w);
+                    ult.span++;
+                    ult.semFim = w;
+                } else {
+                    const nome = NOMES_MESES_PT[mes - 1] || '';
+                    grupos.push({
+                        mes,
+                        nome,
+                        abrev: nome.slice(0, 3).toUpperCase(),
+                        weeks: [w],
+                        span: 1,
+                        semIni: w,
+                        semFim: w
+                    });
+                }
+            });
+            grupos.forEach((g, idx) => {
+                if (idx < grupos.length - 1) fimMesSet.add(g.semFim);
+            });
+            return { grupos, fimMesSet };
+        }
+
         function obterSemanasDoPeriodo52(ano, codigoPeriodo = '', semIniCustom = 1, semFimCustom = null) {
             const totalWeeks = getIsoWeeksInYear(ano);
             const todas = Array.from({ length: totalWeeks }, (_, i) => i + 1);
@@ -4893,21 +4934,39 @@
             }
 
             const qtdAgendadosVisiveis = rows.filter(r => rowHasOrder.has(r.rowKey)).length;
-            let thead = `<tr><th class="matrix-sticky-col p-3 text-left"><div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Plano / Equipamento • ${escapeHtml(periodoInfo.label)}</div><div class="text-xs font-extrabold text-slate-800">${rows.length} linha(s) • <span class="text-emerald-700">${qtdAgendadosVisiveis} c/ agenda</span></div></th>`;
+            const { grupos: gruposMeses, fimMesSet } = agruparSemanasPorMes52(ano, semanasVisiveis);
+
+            // Linha 1 do cabeçalho: INDICADOR DE MÊS (agrupando S1–S52 por mês ISO-8601)
+            let thead = `<tr class="row-months"><th class="matrix-sticky-col px-3 py-1 text-left text-[9.5px] font-extrabold uppercase tracking-wider text-slate-500">Meses • ${ano}</th>`;
+            gruposMeses.forEach(g => {
+                const clsCor = (g.mes % 2 === 1) ? 'month-odd' : 'month-even';
+                const clsBorda = fimMesSet.has(g.semFim) ? 'month-end-border' : '';
+                const faixaTxt = g.semIni === g.semFim ? `S${g.semIni}` : `S${g.semIni}–S${g.semFim}`;
+                const rotuloMes = g.span >= 3
+                    ? `${escapeHtml(g.nome.toUpperCase())} <span class="opacity-70 font-mono text-[9px] ml-0.5">(${faixaTxt})</span>`
+                    : (g.span === 2 ? `${escapeHtml(g.abrev)} <span class="opacity-70 font-mono text-[8.5px]">(${faixaTxt})</span>` : escapeHtml(g.abrev));
+                thead += `<th colspan="${g.span}" title="${escapeHtml(g.nome)} / ${ano} (${faixaTxt})" class="py-1 px-1 text-center text-[10px] font-extrabold tracking-wide whitespace-nowrap ${clsCor} ${clsBorda}">${rotuloMes}</th>`;
+            });
+            thead += `</tr>`;
+
+            // Linha 2 do cabeçalho: SEMANAS (S1–S52)
+            thead += `<tr class="row-weeks"><th class="matrix-sticky-col px-3 py-1.5 text-left"><div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Plano / Equipamento • ${escapeHtml(periodoInfo.label)}</div><div class="text-xs font-extrabold text-slate-800">${rows.length} linha(s) • <span class="text-emerald-700">${qtdAgendadosVisiveis} c/ agenda</span></div></th>`;
             for (const w of semanasVisiveis) {
                 const isAtual = curIso.isoYear === ano && curIso.week === w;
                 const isAiHi = (typeof ceperaPlanHighlightAno !== 'undefined' && ceperaPlanHighlightAno === ano && typeof ceperaPlanHighlightWeeks !== 'undefined' && ceperaPlanHighlightWeeks.has(w));
                 const dts = getDatesOfIsoWeek(ano, w);
                 const rng = `${dts[0].br} a ${dts[6].br}`;
-                thead += `<th data-sem52-week="${w}" onclick="abrirResumoSemana52(${ano}, ${w})" title="Semana S${w}: ${rng} (Clique p/ ver resumo)" class="matrix-w-col py-2 px-1 cursor-pointer hover:bg-sky-50 transition-colors ${isAiHi ? 'sem52-ai-highlight' : (isAtual ? '!bg-sky-600 !text-white' : 'text-slate-700')}"><div class="font-extrabold text-[11px]">S${w}</div><div class="text-[8.5px] font-bold ${(isAtual || isAiHi) ? 'text-sky-100' : 'text-slate-400'}">${dts[0].br}</div></th>`;
+                const clsFimMes = fimMesSet.has(w) ? 'month-end-border' : '';
+                thead += `<th data-sem52-week="${w}" onclick="abrirResumoSemana52(${ano}, ${w})" title="Semana S${w}: ${rng} (Clique p/ ver resumo)" class="matrix-w-col py-1.5 px-1 cursor-pointer hover:bg-sky-50 transition-colors ${clsFimMes} ${isAiHi ? 'sem52-ai-highlight' : (isAtual ? '!bg-sky-600 !text-white' : 'text-slate-700')}"><div class="font-extrabold text-[11px]">S${w}</div><div class="text-[8.5px] font-bold ${(isAtual || isAiHi) ? 'text-sky-100' : 'text-slate-400'}">${dts[0].br}</div></th>`;
             }
             thead += `</tr>`;
 
-            // Linha 2 do cabeçalho: QUANTIDADE DE PLANOS AGENDADOS POR SEMANA
+            // Linha 3 do cabeçalho: QUANTIDADE DE PLANOS AGENDADOS POR SEMANA
             thead += `<tr class="row-counts"><th class="matrix-sticky-col px-3 py-1.5 text-left text-[10px] font-extrabold uppercase tracking-wider text-slate-600">Qtd. Planos na Semana (${semanasVisiveis.length} sem.)</th>`;
             for (const w of semanasVisiveis) {
                 const cnt = weekCounts[w];
                 const stW = weekStatusScore[w];
+                const clsFimMes = fimMesSet.has(w) ? 'month-end-border' : '';
                 const pillCls = cnt === 0
                     ? 'bg-slate-200/70 text-slate-400'
                     : stW === 'atrasada'
@@ -4915,7 +4974,7 @@
                         : stW === 'ok'
                             ? 'bg-emerald-600 text-white'
                             : 'bg-sky-600 text-white';
-                thead += `<th onclick="abrirResumoSemana52(${ano}, ${w})" title="${cnt} preventiva(s) na S${w} (${formatDuracaoHH(weekMin[w])})" class="matrix-w-col py-1.5 px-1 cursor-pointer"><span class="inline-flex items-center justify-center min-w-[22px] px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${pillCls}">${cnt}</span></th>`;
+                thead += `<th onclick="abrirResumoSemana52(${ano}, ${w})" title="${cnt} preventiva(s) na S${w} (${formatDuracaoHH(weekMin[w])})" class="matrix-w-col py-1.5 px-1 cursor-pointer ${clsFimMes}"><span class="inline-flex items-center justify-center min-w-[22px] px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${pillCls}">${cnt}</span></th>`;
             }
             thead += `</tr>`;
 
@@ -4962,10 +5021,11 @@
                     let cellsHtml = '';
                     for (const w of semanasVisiveis) {
                         const isAtual = curIso.isoYear === ano && curIso.week === w;
+                        const clsFimMes = fimMesSet.has(w) ? 'month-end-border' : '';
                         const ords = cellMap.get(`${r.rowKey}__W${w}`) || [];
                         if (!ords.length) {
                             const clickAttr = r.isPlano ? `onclick="abrirModalSemana52('${r.plano.id}', ${w}, '', ${ano})"` : '';
-                            cellsHtml += `<td ${clickAttr} class="matrix-w-cell ${isAtual ? 'is-current-week' : ''}"><div class="w-pill-empty">${r.isPlano ? '+' : ''}</div></td>`;
+                            cellsHtml += `<td ${clickAttr} class="matrix-w-cell ${clsFimMes} ${isAtual ? 'is-current-week' : ''}"><div class="w-pill-empty">${r.isPlano ? '+' : ''}</div></td>`;
                         } else {
                             const pri = ords[0];
                             const st = getStatusEfetivo(pri, hojeStr);
@@ -4988,7 +5048,7 @@
                                 ? `onclick="abrirResumoSemana52(${ano}, ${w})"`
                                 : `onclick="abrirModalSemana52('${escapeHtml(pArg)}', ${w}, '${pri.id}', ${ano})"`;
                             const tip = ords.map(o => `${o.titulo}: ${formatPeriodoDatasOrdemBR(o)} (${STATUS_META[getStatusEfetivo(o, hojeStr)]?.label})`).join(' | ');
-                            cellsHtml += `<td ${clickCell} title="${escapeHtml(tip)}" class="matrix-w-cell ${isAtual ? 'is-current-week' : ''}"><div class="w-pill ${pillCls}"><span>${st === 'concluido' ? '✓ ' : ''}${escapeHtml(diasTxt)}${badgeMult}</span>${totalD > 1 ? `<span class="text-[8px] opacity-85">${totalD}d</span>` : ''}</div></td>`;
+                            cellsHtml += `<td ${clickCell} title="${escapeHtml(tip)}" class="matrix-w-cell ${clsFimMes} ${isAtual ? 'is-current-week' : ''}"><div class="w-pill ${pillCls}"><span>${st === 'concluido' ? '✓ ' : ''}${escapeHtml(diasTxt)}${badgeMult}</span>${totalD > 1 ? `<span class="text-[8px] opacity-85">${totalD}d</span>` : ''}</div></td>`;
                         }
                     }
                     tbody += `<tr>${headRow}${cellsHtml}</tr>`;
@@ -5723,7 +5783,22 @@
             if (incluirMatriz && planosFiltrados.length > 0) {
                 const compact = weeks.length > 20;
                 const cellPad = compact ? 'padding:2px 1px;font-size:7.5px;min-width:16px;' : 'padding:4px 3px;font-size:9px;min-width:26px;';
-                const headWeeks = weeks.map(w => `<th style="text-align:center;${cellPad}">S${w}</th>`).join('');
+                const { grupos: gruposMesesImp, fimMesSet: fimMesImpSet } = agruparSemanasPorMes52(ano, weeks);
+                const headMonths = gruposMesesImp.map(g => {
+                    const bgMes = (g.mes % 2 === 1) ? '#e0f2fe' : '#f1f5f9';
+                    const txtMes = (g.mes % 2 === 1) ? '#0c4a6e' : '#0f172a';
+                    const bordaDir = fimMesImpSet.has(g.semFim) ? 'border-right:2px solid #64748b;' : '';
+                    const faixaTxt = g.semIni === g.semFim ? `S${g.semIni}` : `S${g.semIni}–S${g.semFim}`;
+                    const lblMes = compact
+                        ? (g.span >= 4 ? `${escapeHtml(g.abrev)} <span style="font-weight:600;opacity:0.78;font-size:6.8px;">(${faixaTxt})</span>` : escapeHtml(g.abrev))
+                        : (g.span >= 2 ? `${escapeHtml(g.nome.toUpperCase())} <span style="font-weight:600;opacity:0.78;font-size:8px;">(${faixaTxt})</span>` : escapeHtml(g.abrev));
+                    const mesPad = compact ? 'padding:2px 1px;font-size:7.5px;' : 'padding:4px 3px;font-size:9px;';
+                    return `<th colspan="${g.span}" style="text-align:center;background:${bgMes};color:${txtMes};font-weight:800;white-space:nowrap;${mesPad}${bordaDir}">${lblMes}</th>`;
+                }).join('');
+                const headWeeks = weeks.map(w => {
+                    const bordaDir = fimMesImpSet.has(w) ? 'border-right:1.5px solid #94a3b8;' : '';
+                    return `<th style="text-align:center;${cellPad}${bordaDir}">S${w}</th>`;
+                }).join('');
                 const bodyRows = planosFiltrados.map(p => {
                     const ordsPl = ordensFiltradas.filter(o => o.planoId === p.id || normKey(o.planoCodigo) === normKey(p.codigo));
                     const temAg = ordsPl.length > 0;
@@ -5732,14 +5807,15 @@
                         ? `<span style="display:inline-block;padding:1px 5px;border-radius:999px;background:#d1fae5;color:#065f46;font-weight:800;font-size:8px;margin-left:4px;">AGENDADO (${ordsPl.length})</span>`
                         : `<span style="display:inline-block;padding:1px 5px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:800;font-size:8px;margin-left:4px;">SEM AGENDA</span>`;
                     const cols = weeks.map(w => {
+                        const bordaDir = fimMesImpSet.has(w) ? 'border-right:1.5px solid #94a3b8;' : '';
                         const naSem = ordsPl.filter(o => getDatasOrdem(o).some(dt => { const wi = getIsoWeekInfo(dt); return wi.isoYear === ano && wi.week === w; }));
-                        if (!naSem.length) return `<td style="text-align:center;color:#cbd5e1;${cellPad}">·</td>`;
+                        if (!naSem.length) return `<td style="text-align:center;color:#cbd5e1;${cellPad}${bordaDir}">·</td>`;
                         const pri = naSem[0];
                         const st = getStatusEfetivo(pri, hojeStr);
                         const bg = st === 'concluido' ? '#10b981' : (st === 'atrasada' ? '#e11d48' : '#0284c7');
                         const diasW = getDatasOrdem(pri).filter(dt => { const wi = getIsoWeekInfo(dt); return wi.isoYear === ano && wi.week === w; });
                         const cellTxt = compact ? '✓' : (formatDiasOrdemCompacto(diasW) || '✓');
-                        return `<td style="text-align:center;background:${bg};color:#fff;font-weight:800;${cellPad}">${escapeHtml(cellTxt)}</td>`;
+                        return `<td style="text-align:center;background:${bg};color:#fff;font-weight:800;${cellPad}${bordaDir}">${escapeHtml(cellTxt)}</td>`;
                     }).join('');
                     return `<tr style="${temAg ? '' : 'background:#fffbeb;'}">
                         <td style="min-width:180px;"><strong>${escapeHtml(p.codigo || 'PM')}</strong> — ${escapeHtml(p.titulo)}${badgeSt}<br><small style="color:#475569">${escapeHtml(ativoLbl)} (${escapeHtml(p.periodicidade || 'Mensal')})</small></td>
@@ -5747,7 +5823,7 @@
                     </tr>`;
                 }).join('');
                 matrizHtml = `<h3 style="margin:14px 0 6px;font-size:12px;text-transform:uppercase;color:#0f172a;">1. Matriz de Semanas do Período (${escapeHtml(periodoInfo.label)} • ${planosFiltrados.length} plano(s))</h3>
-                    <table style="margin-bottom:16px;"><thead><tr><th>Plano / Máquina › Equipamento › Conjunto</th>${headWeeks}</tr></thead><tbody>${bodyRows}</tbody></table>`;
+                    <table style="margin-bottom:16px;"><thead><tr><th rowspan="2" style="vertical-align:middle;">Plano / Máquina › Equipamento › Conjunto</th>${headMonths}</tr><tr>${headWeeks}</tr></thead><tbody>${bodyRows}</tbody></table>`;
             }
 
             const rowsOrdensHtml = ordensFiltradas.map(o => {
