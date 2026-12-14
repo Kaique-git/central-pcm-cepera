@@ -12134,7 +12134,7 @@
                         bloqueadasIgnoradas: Number(m.proposta.bloqueadasIgnoradas || 0),
                         colisoesEvitadasAuto: Number(m.proposta.colisoesEvitadasAuto || 0),
                         truncadoRecuperado: Boolean(m.proposta.truncadoRecuperado),
-                        acoes: (m.proposta.acoes || []).slice(0, 80)
+                        acoes: (m.proposta.acoes || []).slice(0, 200)
                     } : null
                 }));
                 await setDoc(refCeperaPlanCloud, {
@@ -12327,19 +12327,20 @@
                 return { campos, incompletos };
             };
 
-            const extrairObjetosCompletosArray = (str, arrOpenPos) => {
+            const extrairItensCompletosArray = (str, arrOpenPos, permitirArray = false) => {
                 const out = [];
                 let pos = arrOpenPos + 1;
                 while (pos < str.length) {
                     pos = pularEspacos(str, pos);
                     if (pos >= str.length || str[pos] === "]") break;
                     if (str[pos] === ",") { pos++; continue; }
-                    if (str[pos] !== "{") break;
+                    const ch = str[pos];
+                    if (ch !== "{" && !(permitirArray && ch === "[")) break;
                     const blk = lerBlocoJsonBalanceado(str, pos);
                     if (!blk.complete) break;
                     try {
-                        const obj = JSON.parse(blk.raw);
-                        if (obj && typeof obj === "object" && !Array.isArray(obj)) out.push(obj);
+                        const item = JSON.parse(blk.raw);
+                        if (item && typeof item === "object" && (permitirArray || !Array.isArray(item))) out.push(item);
                     } catch (_) {}
                     pos = blk.endPos;
                 }
@@ -12366,7 +12367,7 @@
 
             let raciocinioSenior = Array.isArray(campos.raciocinio_senior) ? campos.raciocinio_senior : [];
             if (!raciocinioSenior.length && typeof incompletos.raciocinio_senior === "number" && src[incompletos.raciocinio_senior] === "[") {
-                raciocinioSenior = extrairObjetosCompletosArray(src, incompletos.raciocinio_senior);
+                raciocinioSenior = extrairItensCompletosArray(src, incompletos.raciocinio_senior, false);
             }
 
             let sugestoesRapidas = Array.isArray(campos.sugestoes_rapidas) ? campos.sugestoes_rapidas : [];
@@ -12384,11 +12385,11 @@
                 const { campos: pCampos, incompletos: pInc } = extrairCamposObjetoJson(planoSrc);
                 let acoesRec = Array.isArray(pCampos.acoes) ? pCampos.acoes : [];
                 if (!acoesRec.length && typeof pInc.acoes === "number" && planoSrc[pInc.acoes] === "[") {
-                    acoesRec = extrairObjetosCompletosArray(planoSrc, pInc.acoes);
+                    acoesRec = extrairItensCompletosArray(planoSrc, pInc.acoes, true);
                 }
                 if (acoesRec.length) {
                     planoAcao = {
-                        titulo: String(pCampos.titulo || "Proposta Estratégica (Onda Recuperada)").trim(),
+                        titulo: String(pCampos.titulo || "Proposta Estratégica (Lote Recuperado)").trim(),
                         resumo_estrategico: String(pCampos.resumo_estrategico || pCampos.resumo || "").trim(),
                         acoes: acoesRec
                     };
@@ -12402,7 +12403,7 @@
             return {
                 modo_detectado: String(campos.modo_detectado || (planoAcao ? "COMANDO" : "PERGUNTA")).trim(),
                 raciocinio_senior: raciocinioSenior,
-                resposta_markdown: respostaMd || `Recuperei **${planoAcao.acoes.length} ação(ões) válidas** desta onda antes do limite de tamanho da resposta.`,
+                resposta_markdown: respostaMd || `Recuperei **${planoAcao.acoes.length} ação(ões) válidas** deste lote antes do limite de tamanho da resposta.`,
                 sugestoes_rapidas: sugestoesRapidas,
                 sugestoes_memoria: sugestoesMemoria,
                 plano_acao: planoAcao,
@@ -12440,10 +12441,12 @@
 
             for (let idx = 0; idx < candidatos.length; idx++) {
                 const modelo = candidatos[idx];
-                for (const tentarSemMime of [false, true]) {
+                let maxTokAtual = opts.maxOutputTokens ? Number(opts.maxOutputTokens) : 0;
+                for (let tentativa = 0; tentativa < 3; tentativa++) {
+                    const tentarSemMime = tentativa === 2;
                     const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`;
                     const genCfg = { temperature: typeof opts.temperature === "number" ? opts.temperature : 0.2 };
-                    if (opts.maxOutputTokens) genCfg.maxOutputTokens = Number(opts.maxOutputTokens);
+                    if (maxTokAtual) genCfg.maxOutputTokens = maxTokAtual;
                     if (!tentarSemMime && opts.jsonMode !== false) genCfg.responseMimeType = "application/json";
 
                     let resp;
@@ -12485,7 +12488,12 @@
                     if (resp.status === 401 || resp.status === 403 || /api[_\s]?key|invalid.*key|permission/i.test(apiMsg)) {
                         throw new Error(`Chave API Gemini inválida ou bloqueada (HTTP ${resp.status}): ${apiMsg}`);
                     }
+                    if (resp.status === 400 && maxTokAtual > 8192 && /max[_\s]?output[_\s]?tokens|token|limit|exceed/i.test(apiMsg)) {
+                        maxTokAtual = 8192;
+                        continue;
+                    }
                     if (!tentarSemMime && resp.status === 400 && /mime|json|schema/i.test(apiMsg)) {
+                        tentativa = 1;
                         continue;
                     }
                     if (resp.status === 404 && !tentouDesc && idx >= candidatos.length - 2) {
@@ -12733,15 +12741,33 @@
 
             rawPlanoAcao.acoes.forEach((raw, idx) => {
                 if (!raw || typeof raw !== "object") return;
-                const tipo = String(raw.tipo || "").toUpperCase();
-                const anoDest = Number(raw.anoDestino || anoPadrao || ceperaPlanAno);
+                let item = raw;
+                if (Array.isArray(raw)) {
+                    const tArr = String(raw[0] || "").trim().toUpperCase();
+                    const isReag = tArr === "R" || tArr === "REAGENDAR";
+                    const isAg = tArr === "A" || tArr === "AGENDAR";
+                    if (!isReag && !isAg) return;
+                    item = {
+                        tipo: isReag ? "REAGENDAR" : "AGENDAR",
+                        ordemId: isReag ? String(raw[1] || "").trim() : "",
+                        planoId: isAg ? String(raw[1] || "").trim() : "",
+                        semanaDestino: raw[2],
+                        motivo: raw[3],
+                        anoDestino: raw[4],
+                        diaSemanaDestino: raw[5]
+                    };
+                }
+                const tRaw = String(item.tipo || item.t || "").trim().toUpperCase();
+                const tipo = (tRaw === "R" || tRaw === "REAGENDAR") ? "REAGENDAR" : ((tRaw === "A" || tRaw === "AGENDAR") ? "AGENDAR" : "");
+                if (!tipo) return;
+                const anoDest = Number(item.anoDestino ?? item.ano ?? item.a ?? anoPadrao ?? ceperaPlanAno) || Number(anoPadrao || ceperaPlanAno);
                 const totalW = getIsoWeeksInYear(anoDest);
-                const semDest = Math.max(1, Math.min(totalW, Number(raw.semanaDestino || raw.semana || 1)));
-                const diaDest = Math.max(1, Math.min(7, Number(raw.diaSemanaDestino || ceperaPlanState.config.diaPadrao || 6)));
-                const motivo = String(raw.motivo || "Otimização estratégica de capacidade").trim();
+                const semDest = Math.max(1, Math.min(totalW, Number(item.semanaDestino ?? item.semana ?? item.s ?? 1) || 1));
+                const diaDest = Math.max(1, Math.min(7, Number(item.diaSemanaDestino ?? item.dia ?? item.d ?? ceperaPlanState.config.diaPadrao ?? 6) || 6));
+                const motivo = String(item.motivo || item.m || "Otimização estratégica de capacidade").trim();
 
                 if (tipo === "REAGENDAR") {
-                    const ord = mapOrdemId.get(String(raw.ordemId || "").trim());
+                    const ord = mapOrdemId.get(String(item.ordemId || item.oid || item.o || "").trim());
                     if (!ord) return;
                     // TRAVA ABSOLUTA DE SEGURANÇA: nunca altera concluída, em andamento ou cancelada!
                     if (ord.status === "concluido" || ord.status === "andamento" || ord.status === "cancelado") {
@@ -12777,9 +12803,11 @@
                         _qtdDias: qtdDias
                     });
                 } else if (tipo === "AGENDAR") {
-                    const p = mapPlanoId.get(String(raw.planoId || "").trim())
-                        || (raw.planoCodigo ? mapPlanoCod.get(normKey(raw.planoCodigo)) : null)
-                        || (raw.codigo ? mapPlanoCod.get(normKey(raw.codigo)) : null);
+                    const refPlano = String(item.planoId || item.pid || item.p || item.id || "").trim();
+                    const p = mapPlanoId.get(refPlano)
+                        || (refPlano ? mapPlanoCod.get(normKey(refPlano)) : null)
+                        || (item.planoCodigo ? mapPlanoCod.get(normKey(item.planoCodigo)) : null)
+                        || (item.codigo ? mapPlanoCod.get(normKey(item.codigo)) : null);
                     if (!p) return;
                     const dedupKey = `A_${p.id}_${anoDest}_S${semDest}`;
                     if (chavesDuplicadas.has(dedupKey)) return;
@@ -13392,11 +13420,13 @@ REGRAS INVIOLÁVEIS DE SEGURANÇA, LOTES EM ONDAS E MEMÓRIA:
 2. Respeite "memorias_permanentes" e "config".
 3. **MEMÓRIA ("sugestoes_memoria")**: retorne [] em 95% das conversas! NUNCA sugira memória em perguntas/consultas ou regras que já existam em "memorias_permanentes" ou já façam parte das 7 Leis acima. Só sugira quando o gestor ditar uma NOVA restrição específica da fábrica Cepêra.
 4. Use APENAS IDs REAIS de "planos_sem_agenda" ou "planos_agendados".
-5. **LOTES EM ONDAS (OBRIGATÓRIO PARA PEDIDOS GRANDES — EVITA CORTE DE RESPOSTA)**:
-   - Se o comando envolver mais de **25 planos/ordens** (ex.: "distribuir os 78 planos"), NUNCA tente colocar tudo numa única resposta gigante!
-   - Gere **NO MÁXIMO 25 ações por onda** (ex.: Onda 1 com os 25 planos mais críticos primeiro: P1 / Classe A, depois P2 / Classe B).
-   - Mantenha cada "motivo" ultra-objetivo (**máximo 10 palavras**).
-   - Informe claramente em "resposta_markdown" quantos planos entraram nesta onda e quantos restam, e coloque "Continuar com a próxima onda (próximos 25 planos)" como 1ª opção em "sugestoes_rapidas".
+5. **LOTES GRANDES EM FORMATO ULTRA-COMPACTO (ATÉ 120 AÇÕES DE UMA VEZ!)**:
+   - Você PODE e DEVE atender pedidos grandes (como 50, 78, 100 ou até **120 ações**) em uma ÚNICA proposta completa — NÃO fragmente lotes de até 120 ações em ondas pequenas!
+   - Para caber tudo rápido e sem corte, use SEMPRE o **formato ultra-compacto de tupla** em "acoes" (cada ação vira um array curto):
+     • Agendar novo plano: ["A", "PLANO_ID_REAL", 16, "Motivo curto (máx. 6 palavras)"]
+     • Reagendar ordem: ["R", "ORDEM_ID_REAL", 14, "Motivo curto (máx. 6 palavras)"]
+     • (Se ano ou dia da semana diferir do padrão ${ano} / dia ${ceperaPlanState.config.diaPadrao || 6}, informe como 5º e 6º itens: ["A", "ID", 16, "Motivo", 2028, 3])
+   - SÓ divida em ondas se o pedido ultrapassar **120 ações** (nesse caso entregue 100–120 ações prioritárias agora — P1/Classe A primeiro — e coloque "Continuar com o lote restante" como 1ª opção em "sugestoes_rapidas").
 
 RESPONDA OBRIGATORIAMENTE EM JSON VÁLIDO:
 {
@@ -13409,13 +13439,13 @@ RESPONDA OBRIGATORIAMENTE EM JSON VÁLIDO:
   "sugestoes_memoria": [],
   "plano_acao": null
 }
-Quando modo_detectado for COMANDO com alterações reais no calendário, preencha "plano_acao" (máx. 25 ações por onda):
+Quando modo_detectado for COMANDO com alterações reais no calendário, preencha "plano_acao" usando tuplas compactas em "acoes" (suporta até 120 ações de uma só vez):
 {
-  "titulo": "Título objetivo do plano de ação (ex.: Onda 1 — 25 Planos Críticos)",
+  "titulo": "Título objetivo do plano de ação",
   "resumo_estrategico": "Resumo do ganho de disponibilidade/OEE e equilíbrio",
   "acoes": [
-    { "tipo": "REAGENDAR", "ordemId": "OID_REAL", "planoId": "PLANO_ID_REAL", "semanaDestino": 14, "anoDestino": ${ano}, "diaSemanaDestino": ${ceperaPlanState.config.diaPadrao || 6}, "motivo": "Curto (máx. 10 palavras)" },
-    { "tipo": "AGENDAR", "planoId": "PLANO_ID_REAL", "semanaDestino": 16, "anoDestino": ${ano}, "diaSemanaDestino": ${ceperaPlanState.config.diaPadrao || 6}, "motivo": "Curto (máx. 10 palavras)" }
+    ["R", "OID_REAL", 14, "Motivo curto (máx. 6 palavras)"],
+    ["A", "PLANO_ID_REAL", 16, "Motivo curto (máx. 6 palavras)"]
   ]
 }
 
@@ -13431,7 +13461,7 @@ ${textoUsuario}`;
                 const { text, model, finishReason } = await chamarGeminiCeperaPlan(apiKey, promptSistema, {
                     temperature: 0.35,
                     jsonMode: true,
-                    maxOutputTokens: 16384
+                    maxOutputTokens: 32768
                 });
 
                 const parsed = extrairJsonObjetoCeperaPlan(text);
@@ -13485,12 +13515,12 @@ ${textoUsuario}`;
 
                     if (foiTruncado) {
                         if (proposta && proposta.acoes.length) {
-                            respostaTxt += `\n\n**Onda parcial recuperada com segurança:** o lote pedido era grande demais para uma única resposta da IA, então recuperei automaticamente as **${proposta.acoes.length} ação(ões) válidas** abaixo (já auditadas pelo Verificador Sênior). Aplique esta onda e clique em **"Continuar com a próxima onda"** para concluir os planos restantes.`;
+                            respostaTxt += `\n\n**Lote parcial recuperado com segurança:** a resposta atingiu o limite de saída do modelo, mas recuperei automaticamente as **${proposta.acoes.length} ação(ões) válidas** abaixo (já auditadas pelo Verificador Sênior). Aplique este lote e clique em **"Continuar com o lote restante"** para concluir o que faltou.`;
                         } else {
-                            respostaTxt += `\n\n**Nota:** esta resposta atingiu o limite de tamanho antes de concluir todas as ações. Peça para dividir em ondas de até 25 planos para máxima precisão.`;
+                            respostaTxt += `\n\n**Nota:** esta resposta atingiu o limite de saída do modelo antes de fechar as ações. Peça em lotes maiores de até 80–100 planos ou use o Motor Local.`;
                         }
-                        const chipProxOnda = "Continuar com a próxima onda (próximos 25 planos)";
-                        if (!sugestoes.some(s => normKey(s).includes("onda"))) {
+                        const chipProxOnda = "Continuar com o lote restante";
+                        if (!sugestoes.some(s => normKey(s).includes("restante") || normKey(s).includes("onda"))) {
                             sugestoes = [chipProxOnda, ...sugestoes].slice(0, 4);
                         }
                     }
@@ -13498,9 +13528,9 @@ ${textoUsuario}`;
                     const rawClean = String(text || "").trim();
                     const pareceJsonCru = /^\s*[\{\[]/.test(rawClean) || /"(?:modo_detectado|plano_acao|resposta_markdown|raciocinio_senior)"\s*:/.test(rawClean);
                     if (pareceJsonCru || !rawClean) {
-                        respostaTxt = `O volume de planos pedidos de uma só vez excedeu o limite de saída da IA, e a resposta foi interrompida antes de fechar. Para manter 100% de precisão na Árvore de Ativos e zero colisões Classe A, vamos dividir em **ondas de até 25 planos** (ou acionar o **Motor Local** abaixo):`;
+                        respostaTxt = `O volume de planos excedeu o limite de saída do modelo atual e a resposta foi interrompida antes de fechar. Você pode tentar novamente em um lote de até **80–100 planos** ou acionar o **Motor Local** abaixo para preencher tudo instantaneamente:`;
                         sugestoes = [
-                            "Montar Onda 1 com os 25 planos mais críticos (Classe A / P1 primeiro)",
+                            "Distribuir os primeiros 80 planos prioritários (Classe A / P1 primeiro)",
                             "Mostrar o que falta agendar agrupado por equipamento e prioridade"
                         ];
                         fallbackButtons = [
@@ -13679,107 +13709,115 @@ ${textoUsuario}`;
 
             let sucesso = 0;
             let ignoradasLock = 0;
+            let processadas = 0;
+
+            const aplicarAcaoUnica = async (ac) => {
+                if (ac.tipo === "REAGENDAR") {
+                    const ord = ordensMap.get(ac.ordemId);
+                    if (!ord || ord.status === "concluido" || ord.status === "andamento" || ord.status === "cancelado") {
+                        ignoradasLock++;
+                        return;
+                    }
+                    const reprogAnt = Array.isArray(ord.reprogramacoes) ? ord.reprogramacoes : [];
+                    undoRecord.atualizadas.push({
+                        id: ord.id,
+                        anterior: {
+                            data: ord.data || "",
+                            dataFim: ord.dataFim || ord.data || "",
+                            datas: Array.isArray(ord.datas) ? ord.datas : (ord.data ? [ord.data] : []),
+                            semana: Number(ord.semana) || getIsoWeekInfo(ord.data).week,
+                            ano: Number(ord.ano) || getIsoWeekInfo(ord.data).isoYear,
+                            reprogramacoes: reprogAnt
+                        }
+                    });
+                    const novasDatas = (ac.novasDatas && ac.novasDatas.length)
+                        ? ac.novasDatas
+                        : resolverDatasParaSemanaDestino(ac.anoDestino, ac.semanaDestino, ceperaPlanState.config.diaPadrao, 1);
+                    const wiNova = getIsoWeekInfo(novasDatas[0]);
+                    const novoLog = {
+                        de: ord.data || "",
+                        para: novasDatas[0],
+                        motivo: `[CEPERA PLAN] ${ac.motivo || prop.titulo}`,
+                        por: usuarioLogado?.nome || "Admin Master",
+                        em: new Date().toISOString()
+                    };
+                    await updateDoc(doc(db, "ag_manutencao", ord.id), {
+                        data: novasDatas[0],
+                        dataFim: novasDatas[novasDatas.length - 1],
+                        datas: novasDatas,
+                        semana: wiNova.week,
+                        ano: wiNova.isoYear,
+                        reprogramacoes: [...reprogAnt, novoLog],
+                        atualizadoEm: new Date().toISOString()
+                    });
+                    sucesso++;
+                } else if (ac.tipo === "AGENDAR") {
+                    const p = planosMap.get(ac.planoId);
+                    if (!p) return;
+                    const novasDatas = (ac.novasDatas && ac.novasDatas.length)
+                        ? ac.novasDatas
+                        : resolverDatasParaSemanaDestino(ac.anoDestino, ac.semanaDestino, ceperaPlanState.config.diaPadrao, 1);
+                    const wiNova = getIsoWeekInfo(novasDatas[0]);
+                    const checklistExec = (p.checklist || []).map(it => ({
+                        id: it.id, tarefa: it.tarefa, criterio: it.criterio || "", peca: it.peca || "", critico: Boolean(it.critico), status: "", obs: ""
+                    }));
+                    const refCriada = await addDoc(colManutencao, {
+                        kind: "agendamento",
+                        origem: "modulo_preventivas",
+                        tipo: "preventiva",
+                        status: "pendente",
+                        data: novasDatas[0],
+                        dataFim: novasDatas[novasDatas.length - 1],
+                        datas: novasDatas,
+                        semana: wiNova.week,
+                        ano: wiNova.isoYear,
+                        dataOriginal: novasDatas[0],
+                        hora: ceperaPlanState.config.horaPadrao || "08:00",
+                        titulo: `${p.codigo ? p.codigo + " — " : ""}${p.titulo}`,
+                        setor: p.setor || "",
+                        maquina: p.maquina || "",
+                        equipamento: p.equipamento || "",
+                        conjunto: p.conjunto || "",
+                        subconjunto: p.subconjunto || "",
+                        tag: p.tag || "",
+                        ativoId: p.ativoId || "",
+                        planoId: p.id,
+                        planoCodigo: p.codigo || "",
+                        planoRevisao: p.revisao || "Rev. 01",
+                        prioridade: getPrioridadePlanoDoc(p, "P3"),
+                        criticidade: getPrioridadePlanoDoc(p, "P3"),
+                        criticidadeLinha: getClasseLinhaAtivo(p.setor, p.maquina).classe || normalizarCriticidade(p.criticidadeLinha),
+                        periodicidade: p.periodicidade || "Mensal",
+                        modoAgendamento: p.modoAgendamento || "fixo",
+                        paradaNecessaria: p.paradaNecessaria || "sim",
+                        duracaoEstimadaMin: Number(p.duracaoEstimadaMin) || 60,
+                        duracaoRealMin: 0,
+                        epis: p.epis || "",
+                        pecas: p.pecas || "",
+                        equipe: p.disciplina || p.equipe || "Mecânica",
+                        responsavel: p.responsavel || "",
+                        descricao: `[CEPERA PLAN • ${p.codigo || ""}] ${ac.motivo || prop.titulo}`,
+                        checklistExec,
+                        fotos: [],
+                        reprogramacoes: [],
+                        geradaPorRecorrencia: false,
+                        criadoPor: `${usuarioLogado?.nome || "Admin Master"} (CEPERA PLAN)`,
+                        criadoEm: new Date().toISOString()
+                    });
+                    undoRecord.criadasIds.push(refCriada.id);
+                    sucesso++;
+                }
+            };
 
             try {
-                for (let i = 0; i < ativas.length; i++) {
-                    const ac = ativas[i];
-                    if (btn) btn.innerText = `Aplicando ${i + 1}/${ativas.length}...`;
-
-                    if (ac.tipo === "REAGENDAR") {
-                        const ord = ordensMap.get(ac.ordemId);
-                        if (!ord || ord.status === "concluido" || ord.status === "andamento" || ord.status === "cancelado") {
-                            ignoradasLock++;
-                            continue;
-                        }
-                        const reprogAnt = Array.isArray(ord.reprogramacoes) ? ord.reprogramacoes : [];
-                        undoRecord.atualizadas.push({
-                            id: ord.id,
-                            anterior: {
-                                data: ord.data || "",
-                                dataFim: ord.dataFim || ord.data || "",
-                                datas: Array.isArray(ord.datas) ? ord.datas : (ord.data ? [ord.data] : []),
-                                semana: Number(ord.semana) || getIsoWeekInfo(ord.data).week,
-                                ano: Number(ord.ano) || getIsoWeekInfo(ord.data).isoYear,
-                                reprogramacoes: reprogAnt
-                            }
-                        });
-                        const novasDatas = (ac.novasDatas && ac.novasDatas.length)
-                            ? ac.novasDatas
-                            : resolverDatasParaSemanaDestino(ac.anoDestino, ac.semanaDestino, ceperaPlanState.config.diaPadrao, 1);
-                        const wiNova = getIsoWeekInfo(novasDatas[0]);
-                        const novoLog = {
-                            de: ord.data || "",
-                            para: novasDatas[0],
-                            motivo: `[CEPERA PLAN] ${ac.motivo || prop.titulo}`,
-                            por: usuarioLogado?.nome || "Admin Master",
-                            em: new Date().toISOString()
-                        };
-                        await updateDoc(doc(db, "ag_manutencao", ord.id), {
-                            data: novasDatas[0],
-                            dataFim: novasDatas[novasDatas.length - 1],
-                            datas: novasDatas,
-                            semana: wiNova.week,
-                            ano: wiNova.isoYear,
-                            reprogramacoes: [...reprogAnt, novoLog],
-                            atualizadoEm: new Date().toISOString()
-                        });
-                        sucesso++;
-                    } else if (ac.tipo === "AGENDAR") {
-                        const p = planosMap.get(ac.planoId);
-                        if (!p) continue;
-                        const novasDatas = (ac.novasDatas && ac.novasDatas.length)
-                            ? ac.novasDatas
-                            : resolverDatasParaSemanaDestino(ac.anoDestino, ac.semanaDestino, ceperaPlanState.config.diaPadrao, 1);
-                        const wiNova = getIsoWeekInfo(novasDatas[0]);
-                        const checklistExec = (p.checklist || []).map(it => ({
-                            id: it.id, tarefa: it.tarefa, criterio: it.criterio || "", peca: it.peca || "", critico: Boolean(it.critico), status: "", obs: ""
-                        }));
-                        const refCriada = await addDoc(colManutencao, {
-                            kind: "agendamento",
-                            origem: "modulo_preventivas",
-                            tipo: "preventiva",
-                            status: "pendente",
-                            data: novasDatas[0],
-                            dataFim: novasDatas[novasDatas.length - 1],
-                            datas: novasDatas,
-                            semana: wiNova.week,
-                            ano: wiNova.isoYear,
-                            dataOriginal: novasDatas[0],
-                            hora: ceperaPlanState.config.horaPadrao || "08:00",
-                            titulo: `${p.codigo ? p.codigo + " — " : ""}${p.titulo}`,
-                            setor: p.setor || "",
-                            maquina: p.maquina || "",
-                            equipamento: p.equipamento || "",
-                            conjunto: p.conjunto || "",
-                            subconjunto: p.subconjunto || "",
-                            tag: p.tag || "",
-                            ativoId: p.ativoId || "",
-                            planoId: p.id,
-                            planoCodigo: p.codigo || "",
-                            planoRevisao: p.revisao || "Rev. 01",
-                            prioridade: getPrioridadePlanoDoc(p, "P3"),
-                            criticidade: getPrioridadePlanoDoc(p, "P3"),
-                            criticidadeLinha: getClasseLinhaAtivo(p.setor, p.maquina).classe || normalizarCriticidade(p.criticidadeLinha),
-                            periodicidade: p.periodicidade || "Mensal",
-                            modoAgendamento: p.modoAgendamento || "fixo",
-                            paradaNecessaria: p.paradaNecessaria || "sim",
-                            duracaoEstimadaMin: Number(p.duracaoEstimadaMin) || 60,
-                            duracaoRealMin: 0,
-                            epis: p.epis || "",
-                            pecas: p.pecas || "",
-                            equipe: p.disciplina || p.equipe || "Mecânica",
-                            responsavel: p.responsavel || "",
-                            descricao: `[CEPERA PLAN • ${p.codigo || ""}] ${ac.motivo || prop.titulo}`,
-                            checklistExec,
-                            fotos: [],
-                            reprogramacoes: [],
-                            geradaPorRecorrencia: false,
-                            criadoPor: `${usuarioLogado?.nome || "Admin Master"} (CEPERA PLAN)`,
-                            criadoEm: new Date().toISOString()
-                        });
-                        undoRecord.criadasIds.push(refCriada.id);
-                        sucesso++;
-                    }
+                const CHUNK_SIZE = 10;
+                for (let i = 0; i < ativas.length; i += CHUNK_SIZE) {
+                    const fatia = ativas.slice(i, i + CHUNK_SIZE);
+                    await Promise.all(fatia.map(async (ac) => {
+                        await aplicarAcaoUnica(ac);
+                        processadas++;
+                        if (btn) btn.innerText = `Aplicando ${processadas}/${ativas.length}...`;
+                    }));
                 }
 
                 prop.aplicada = true;
@@ -13806,18 +13844,30 @@ ${textoUsuario}`;
             if (!confirm(`Desfazer o último lote do CEPERA PLAN ("${undo.titulo}")?\n\nIsso vai reverter ${undo.atualizadas?.length || 0} reagendamento(s) e remover ${undo.criadasIds?.length || 0} ordem(ns) criada(s).`)) return;
 
             const btn = document.getElementById("btnCeperaPlanUndo");
-            if (btn) { btn.disabled = true; btn.innerText = "Desfazendo..."; }
+            if (btn) { btn.disabled = true; btn.innerText = `Desfazendo 0/${total}...`; }
             try {
-                for (const item of (undo.atualizadas || [])) {
-                    if (!item?.id || !item?.anterior) continue;
-                    await updateDoc(doc(db, "ag_manutencao", item.id), {
-                        ...item.anterior,
-                        atualizadoEm: new Date().toISOString()
-                    });
+                let feitos = 0;
+                const CHUNK_UNDO = 10;
+                const atualizadas = (undo.atualizadas || []).filter(it => it?.id && it?.anterior);
+                for (let i = 0; i < atualizadas.length; i += CHUNK_UNDO) {
+                    const fatia = atualizadas.slice(i, i + CHUNK_UNDO);
+                    await Promise.all(fatia.map(async (item) => {
+                        await updateDoc(doc(db, "ag_manutencao", item.id), {
+                            ...item.anterior,
+                            atualizadoEm: new Date().toISOString()
+                        });
+                        feitos++;
+                        if (btn) btn.innerText = `Desfazendo ${feitos}/${total}...`;
+                    }));
                 }
-                for (const cid of (undo.criadasIds || [])) {
-                    if (!cid) continue;
-                    try { await deleteDoc(doc(db, "ag_manutencao", cid)); } catch (_) {}
+                const criadas = (undo.criadasIds || []).filter(Boolean);
+                for (let i = 0; i < criadas.length; i += CHUNK_UNDO) {
+                    const fatia = criadas.slice(i, i + CHUNK_UNDO);
+                    await Promise.all(fatia.map(async (cid) => {
+                        try { await deleteDoc(doc(db, "ag_manutencao", cid)); } catch (_) {}
+                        feitos++;
+                        if (btn) btn.innerText = `Desfazendo ${feitos}/${total}...`;
+                    }));
                 }
                 ceperaPlanState.ultimoLoteUndo = null;
                 ceperaPlanState.historico.push({
@@ -13922,7 +13972,7 @@ ${textoUsuario}`;
 
                     ${prop.colisoesEvitadasAuto ? `<div class="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-[10px] font-bold">✓ Verificador Sênior: ${prop.colisoesEvitadasAuto} colisão(ões) Classe A evitada(s) automaticamente (realocada para janela limpa).</div>` : ""}
 
-                    ${prop.truncadoRecuperado ? `<div class="px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-[10px] font-bold">Onda parcial recuperada: aplique estas ${prop.acoes.length} ação(ões) e clique em "Continuar com a próxima onda" para concluir os demais planos.</div>` : ""}
+                    ${prop.truncadoRecuperado ? `<div class="px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-[10px] font-bold">Lote parcial recuperado: aplique estas ${prop.acoes.length} ação(ões) e clique em "Continuar com o lote restante" para concluir os demais planos.</div>` : ""}
 
                     ${prop.bloqueadasIgnoradas ? `<div class="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-bold">Proteção ativa: ${prop.bloqueadasIgnoradas} ordem(ns) concluída(s) ou em andamento foram ignoradas automaticamente.</div>` : ""}
 
