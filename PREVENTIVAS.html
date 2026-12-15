@@ -11463,17 +11463,22 @@
         const refGeminiCofrePrev = doc(db, "pcm_config", "maestri_gemini_cofre");
         const refCeperaPlanCloud = doc(db, "pcm_config", "cepera_plan_memoria");
         const CEPERA_PLAN_MODELOS_FALLBACK = [
+            "gemini-4-hydrogen",
+            "gemini-3.8-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-2.5-flash"
+        ];
+        const CEPERA_PLAN_MODELOS_CONSULTA = [
             "gemini-3.5-flash-lite",
             "gemini-3.8-flash",
-            "gemini-3.1-flash-lite",
             "gemini-4-hydrogen",
             "gemini-2.5-flash"
         ];
         const CEPERA_PLAN_MODELOS_OPCOES = [
-            { id: "auto", label: "Auto Econômico (3.5 Flash-Lite → 3.8 Flash • ~R$ 0,01/msg)" },
-            { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Mais Barato • $0.30/$2.50)" },
-            { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Equilibrado • $0.75/$3.75)" },
-            { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen (Avançado • $1.50/$7.50)" },
+            { id: "auto", label: "Auto Inteligente + Eco (Comandos: Gemini 4 Hydrogen • Perguntas: 3.5 Flash-Lite)" },
+            { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Forte + 2x Mais Barato • $0.75/$3.75)" },
+            { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen (Sempre Gemini 4 • $1.50/$7.50)" },
+            { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Ultra Barato • $0.30/$2.50)" },
             { id: "gemini-4-neon", label: "Gemini 4 Neon (⚠️ Alto Custo • $3.00/$15.00)" },
             { id: "gemini-4-carbon", label: "Gemini 4 Carbon (⚠️ Muito Caro • $4.00/$20.00)" }
         ];
@@ -11523,7 +11528,7 @@
                 priorizarP1Auto: true,
                 modoEconomico: true,
                 modeloPreferido: "auto",
-                thinkingLevel: "low"
+                thinkingLevel: "medium"
             },
             memorias: [],
             entrevista: {
@@ -13027,10 +13032,14 @@
             return /^gemini-(?:4|3\.\d+)/.test(m);
         }
 
-        function montarCandidatosModeloCeperaPlan() {
+        function montarCandidatosModeloCeperaPlan(opts = {}) {
             const pref = String(ceperaPlanState.config?.modeloPreferido || "auto").trim();
+            const isEco = isCeperaPlanModoEconomico();
             if (pref && pref !== "auto") {
                 return [...new Set([pref, ...CEPERA_PLAN_MODELOS_FALLBACK])];
+            }
+            if (isEco && opts.ehConsulta) {
+                return [...CEPERA_PLAN_MODELOS_CONSULTA];
             }
             return [...CEPERA_PLAN_MODELOS_FALLBACK];
         }
@@ -13038,23 +13047,24 @@
         async function chamarGeminiCeperaPlan(apiKeyRaw, promptText, opts = {}) {
             const apiKey = limparChaveGeminiPrev(apiKeyRaw);
             if (!apiKey) throw new Error("Chave Gemini API não configurada.");
-            let candidatos = montarCandidatosModeloCeperaPlan();
+            let candidatos = montarCandidatosModeloCeperaPlan(opts);
             let ultimoErro = "Falha ao consultar Gemini.";
             let tentouDesc = false;
 
             const isEco = isCeperaPlanModoEconomico();
-            let thinkingPref = String(opts.thinkingLevel || ceperaPlanState.config?.thinkingLevel || "low").toLowerCase();
-            if (isEco && !opts.thinkingLevel && (thinkingPref === "high" || thinkingPref === "medium")) {
-                thinkingPref = "low";
+            let thinkingPref = String(opts.thinkingLevel || ceperaPlanState.config?.thinkingLevel || "medium").toLowerCase();
+            if (isEco && !opts.thinkingLevel) {
+                if (opts.ehConsulta) thinkingPref = "low";
+                else if (thinkingPref === "high") thinkingPref = "medium";
             }
-            const thinkingValido = ["minimal", "low", "medium", "high"].includes(thinkingPref) ? thinkingPref : "low";
+            const thinkingValido = ["minimal", "low", "medium", "high"].includes(thinkingPref) ? thinkingPref : "medium";
 
             for (let idx = 0; idx < candidatos.length; idx++) {
                 const modelo = candidatos[idx];
                 const isNovaApi = modeloUsaApiGeminiNova(modelo);
                 const isCarbon = /gemini-4-carbon/i.test(modelo);
                 const isFlashLite = /flash-lite/i.test(modelo);
-                let maxTokAtual = opts.maxOutputTokens ? Number(opts.maxOutputTokens) : (isEco ? 4096 : 16384);
+                let maxTokAtual = opts.maxOutputTokens ? Number(opts.maxOutputTokens) : (isEco ? (opts.ehConsulta ? 4096 : 8192) : 16384);
                 let usarThinking = isNovaApi;
                 let lvlAtual = (thinkingValido === "minimal" && !isFlashLite)
                     ? "low"
@@ -13343,21 +13353,23 @@
                     .sort((a, b) => ((b.sa || 0) + (b.ag || 0)) - ((a.sa || 0) + (a.ag || 0)))
                     .slice(0, 140);
 
-                // Injeção cirúrgica sob demanda: detecta códigos de plano ou 1–3 máquinas citadas explicitamente
+                // Injeção cirúrgica sob demanda: detecta códigos de plano, 1–3 máquinas ou semanas citadas (ex.: S14, semana 14)
                 const txtNorm = normKey(textoUsuario || "");
                 const codigosCitados = [...new Set((String(textoUsuario || "").match(/\b[A-Za-z]{2,5}[-_ ]?\d{1,5}\b/g) || []).map(c => normKey(c)))];
+                const semanasCitadas = [...new Set([...String(textoUsuario || "").matchAll(/\b(?:s|sem(?:ana)?\.?\s*)(\d{1,2})\b/gi)].map(m => Number(m[1])).filter(n => n >= 1 && n <= 53))].slice(0, 4);
                 const maqsCitadas = txtNorm
                     ? catalogoFiltros.maquinas.filter(mq => mq.length >= 3 && txtNorm.includes(normKey(mq))).slice(0, 3)
                     : [];
                 const alvosCitados = [];
-                if (codigosCitados.length || maqsCitadas.length) {
+                if (codigosCitados.length || maqsCitadas.length || semanasCitadas.length) {
                     const todosPlanosCtx = [...planosSemAgendaList, ...planosAgendadosList];
                     for (const it of todosPlanosCtx) {
-                        if (alvosCitados.length >= 25) break;
+                        if (alvosCitados.length >= 30) break;
                         const cNorm = normKey(it.cod || "");
                         const bateCod = codigosCitados.length && cNorm && codigosCitados.some(cc => cNorm === cc || cNorm.includes(cc));
                         const bateMaq = maqsCitadas.length && maqsCitadas.some(mq => normKey(it.maq) === normKey(mq));
-                        if (bateCod || bateMaq) {
+                        const bateSem = semanasCitadas.length && (it.ordens || []).some(o => semanasCitadas.includes(o.s));
+                        if (bateCod || bateMaq || bateSem) {
                             alvosCitados.push({
                                 id: it.id,
                                 cod: it.cod,
@@ -15447,8 +15459,8 @@ ${textoUsuario}`;
                 const { text, model, finishReason, usage } = await chamarGeminiCeperaPlan(apiKey, promptSistema, {
                     temperature: 0.15,
                     jsonMode: true,
-                    maxOutputTokens: isEco ? 4096 : 16384,
-                    ...(isEco && ehPergunta ? { thinkingLevel: "minimal" } : {})
+                    ehConsulta: ehPergunta,
+                    maxOutputTokens: isEco ? (ehPergunta ? 4096 : 8192) : 16384
                 });
 
                 const parsed = extrairJsonObjetoCeperaPlan(text);
@@ -16465,7 +16477,7 @@ ${textoUsuario}`;
             const chave = getChaveGeminiAtivaCeperaPlan();
             const bloqTxt = (cfg.semanasBloqueadas || []).join(", ");
             const modPref = String(cfg.modeloPreferido || "auto");
-            const thinkPref = String(cfg.thinkingLevel || "low");
+            const thinkPref = String(cfg.thinkingLevel || "medium");
             const isEco = isCeperaPlanModoEconomico();
             const isModeloCaro = /carbon|neon/i.test(modPref);
             const usoHoje = getUsoDiarioCeperaPlan();
@@ -16478,17 +16490,17 @@ ${textoUsuario}`;
                 <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
                     <div class="flex items-start justify-between gap-2">
                         <div>
-                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">Cérebro IA • Economia & Solver Matemático</div>
-                            <div class="text-xs font-extrabold text-slate-900 mt-0.5">${chave ? `Conectada (${chave.slice(0, 6)}...${chave.slice(-3)}) • Modelo: ${escapeHtml(ceperaPlanUltimoModeloOk || (modPref === "auto" ? "Auto Econômico" : modPref))}` : "Chave Gemini não configurada"}</div>
-                            <p class="text-[10.5px] font-semibold text-slate-500 mt-0.5">O Solver Matemático faz os cálculos localmente (R$ 0,00). A IA só traduz seu comando.</p>
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">Cérebro IA • Economia Inteligente + Solver</div>
+                            <div class="text-xs font-extrabold text-slate-900 mt-0.5">${chave ? `Conectada (${chave.slice(0, 6)}...${chave.slice(-3)}) • Modelo: ${escapeHtml(ceperaPlanUltimoModeloOk || (modPref === "auto" ? "Auto Inteligente + Eco" : modPref))}` : "Chave Gemini não configurada"}</div>
+                            <p class="text-[10.5px] font-semibold text-slate-500 mt-0.5">Comandos mantêm <strong>Gemini 4 Hydrogen + Solver local</strong> (mesma eficiência!); contexto enxuto corta ~95% dos tokens.</p>
                         </div>
                     </div>
 
                     <div class="p-2.5 rounded-xl bg-emerald-50/75 border border-emerald-200 space-y-2">
                         <label class="flex items-start justify-between gap-3 cursor-pointer">
                             <div>
-                                <div class="text-[11px] font-extrabold text-emerald-950">Modo Ultra-Econômico (-95% custo de API)</div>
-                                <div class="text-[10px] font-semibold text-emerald-800/90 mt-0.5">Contexto compacto (~3k tok vs 75k), thinking baixo e botões rápidos no Motor Local (R$ 0,00).</div>
+                                <div class="text-[11px] font-extrabold text-emerald-950">Modo Econômico Inteligente (-95% tokens sem perder qualidade)</div>
+                                <div class="text-[10px] font-semibold text-emerald-800/90 mt-0.5">Contexto compacto (~3k tok vs 75k), perguntas em 3.5 Flash-Lite (~R$ 0,01) e comandos em Gemini 4 Hydrogen (~R$ 0,08) + Solver local.</div>
                             </div>
                             <input type="checkbox" id="cpCfgModoEco" ${isEco ? "checked" : ""} onchange="alternarModoEconomicoCeperaPlan()" class="w-4 h-4 mt-0.5 accent-emerald-700 rounded cursor-pointer shrink-0">
                         </label>
@@ -16500,8 +16512,8 @@ ${textoUsuario}`;
 
                     ${isModeloCaro ? `
                         <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-2 flex-wrap">
-                            <div class="text-[10.5px] font-bold text-rose-800">⚠️ Você está usando <strong>${escapeHtml(modPref)}</strong> (modelo caro). Troque para Flash-Lite para economizar até 13x!</div>
-                            <button type="button" onclick="aplicarPresetEconomicoCeperaPlan()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold shrink-0">Usar Auto Econômico</button>
+                            <div class="text-[10.5px] font-bold text-rose-800">⚠️ <strong>${escapeHtml(modPref)}</strong> custa até 3x mais por token. Use Auto Inteligente (Hydrogen + Flash-Lite) para mesma eficiência gastando centavos!</div>
+                            <button type="button" onclick="aplicarPresetEconomicoCeperaPlan()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold shrink-0">Ativar Auto Inteligente</button>
                         </div>
                     ` : ""}
 
@@ -16517,8 +16529,8 @@ ${textoUsuario}`;
                             <label class="block text-[10px] font-extrabold text-slate-500 mb-1">Profundidade de Raciocínio</label>
                             <select id="cpCfgThinking" onchange="salvarPreferenciaModeloCeperaPlan()" class="input-clean py-2 text-xs font-bold w-full">
                                 <option value="minimal" ${thinkPref === "minimal" ? "selected" : ""}>Mínimo — Ultra Barato</option>
-                                <option value="low" ${thinkPref === "low" ? "selected" : ""}>Baixo — Econômico (Recomendado)</option>
-                                <option value="medium" ${thinkPref === "medium" ? "selected" : ""}>Médio — Mais Custo</option>
+                                <option value="low" ${thinkPref === "low" ? "selected" : ""}>Baixo — Econômico</option>
+                                <option value="medium" ${thinkPref === "medium" ? "selected" : ""}>Médio — Forte + Econômico (Recomendado)</option>
                                 <option value="high" ${thinkPref === "high" ? "selected" : ""}>Alto — ⚠️ Alto Custo</option>
                             </select>
                         </div>
@@ -16587,25 +16599,25 @@ ${textoUsuario}`;
         window.alternarModoEconomicoCeperaPlan = async () => {
             const ativo = Boolean(document.getElementById("cpCfgModoEco")?.checked);
             ceperaPlanState.config.modoEconomico = ativo;
-            if (ativo && (ceperaPlanState.config.thinkingLevel === "high" || ceperaPlanState.config.thinkingLevel === "medium")) {
-                ceperaPlanState.config.thinkingLevel = "low";
+            if (ativo && ceperaPlanState.config.thinkingLevel === "high") {
+                ceperaPlanState.config.thinkingLevel = "medium";
             }
             renderCeperaPlanConfig();
             await salvarEstadoCeperaPlanNuvem();
             atualizarIndicadoresVivosCeperaPlan();
-            showToast(ativo ? "Modo Ultra-Econômico ativado (-95% tokens)!" : "Modo Completo ativado (mais tokens por consulta).", "success");
+            showToast(ativo ? "Modo Econômico Inteligente ativado (-95% tokens sem perder qualidade)!" : "Modo Completo ativado (mais tokens por consulta).", "success");
         };
 
         window.aplicarPresetEconomicoCeperaPlan = async () => {
             ceperaPlanState.config.modeloPreferido = "auto";
-            ceperaPlanState.config.thinkingLevel = "low";
+            ceperaPlanState.config.thinkingLevel = "medium";
             ceperaPlanState.config.modoEconomico = true;
             ceperaPlanUltimoModeloOk = "";
             safeStorage.set("cepera_plan_gemini_modelo_ok", "");
             renderCeperaPlanConfig();
             await salvarEstadoCeperaPlanNuvem();
             atualizarIndicadoresVivosCeperaPlan();
-            showToast("Preset Auto Econômico ativado (3.5 Flash-Lite + contexto compacto)!", "success");
+            showToast("Auto Inteligente + Eco ativado (Comandos: Gemini 4 Hydrogen • Perguntas: 3.5 Flash-Lite)!", "success");
         };
 
         window.zerarUsoDiarioCeperaPlan = () => {
@@ -16645,7 +16657,7 @@ ${textoUsuario}`;
 
         window.salvarPreferenciaModeloCeperaPlan = async () => {
             const mod = document.getElementById("cpCfgModelo")?.value || "auto";
-            const think = document.getElementById("cpCfgThinking")?.value || "low";
+            const think = document.getElementById("cpCfgThinking")?.value || "medium";
             ceperaPlanState.config.modeloPreferido = mod;
             ceperaPlanState.config.thinkingLevel = think;
             ceperaPlanUltimoModeloOk = mod !== "auto" ? mod : "";
@@ -16653,14 +16665,14 @@ ${textoUsuario}`;
             renderCeperaPlanConfig();
             await salvarEstadoCeperaPlanNuvem();
             atualizarIndicadoresVivosCeperaPlan();
-            showToast(`Modelo atualizado: ${mod === "auto" ? "Auto Econômico" : mod} (raciocínio ${think}).`, "success");
+            showToast(`Modelo atualizado: ${mod === "auto" ? "Auto Inteligente + Eco" : mod} (raciocínio ${think}).`, "success");
         };
 
         window.salvarETestarGeminiCeperaPlan = async () => {
             if (!isAdminMasterAtivo()) return;
             const k = limparChaveGeminiPrev(document.getElementById("cpGeminiKeyInput")?.value || "");
             const mod = document.getElementById("cpCfgModelo")?.value || "auto";
-            const think = document.getElementById("cpCfgThinking")?.value || "low";
+            const think = document.getElementById("cpCfgThinking")?.value || "medium";
             const st = document.getElementById("cpGeminiTestStatus");
             if (!k) { showToast("Cole uma chave Gemini válida.", "error"); return; }
             ceperaPlanState.config.modeloPreferido = mod;
