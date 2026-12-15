@@ -140,6 +140,8 @@
         .matrix-52-table .month-end-border { border-right: 2px solid #94a3b8 !important; }
         .matrix-52-table thead tr.row-months th.month-odd { background: #e0f2fe; color: #0c4a6e; }
         .matrix-52-table thead tr.row-months th.month-even { background: #f1f5f9; color: #334155; }
+        .matrix-52-table thead tr.row-months th.month-clickable { cursor: pointer; transition: background-color 0.14s ease, color 0.14s ease; }
+        .matrix-52-table thead tr.row-months th.month-clickable:hover { background: #0284c7 !important; color: #ffffff !important; }
         .matrix-w-col { min-width: 58px; max-width: 72px; text-align: center; vertical-align: middle; }
         .matrix-w-cell { min-width: 58px; height: 48px; padding: 3px; text-align: center; vertical-align: middle; cursor: pointer; transition: background-color 0.12s ease; }
         .matrix-w-cell:hover { background: #f0f9ff; }
@@ -186,6 +188,7 @@
         body.theme-dark .matrix-52-table thead th, body.theme-dark .matrix-52-table thead tr.row-counts th { background: #0f172a !important; }
         body.theme-dark .matrix-52-table thead tr.row-months th.month-odd { background: #0c4a6e !important; color: #e0f2fe !important; }
         body.theme-dark .matrix-52-table thead tr.row-months th.month-even { background: #1e293b !important; color: #e2e8f0 !important; }
+        body.theme-dark .matrix-52-table thead tr.row-months th.month-clickable:hover { background: #0284c7 !important; color: #ffffff !important; }
         body.theme-dark .matrix-52-table .month-end-border { border-right-color: #64748b !important; }
         body.theme-dark .cal-cell.weekend,
         body.theme-dark .cal-cell.empty,
@@ -1612,6 +1615,39 @@
             <div class="p-5 overflow-y-auto space-y-4">
                 <div id="resumoSem52PorDia" class="grid grid-cols-7 gap-1.5 text-center"></div>
                 <div id="resumoSem52Lista" class="space-y-2.5"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 2D: RESUMO PCP DE PARADAS POR LINHA NO MÊS ==================== -->
+    <div id="modalResumoMesPCP52" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[55] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-3xl rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-sky-50/70 via-white to-white">
+                <div class="min-w-0">
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-sky-600">Painel PCP • Paradas Programadas por Linha</span>
+                    <div class="flex items-center gap-2 mt-0.5">
+                        <button type="button" onclick="navegarResumoMesPCP52(-1)" title="Mês anterior" class="w-7 h-7 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center">◀</button>
+                        <h2 id="resumoMesPCP52Titulo" class="text-lg font-extrabold text-slate-900">Janeiro / 2026</h2>
+                        <button type="button" onclick="navegarResumoMesPCP52(1)" title="Próximo mês" class="w-7 h-7 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-extrabold text-xs flex items-center justify-center">▶</button>
+                    </div>
+                    <p id="resumoMesPCP52Sub" class="text-xs font-bold text-slate-500 mt-0.5">S1–S5</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="copiarResumoMesPCP52()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold transition-colors">Copiar p/ PCP</button>
+                    <button type="button" onclick="imprimirResumoMesPCP52()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold transition-colors">Imprimir</button>
+                    <button type="button" onclick="fecharModal('modalResumoMesPCP52')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+                </div>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-4">
+                <div id="resumoMesPCP52Kpis" class="grid grid-cols-3 gap-2.5"></div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-100">
+                    <div id="resumoMesPCP52Setores" class="flex flex-wrap items-center gap-1.5"></div>
+                    <label class="inline-flex items-center gap-2 text-[11px] font-extrabold text-slate-600 cursor-pointer select-none bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
+                        <input type="checkbox" id="resumoMesPCP52ApenasParada" checked onchange="renderResumoMesPCP52()" class="accent-sky-600 w-3.5 h-3.5">
+                        <span>Apenas c/ parada de máquina</span>
+                    </label>
+                </div>
+                <div id="resumoMesPCP52Lista" class="space-y-2.5"></div>
             </div>
         </div>
     </div>
@@ -4937,7 +4973,7 @@
             const qtdAgendadosVisiveis = rows.filter(r => rowHasOrder.has(r.rowKey)).length;
             const { grupos: gruposMeses, fimMesSet } = agruparSemanasPorMes52(ano, semanasVisiveis);
 
-            // Linha 1 do cabeçalho: INDICADOR DE MÊS (agrupando S1–S52 por mês ISO-8601)
+            // Linha 1 do cabeçalho: INDICADOR DE MÊS (agrupando S1–S52 por mês ISO-8601) — clicável para Resumo PCP de Paradas
             let thead = `<tr class="row-months"><th class="matrix-sticky-col px-3 py-1 text-left text-[9.5px] font-extrabold uppercase tracking-wider text-slate-500">Meses • ${ano}</th>`;
             gruposMeses.forEach(g => {
                 const clsCor = (g.mes % 2 === 1) ? 'month-odd' : 'month-even';
@@ -4946,7 +4982,7 @@
                 const rotuloMes = g.span >= 3
                     ? `${escapeHtml(g.nome.toUpperCase())} <span class="opacity-70 font-mono text-[9px] ml-0.5">(${faixaTxt})</span>`
                     : (g.span === 2 ? `${escapeHtml(g.abrev)} <span class="opacity-70 font-mono text-[8.5px]">(${faixaTxt})</span>` : escapeHtml(g.abrev));
-                thead += `<th colspan="${g.span}" title="${escapeHtml(g.nome)} / ${ano} (${faixaTxt})" class="py-1 px-1 text-center text-[10px] font-extrabold tracking-wide whitespace-nowrap ${clsCor} ${clsBorda}">${rotuloMes}</th>`;
+                thead += `<th colspan="${g.span}" onclick="abrirResumoMesPCP52(${ano}, ${g.mes})" title="${escapeHtml(g.nome)} / ${ano} (${faixaTxt}) — Clique para abrir Resumo PCP de Paradas por Linha" class="py-1 px-1 text-center text-[10px] font-extrabold tracking-wide whitespace-nowrap month-clickable ${clsCor} ${clsBorda}">${rotuloMes}</th>`;
             });
             thead += `</tr>`;
 
@@ -5542,6 +5578,324 @@
         window.agendarNovoNaSemanaResumo = () => {
             fecharModal('modalResumoSemana52');
             abrirModalSemana52('', resumoSem52Atual.semana, '', resumoSem52Atual.ano);
+        };
+
+        let resumoMesPCP52State = { ano: new Date().getFullYear(), mes: new Date().getMonth() + 1, setor: '' };
+
+        function coletarResumoMesPCP52(ano, mes, apenasParada = true) {
+            const totalWeeks = getIsoWeeksInYear(ano);
+            const todas = Array.from({ length: totalWeeks }, (_, i) => i + 1);
+            const { grupos } = agruparSemanasPorMes52(ano, todas);
+            const grupo = grupos.find(g => g.mes === mes) || {
+                mes,
+                nome: NOMES_MESES_PT[mes - 1] || `Mês ${mes}`,
+                abrev: (NOMES_MESES_PT[mes - 1] || '').slice(0, 3).toUpperCase(),
+                weeks: [],
+                semIni: 1,
+                semFim: 1
+            };
+            const weekSet = new Set(grupo.weeks);
+            const ordensBase = getOrdensPreventiva();
+            const mapLinhas = new Map();
+            const linhasPorSemana = new Map();
+            grupo.weeks.forEach(w => linhasPorSemana.set(w, new Set()));
+
+            ordensBase.forEach(o => {
+                if (apenasParada && (o.paradaNecessaria === 'nao' || o.paradaNecessaria === false)) return;
+                const datasNoMes = getDatasOrdem(o).filter(d => {
+                    const wi = getIsoWeekInfo(d);
+                    return wi.isoYear === ano && weekSet.has(wi.week);
+                });
+                if (!datasNoMes.length) return;
+
+                const setor = String(o.setor || 'Sem Setor').trim();
+                const linha = String(o.maquina || o.equipamento || 'Linha Geral').trim();
+                const key = `${normKey(setor)}||${normKey(linha)}`;
+                if (!mapLinhas.has(key)) {
+                    const lInfo = getClasseLinhaAtivo(setor, linha);
+                    mapLinhas.set(key, {
+                        key,
+                        setor,
+                        linha,
+                        classe: lInfo.classe || '',
+                        diasSet: new Set(),
+                        porSemana: new Map(),
+                        ordens: [],
+                        totalMin: 0
+                    });
+                }
+                const entry = mapLinhas.get(key);
+                entry.ordens.push({ ...o, _datasNoMes: datasNoMes });
+                entry.totalMin += Number(o.duracaoEstimadaMin) || 60;
+                datasNoMes.forEach(d => {
+                    entry.diasSet.add(d);
+                    const w = getIsoWeekInfo(d).week;
+                    if (!entry.porSemana.has(w)) entry.porSemana.set(w, new Set());
+                    entry.porSemana.get(w).add(d);
+                    if (linhasPorSemana.has(w)) linhasPorSemana.get(w).add(key);
+                });
+            });
+
+            const rankClasse = { A: 3, B: 2, C: 1, '': 0 };
+            const linhas = [...mapLinhas.values()].map(item => ({
+                ...item,
+                dias: item.diasSet.size,
+                datasOrdenadas: [...item.diasSet].sort()
+            })).sort((a, b) =>
+                (b.dias - a.dias) ||
+                ((rankClasse[b.classe] || 0) - (rankClasse[a.classe] || 0)) ||
+                a.linha.localeCompare(b.linha, 'pt-BR')
+            );
+
+            return { grupo, linhas, linhasPorSemana };
+        }
+
+        window.abrirResumoMesPCP52 = (ano, mes) => {
+            resumoMesPCP52State = {
+                ano: Number(ano) || sem52Ano,
+                mes: Math.max(1, Math.min(12, Number(mes) || 1)),
+                setor: ''
+            };
+            renderResumoMesPCP52();
+            abrirModal('modalResumoMesPCP52');
+        };
+
+        window.navegarResumoMesPCP52 = (delta) => {
+            let m = resumoMesPCP52State.mes + Number(delta || 0);
+            let a = resumoMesPCP52State.ano;
+            if (m < 1) { m = 12; a -= 1; }
+            if (m > 12) { m = 1; a += 1; }
+            resumoMesPCP52State = { ano: a, mes: m, setor: '' };
+            renderResumoMesPCP52();
+        };
+
+        window.setSetorResumoMesPCP52 = (setor) => {
+            resumoMesPCP52State.setor = setor || '';
+            renderResumoMesPCP52();
+        };
+
+        window.toggleDetalheLinhaPCP52 = (idx) => {
+            const el = document.getElementById(`pcp52Det_${idx}`);
+            if (el) el.classList.toggle('hidden');
+        };
+
+        window.renderResumoMesPCP52 = () => {
+            const { ano, mes, setor: setorFiltro } = resumoMesPCP52State;
+            const chkParada = document.getElementById('resumoMesPCP52ApenasParada');
+            const apenasParada = chkParada ? chkParada.checked : true;
+            const { grupo, linhas, linhasPorSemana } = coletarResumoMesPCP52(ano, mes, apenasParada);
+
+            const faixaTxt = grupo.weeks.length
+                ? (grupo.semIni === grupo.semFim ? `S${grupo.semIni}` : `S${grupo.semIni}–S${grupo.semFim}`)
+                : 'Sem semanas';
+            let rangeDatasTxt = '';
+            if (grupo.weeks.length) {
+                const iniD = getDatesOfIsoWeek(ano, grupo.semIni)[0]?.br || '';
+                const fimD = getDatesOfIsoWeek(ano, grupo.semFim)[6]?.br || '';
+                if (iniD && fimD) rangeDatasTxt = ` • ${iniD} a ${fimD}`;
+            }
+
+            const tituloEl = document.getElementById('resumoMesPCP52Titulo');
+            const subEl = document.getElementById('resumoMesPCP52Sub');
+            if (tituloEl) tituloEl.innerText = `${grupo.nome} / ${ano}`;
+            if (subEl) subEl.innerText = `${faixaTxt}${rangeDatasTxt} • ${apenasParada ? 'Somente preventivas com parada de máquina' : 'Todas as preventivas programadas'}`;
+
+            // Chips de filtro por Setor
+            const setoresUnicos = [...new Set(linhas.map(l => l.setor))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+            const setorAtivo = setoresUnicos.includes(setorFiltro) ? setorFiltro : '';
+            if (setorAtivo !== setorFiltro) resumoMesPCP52State.setor = setorAtivo;
+
+            const setoresBox = document.getElementById('resumoMesPCP52Setores');
+            if (setoresBox) {
+                if (setoresUnicos.length <= 1) {
+                    setoresBox.innerHTML = setoresUnicos.length === 1
+                        ? `<span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-600 text-[11px] font-extrabold">${escapeHtml(setoresUnicos[0])}</span>`
+                        : '';
+                } else {
+                    const chips = [{ v: '', lbl: `Todos (${linhas.length})` }, ...setoresUnicos.map(s => ({ v: s, lbl: s }))];
+                    setoresBox.innerHTML = chips.map(c => {
+                        const ativo = c.v === setorAtivo;
+                        return `<button type="button" onclick="setSetorResumoMesPCP52('${escapeHtml(c.v).replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold border transition-colors ${ativo ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${escapeHtml(c.lbl)}</button>`;
+                    }).join('');
+                }
+            }
+
+            const linhasVisiveis = setorAtivo ? linhas.filter(l => l.setor === setorAtivo) : linhas;
+            const totalLinhas = linhasVisiveis.length;
+            const totalClasseA = linhasVisiveis.filter(l => l.classe === 'A').length;
+            const totalDiasLinha = linhasVisiveis.reduce((acc, l) => acc + l.dias, 0);
+
+            // Pico semanal considerando as linhas visíveis
+            let picoSem = null;
+            let picoQtd = 0;
+            grupo.weeks.forEach(w => {
+                const q = linhasVisiveis.filter(l => l.porSemana.has(w)).length;
+                if (q > picoQtd) { picoQtd = q; picoSem = w; }
+            });
+
+            const kpiBox = document.getElementById('resumoMesPCP52Kpis');
+            if (kpiBox) {
+                kpiBox.innerHTML = `
+                    <div class="p-3 rounded-2xl border border-sky-200 bg-sky-50/50">
+                        <div class="text-[10px] font-extrabold uppercase text-slate-500">Linhas c/ Parada</div>
+                        <div class="text-xl font-extrabold text-sky-700 mt-0.5">${totalLinhas}</div>
+                        <div class="text-[10px] font-bold text-slate-500">${totalClasseA ? `${totalClasseA} Classe A` : 'No mês selecionado'}</div>
+                    </div>
+                    <div class="p-3 rounded-2xl border border-amber-200 bg-amber-50/50">
+                        <div class="text-[10px] font-extrabold uppercase text-slate-500">Total Dias de Parada</div>
+                        <div class="text-xl font-extrabold text-amber-700 mt-0.5">${totalDiasLinha} <span class="text-xs font-extrabold">${totalDiasLinha === 1 ? 'dia' : 'dias'}</span></div>
+                        <div class="text-[10px] font-bold text-slate-500">Soma de dias por linha</div>
+                    </div>
+                    <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50">
+                        <div class="text-[10px] font-extrabold uppercase text-slate-500">Semana de Pico</div>
+                        <div class="text-xl font-extrabold text-slate-800 mt-0.5">${picoSem ? `S${picoSem}` : '—'}</div>
+                        <div class="text-[10px] font-bold text-slate-500">${picoQtd ? `${picoQtd} linha(s) parada(s)` : 'Sem paradas'}</div>
+                    </div>
+                `;
+            }
+
+            const listaBox = document.getElementById('resumoMesPCP52Lista');
+            if (!listaBox) return;
+
+            if (!linhasVisiveis.length) {
+                listaBox.innerHTML = `<div class="p-8 text-center text-xs font-bold text-slate-400 border border-dashed border-slate-200 rounded-2xl">Nenhuma linha com ${apenasParada ? 'parada de máquina' : 'preventiva'} programada em ${escapeHtml(grupo.nome)} / ${ano}.</div>`;
+                return;
+            }
+
+            const maxDias = Math.max(1, ...linhasVisiveis.map(l => l.dias));
+            listaBox.innerHTML = linhasVisiveis.map((item, idx) => {
+                const pctBar = Math.max(10, Math.round((item.dias / maxDias) * 100));
+                const corPill = item.dias >= 4
+                    ? 'bg-rose-600 text-white'
+                    : (item.dias >= 2 ? 'bg-amber-500 text-white' : 'bg-sky-600 text-white');
+                const corBar = item.dias >= 4
+                    ? 'bg-rose-500'
+                    : (item.dias >= 2 ? 'bg-amber-500' : 'bg-sky-500');
+
+                const semChips = grupo.weeks.map(w => {
+                    const ds = item.porSemana.get(w);
+                    if (!ds || !ds.size) {
+                        return `<span class="px-2 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-300 text-[10px] font-bold">S${w}</span>`;
+                    }
+                    const dtsBr = [...ds].sort().map(d => formatDateBR(d).slice(0, 5)).join(', ');
+                    return `<span title="Semana S${w}: ${dtsBr}" class="px-2 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-[10px] font-extrabold">S${w} <span class="font-mono opacity-80">(${dtsBr})</span></span>`;
+                }).join('');
+
+                const detalhesHtml = item.ordens.map(o => {
+                    const dts = o._datasNoMes.map(d => formatDateBR(d).slice(0, 5)).join(', ');
+                    return `<div class="flex items-center justify-between gap-2 text-[11px] py-1 border-t border-slate-100 first:border-t-0"><span class="font-bold text-slate-700 truncate">${escapeHtml(o.equipamento || o.titulo)} <span class="font-normal text-slate-400">• ${escapeHtml(o.titulo)}</span></span><span class="font-mono text-[10px] font-extrabold text-slate-500 shrink-0">${dts}</span></div>`;
+                }).join('');
+
+                return `
+                    <div class="p-3.5 rounded-2xl border border-slate-200 hover:border-sky-300 bg-white transition-colors">
+                        <div onclick="toggleDetalheLinhaPCP52(${idx})" class="cursor-pointer select-none">
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">${escapeHtml(item.setor)}</span>
+                                        ${renderBadgeLinhaCrit(item.setor, item.linha)}
+                                    </div>
+                                    <div class="text-sm font-extrabold text-slate-900 truncate mt-0.5">${escapeHtml(item.linha)}</div>
+                                </div>
+                                <div class="shrink-0 text-right">
+                                    <span class="inline-flex items-center justify-center px-3 py-1 rounded-xl text-xs font-extrabold shadow-sm ${corPill}">${item.dias} ${item.dias === 1 ? 'dia' : 'dias'}</span>
+                                    <div class="text-[10px] font-bold text-slate-400 mt-0.5">${item.ordens.length} plano(s)</div>
+                                </div>
+                            </div>
+                            <div class="mt-2.5 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                                <div class="h-full rounded-full ${corBar} transition-all" style="width:${pctBar}%"></div>
+                            </div>
+                            <div class="mt-2.5 flex flex-wrap items-center gap-1.5">${semChips}</div>
+                        </div>
+                        <div id="pcp52Det_${idx}" class="hidden mt-3 pt-2 border-t border-slate-100 bg-slate-50/70 -mx-3.5 -mb-3.5 px-3.5 py-2.5 rounded-b-2xl">
+                            <div class="text-[9.5px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Preventivas incluídas nesta parada</div>
+                            ${detalhesHtml}
+                        </div>
+                    </div>`;
+            }).join('');
+        };
+
+        window.copiarResumoMesPCP52 = async () => {
+            const { ano, mes, setor } = resumoMesPCP52State;
+            const apenasParada = document.getElementById('resumoMesPCP52ApenasParada')?.checked ?? true;
+            const { grupo, linhas } = coletarResumoMesPCP52(ano, mes, apenasParada);
+            const vis = setor ? linhas.filter(l => l.setor === setor) : linhas;
+            const faixaTxt = grupo.weeks.length ? (grupo.semIni === grupo.semFim ? `S${grupo.semIni}` : `S${grupo.semIni}–S${grupo.semFim}`) : '';
+            const totalDias = vis.reduce((a, l) => a + l.dias, 0);
+
+            const out = [
+                `RESUMO PCP — PARADAS DE PREVENTIVA (${grupo.nome.toUpperCase()}/${ano} • ${faixaTxt})`,
+                `Linhas impactadas: ${vis.length} | Total: ${totalDias} dia(s)-linha`,
+                ''
+            ];
+            if (!vis.length) {
+                out.push('Nenhuma linha com parada programada neste mês.');
+            } else {
+                vis.forEach(l => {
+                    const sems = grupo.weeks.filter(w => l.porSemana.has(w)).map(w => {
+                        const ds = [...l.porSemana.get(w)].sort().map(d => formatDateBR(d).slice(0, 5)).join(', ');
+                        return `S${w} (${ds})`;
+                    }).join(' | ');
+                    const clsTxt = l.classe ? ` [Linha ${l.classe}]` : '';
+                    out.push(`• ${l.linha}${clsTxt} (${l.setor}) — ${l.dias} ${l.dias === 1 ? 'dia' : 'dias'} | ${sems}`);
+                });
+            }
+            try {
+                await navigator.clipboard.writeText(out.join('\n'));
+                showToast(`Resumo PCP de ${grupo.nome}/${ano} copiado!`, 'success');
+            } catch (e) {
+                showToast('Não foi possível copiar automaticamente.', 'error');
+            }
+        };
+
+        window.imprimirResumoMesPCP52 = () => {
+            const { ano, mes, setor } = resumoMesPCP52State;
+            const apenasParada = document.getElementById('resumoMesPCP52ApenasParada')?.checked ?? true;
+            const { grupo, linhas } = coletarResumoMesPCP52(ano, mes, apenasParada);
+            const vis = setor ? linhas.filter(l => l.setor === setor) : linhas;
+            const faixaTxt = grupo.weeks.length ? (grupo.semIni === grupo.semFim ? `S${grupo.semIni}` : `S${grupo.semIni}–S${grupo.semFim}`) : '';
+            const totalDias = vis.reduce((a, l) => a + l.dias, 0);
+            const maxDias = Math.max(1, ...vis.map(l => l.dias));
+
+            const rowsHtml = vis.length ? vis.map(l => {
+                const pct = Math.max(10, Math.round((l.dias / maxDias) * 100));
+                const sems = grupo.weeks.filter(w => l.porSemana.has(w)).map(w => {
+                    const ds = [...l.porSemana.get(w)].sort().map(d => formatDateBR(d).slice(0, 5)).join(', ');
+                    return `<span class="chip">S${w}: ${ds}</span>`;
+                }).join(' ');
+                return `<tr>
+                    <td><strong>${escapeHtml(l.linha)}</strong>${l.classe ? ` <span class="cls">Linha ${l.classe}</span>` : ''}<div class="sub">${escapeHtml(l.setor)}</div></td>
+                    <td style="width:120px;text-align:center;"><span class="dias">${l.dias} ${l.dias === 1 ? 'dia' : 'dias'}</span><div class="bar"><div style="width:${pct}%"></div></div></td>
+                    <td>${sems}</td>
+                </tr>`;
+            }).join('') : `<tr><td colspan="3" style="text-align:center;color:#64748b;padding:24px;">Nenhuma parada programada neste mês.</td></tr>`;
+
+            const win = window.open('', '_blank', 'width=900,height=700');
+            if (!win) { showToast('Permita pop-ups para imprimir o resumo PCP.', 'warning'); return; }
+            win.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Resumo PCP — ${escapeHtml(grupo.nome)}/${ano}</title>
+            <style>
+                body{font-family:Inter,Arial,sans-serif;color:#0f172a;margin:24px;}
+                h1{font-size:18px;margin:0 0 4px;} .meta{font-size:12px;color:#475569;margin-bottom:16px;}
+                .kpis{display:flex;gap:12px;margin-bottom:16px;} .kpi{border:1px solid #cbd5e1;border-radius:10px;padding:10px 14px;flex:1;}
+                .kpi .lbl{font-size:10px;text-transform:uppercase;color:#64748b;font-weight:700;} .kpi .val{font-size:18px;font-weight:800;margin-top:2px;}
+                table{width:100%;border-collapse:collapse;font-size:12px;} th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;vertical-align:middle;}
+                th{background:#f1f5f9;font-size:11px;text-transform:uppercase;color:#334155;}
+                .sub{font-size:10px;color:#64748b;} .cls{font-size:10px;background:#fef3c7;color:#92400e;padding:1px 6px;border-radius:99px;font-weight:700;}
+                .dias{display:inline-block;background:#0284c7;color:#fff;font-weight:800;padding:3px 10px;border-radius:8px;font-size:12px;}
+                .bar{height:6px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-top:5px;} .bar div{height:100%;background:#0284c7;}
+                .chip{display:inline-block;background:#fffbeb;border:1px solid #fcd34d;color:#78350f;padding:2px 7px;border-radius:6px;font-size:10.5px;font-weight:700;margin:2px 3px 2px 0;}
+                @media print{body{margin:10px;}}
+            </style></head><body>
+                <h1>Resumo PCP — Paradas Programadas (${escapeHtml(grupo.nome)} / ${ano})</h1>
+                <div class="meta">Semanas ${escapeHtml(faixaTxt)}${setor ? ` • Setor: ${escapeHtml(setor)}` : ''} • ${apenasParada ? 'Apenas com parada de máquina' : 'Todas as preventivas'}</div>
+                <div class="kpis">
+                    <div class="kpi"><div class="lbl">Linhas Impactadas</div><div class="val">${vis.length}</div></div>
+                    <div class="kpi"><div class="lbl">Total Dias de Parada</div><div class="val">${totalDias} ${totalDias === 1 ? 'dia' : 'dias'}</div></div>
+                </div>
+                <table><thead><tr><th>Linha / Máquina</th><th style="text-align:center;">Dias de Parada</th><th>Semanas / Datas</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+                <script>window.onload=()=>{window.print();};<\/script>
+            </body></html>`);
+            win.document.close();
         };
 
         function coletarDadosImpressaoCronograma52() {
