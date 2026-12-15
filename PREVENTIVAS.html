@@ -2454,7 +2454,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
                         <h2 class="text-sm font-extrabold tracking-tight truncate">CEPERA PLAN</h2>
-                        <span id="ceperaPlanModelBadge" class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 truncate max-w-[130px]">Gemini Nuvem</span>
+                        <button type="button" id="ceperaPlanModelBadge" onclick="setCeperaPlanTab('config')" title="Modelo IA ativo (Clique para alterar em Config & IA)" class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/30 truncate max-w-[155px] cursor-pointer transition-colors">Gemini 4</button>
                     </div>
                     <p id="ceperaPlanHeaderSub" class="text-[10px] font-semibold text-teal-200/90 truncate">Planejador Estratégico 52 Semanas • Admin Master</p>
                 </div>
@@ -11485,18 +11485,22 @@
         const refGeminiCofrePrev = doc(db, "pcm_config", "maestri_gemini_cofre");
         const refCeperaPlanCloud = doc(db, "pcm_config", "cepera_plan_memoria");
         const CEPERA_PLAN_MODELOS_FALLBACK = [
+            "gemini-4-hydrogen",
+            "gemini-4-neon",
             "gemini-3.8-flash",
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite",
-            "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite",
-            "gemini-2.0-flash",
-            "gemini-2.0-flash-lite",
-            "gemini-1.5-flash"
+            "gemini-3.6-flash",
+            "gemini-2.5-flash"
+        ];
+        const CEPERA_PLAN_MODELOS_OPCOES = [
+            { id: "auto", label: "Auto Inteligente (Gemini 4 Hydrogen → Neon → 3.8 Flash)" },
+            { id: "gemini-4-carbon", label: "Gemini 4 Carbon (Máxima Profundidade • Conta Paga)" },
+            { id: "gemini-4-neon", label: "Gemini 4 Neon (Frontier Rápido • Conta Paga)" },
+            { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen (Inteligente + Free Tier)" },
+            { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Thinking High)" }
         ];
 
         let ceperaPlanGeminiNuvem = "";
-        let ceperaPlanUltimoModeloOk = safeStorage.get("cepera_maestri_gemini_modelo_ok") || "";
+        let ceperaPlanUltimoModeloOk = safeStorage.get("cepera_plan_gemini_modelo_ok") || "";
         let ceperaPlanAberto = false;
         let ceperaPlanExpandido = false;
         let ceperaPlanTab = "chat";
@@ -11521,7 +11525,9 @@
                 metaMaxSemanal: 6,
                 diaPadrao: 6, // 6 = Sábado (ISO 1=Seg .. 7=Dom)
                 horaPadrao: "08:00",
-                semanasBloqueadas: []
+                semanasBloqueadas: [],
+                modeloPreferido: "auto",
+                thinkingLevel: "high"
             },
             memorias: [],
             entrevista: {
@@ -12431,10 +12437,12 @@
             }
             const mBadge = document.getElementById("ceperaPlanModelBadge");
             if (mBadge) {
-                mBadge.innerText = temChave ? (ceperaPlanUltimoModeloOk || "Gemini Nuvem") : "Motor Local";
+                const pref = String(ceperaPlanState.config?.modeloPreferido || "auto");
+                const lblModelo = ceperaPlanUltimoModeloOk || (pref !== "auto" ? pref : "Gemini 4 Auto");
+                mBadge.innerText = temChave ? lblModelo : "Motor Local";
                 mBadge.className = temChave
-                    ? "px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 truncate max-w-[130px]"
-                    : "px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-500/25 text-amber-200 border border-amber-400/40 truncate max-w-[130px]";
+                    ? "px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/30 truncate max-w-[155px] cursor-pointer transition-colors"
+                    : "px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 border border-amber-400/40 truncate max-w-[155px] cursor-pointer transition-colors";
             }
 
             // Balão proativo inteligente (prioriza risco produtivo de Colisão Classe A!)
@@ -12626,8 +12634,12 @@
                         colisoesEvitadasAuto: Number(m.proposta.colisoesEvitadasAuto || 0),
                         duplicadasBloqueadas: Number(m.proposta.duplicadasBloqueadas || 0),
                         convertidasParaReagendar: Number(m.proposta.convertidasParaReagendar || 0),
+                        bloqueiosRespeitadosAuto: Number(m.proposta.bloqueiosRespeitadosAuto || 0),
                         truncadoRecuperado: Boolean(m.proposta.truncadoRecuperado),
-                        acoes: (m.proposta.acoes || []).slice(0, 200)
+                        origemMotor: String(m.proposta.origemMotor || ""),
+                        naoAlocados: Array.isArray(m.proposta.naoAlocados) ? m.proposta.naoAlocados.slice(0, 40) : [],
+                        auditoriaConformidade: m.proposta.auditoriaConformidade || null,
+                        acoes: (m.proposta.acoes || []).slice(0, 250)
                     } : null
                 }));
                 await setDoc(refCeperaPlanCloud, {
@@ -12650,7 +12662,6 @@
                     const data = (snapDoc && typeof snapDoc.exists === "function" && snapDoc.exists()) ? snapDoc.data() : null;
                     if (data && data.compartilhada && data.key_b64) {
                         try { ceperaPlanGeminiNuvem = limparChaveGeminiPrev(atob(data.key_b64)); } catch (_) { ceperaPlanGeminiNuvem = ""; }
-                        if (data.modelo_ok && !ceperaPlanUltimoModeloOk) ceperaPlanUltimoModeloOk = String(data.modelo_ok);
                     } else {
                         ceperaPlanGeminiNuvem = "";
                     }
@@ -12889,16 +12900,22 @@
                 }
             }
 
+            let operacoesEstr = Array.isArray(campos.operacoes_estrategicas) ? campos.operacoes_estrategicas : [];
+            if (!operacoesEstr.length && typeof incompletos.operacoes_estrategicas === "number" && src[incompletos.operacoes_estrategicas] === "[") {
+                operacoesEstr = extrairItensCompletosArray(src, incompletos.operacoes_estrategicas, false);
+            }
+
             const respostaMd = String(campos.resposta_markdown || campos.resposta || "").trim();
-            const temAlgoUtil = Boolean(respostaMd || (planoAcao && Array.isArray(planoAcao.acoes) && planoAcao.acoes.length) || raciocinioSenior.length);
+            const temAlgoUtil = Boolean(respostaMd || operacoesEstr.length || (planoAcao && Array.isArray(planoAcao.acoes) && planoAcao.acoes.length) || raciocinioSenior.length);
             if (!temAlgoUtil) return null;
 
             return {
-                modo_detectado: String(campos.modo_detectado || (planoAcao ? "COMANDO" : "PERGUNTA")).trim(),
+                modo_detectado: String(campos.modo_detectado || ((planoAcao || operacoesEstr.length) ? "COMANDO" : "PERGUNTA")).trim(),
                 raciocinio_senior: raciocinioSenior,
-                resposta_markdown: respostaMd || `Recuperei **${planoAcao.acoes.length} ação(ões) válidas** deste lote antes do limite de tamanho da resposta.`,
+                resposta_markdown: respostaMd || (operacoesEstr.length ? `Montei **${operacoesEstr.length} operação(ões) estratégica(s)** para o Solver Matemático.` : `Recuperei **${planoAcao?.acoes?.length || 0} ação(ões) válidas** deste lote antes do limite de tamanho da resposta.`),
                 sugestoes_rapidas: sugestoesRapidas,
                 sugestoes_memoria: sugestoesMemoria,
+                operacoes_estrategicas: operacoesEstr,
                 plano_acao: planoAcao,
                 _truncadoRecuperado: true
             };
@@ -12922,25 +12939,51 @@
             return repararJsonTruncadoCeperaPlan(clean);
         }
 
+        function modeloUsaApiGeminiNova(modelo) {
+            const m = String(modelo || "").toLowerCase();
+            return /^gemini-(?:4|3\.[6-9]|3\.\d{2})/.test(m);
+        }
+
+        function montarCandidatosModeloCeperaPlan() {
+            const pref = String(ceperaPlanState.config?.modeloPreferido || "auto").trim();
+            if (pref && pref !== "auto") {
+                return [...new Set([pref, ...CEPERA_PLAN_MODELOS_FALLBACK])];
+            }
+            // No modo Auto, tenta sempre na ordem de maior inteligência (Gemini 4 -> 3.8 Flash -> 3.6 -> 2.5)
+            // para NUNCA ficar preso em um fallback fraco de uma queda temporária anterior!
+            return [...CEPERA_PLAN_MODELOS_FALLBACK];
+        }
+
         async function chamarGeminiCeperaPlan(apiKeyRaw, promptText, opts = {}) {
             const apiKey = limparChaveGeminiPrev(apiKeyRaw);
             if (!apiKey) throw new Error("Chave Gemini API não configurada.");
-            let candidatos = [...new Set([
-                ...(ceperaPlanUltimoModeloOk ? [ceperaPlanUltimoModeloOk] : []),
-                ...CEPERA_PLAN_MODELOS_FALLBACK
-            ])];
+            let candidatos = montarCandidatosModeloCeperaPlan();
             let ultimoErro = "Falha ao consultar Gemini.";
             let tentouDesc = false;
 
+            const thinkingPref = String(opts.thinkingLevel || ceperaPlanState.config?.thinkingLevel || "high").toLowerCase();
+            const thinkingValido = ["low", "medium", "high"].includes(thinkingPref) ? thinkingPref : "high";
+
             for (let idx = 0; idx < candidatos.length; idx++) {
                 const modelo = candidatos[idx];
-                let maxTokAtual = opts.maxOutputTokens ? Number(opts.maxOutputTokens) : 0;
-                for (let tentativa = 0; tentativa < 3; tentativa++) {
-                    const tentarSemMime = tentativa === 2;
+                const isNovaApi = modeloUsaApiGeminiNova(modelo);
+                const isCarbon = /gemini-4-carbon/i.test(modelo);
+                let maxTokAtual = opts.maxOutputTokens ? Number(opts.maxOutputTokens) : 32768;
+                let usarThinking = isNovaApi;
+                let usarMime = opts.jsonMode !== false;
+
+                for (let tentativa = 0; tentativa < 4; tentativa++) {
                     const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${encodeURIComponent(apiKey)}`;
-                    const genCfg = { temperature: typeof opts.temperature === "number" ? opts.temperature : 0.2 };
+                    const genCfg = {};
+                    if (!isNovaApi) {
+                        genCfg.temperature = typeof opts.temperature === "number" ? opts.temperature : 0.2;
+                    }
+                    if (usarThinking) {
+                        const lvl = (isCarbon && thinkingValido === "high" && !opts.thinkingLevel) ? "medium" : thinkingValido;
+                        genCfg.thinkingConfig = { thinkingLevel: lvl };
+                    }
                     if (maxTokAtual) genCfg.maxOutputTokens = maxTokAtual;
-                    if (!tentarSemMime && opts.jsonMode !== false) genCfg.responseMimeType = "application/json";
+                    if (usarMime) genCfg.responseMimeType = "application/json";
 
                     let resp;
                     try {
@@ -12966,33 +13009,47 @@
 
                     if (resp.ok) {
                         const cand = payload?.candidates?.[0];
-                        const outTxt = (cand?.content?.parts || []).map(p => p?.text || "").join("");
+                        // Ignora parts marcados como thought:true para nunca poluir o JSON final!
+                        const partsVisiveis = (cand?.content?.parts || []).filter(p => !p?.thought && typeof p?.text === "string");
+                        const outTxt = partsVisiveis.map(p => p.text).join("")
+                            || (cand?.content?.parts || []).map(p => p?.text || "").join("");
                         const finishReason = String(cand?.finishReason || "");
                         if (outTxt) {
                             ceperaPlanUltimoModeloOk = modelo;
-                            safeStorage.set("cepera_maestri_gemini_modelo_ok", modelo);
+                            safeStorage.set("cepera_plan_gemini_modelo_ok", modelo);
                             return { ok: true, model: modelo, text: outTxt, finishReason };
                         }
                         ultimoErro = `[${modelo}] Resposta vazia.`;
                         break;
                     }
 
-                    const apiMsg = payload?.error?.message || rawBody.slice(0, 140) || resp.statusText;
-                    if (resp.status === 401 || resp.status === 403 || /api[_\s]?key|invalid.*key|permission/i.test(apiMsg)) {
-                        throw new Error(`Chave API Gemini inválida ou bloqueada (HTTP ${resp.status}): ${apiMsg}`);
+                    const apiMsg = payload?.error?.message || rawBody.slice(0, 180) || resp.statusText;
+                    if (resp.status === 401 || resp.status === 403) {
+                        if (/api[_\s]?key|invalid.*key/i.test(apiMsg)) {
+                            throw new Error(`Chave API Gemini inválida (HTTP ${resp.status}): ${apiMsg}`);
+                        }
+                        // Se for 403 específico de um modelo pago (ex.: Carbon/Neon sem plano pago), cai pro próximo modelo!
+                        ultimoErro = `[${modelo} • HTTP ${resp.status}] ${apiMsg}`;
+                        break;
+                    }
+                    if (resp.status === 400 && usarThinking && /thinking/i.test(apiMsg)) {
+                        usarThinking = false;
+                        continue;
                     }
                     if (resp.status === 400 && maxTokAtual > 8192 && /max[_\s]?output[_\s]?tokens|token|limit|exceed/i.test(apiMsg)) {
                         maxTokAtual = 8192;
                         continue;
                     }
-                    if (!tentarSemMime && resp.status === 400 && /mime|json|schema/i.test(apiMsg)) {
-                        tentativa = 1;
+                    if (resp.status === 400 && usarMime && /mime|json|schema/i.test(apiMsg)) {
+                        usarMime = false;
                         continue;
                     }
                     if (resp.status === 404 && !tentouDesc && idx >= candidatos.length - 2) {
                         tentouDesc = true;
                         const ativos = await descobrirModelosGeminiPrev(apiKey);
-                        ativos.filter(m => !candidatos.includes(m)).forEach(m => candidatos.push(m));
+                        // Prioriza modelos gemini-4 / gemini-3 / pro / flash descobertos (evita lite/embedding/tts/image)
+                        const bons = ativos.filter(m => /gemini-(?:4|3|2\.5)/i.test(m) && !/lite|embedding|tts|image|audio|transcribe|vision/i.test(m));
+                        bons.filter(m => !candidatos.includes(m)).forEach(m => candidatos.push(m));
                     }
                     ultimoErro = `[${modelo} • HTTP ${resp.status}] ${apiMsg}`;
                     break;
@@ -13146,6 +13203,19 @@
             const s2Pct = 100 - s1Pct;
 
             const avulsas = (ordensPorPlano.get("__avulsa__") || []).slice(0, 60);
+            const { grupos: gruposMesesIso } = agruparSemanasPorMes52(ano, Array.from({ length: diag.totalWeeks }, (_, i) => i + 1));
+            const mapaMesesIso = gruposMesesIso.map(g => ({
+                mes: g.mes,
+                nome: g.nome,
+                semanas: g.weeks
+            }));
+            const catalogoFiltros = {
+                setores: [...new Set(planosTodos.map(p => String(p.setor || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")),
+                maquinas: [...new Set(planosTodos.map(p => String(p.maquina || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")),
+                familias: [...new Set(planosTodos.map(p => classificarFamiliaEquipamentoCeperaPlan(p)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")),
+                disciplinas: [...new Set(planosTodos.map(p => String(p.disciplina || p.equipe || "Mecânica").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")),
+                periodicidades: [...new Set(planosTodos.map(p => String(p.periodicidade || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"))
+            };
 
             return {
                 ano,
@@ -13153,6 +13223,8 @@
                 semana_atual: curIso.isoYear === ano ? curIso.week : 1,
                 total_semanas: diag.totalWeeks,
                 config: ceperaPlanState.config,
+                mapa_meses_iso: mapaMesesIso,
+                catalogo_filtros: catalogoFiltros,
                 metricas: {
                     equilibrio_pct: diag.indiceEquilibrio,
                     colisoes_classe_a: auditSenior.colisoesClasseA.length,
@@ -13207,6 +13279,683 @@
                 planos_agendados: planosAgendadosList.slice(0, 400),
                 ordens_avulsas: avulsas
             };
+        }
+
+        // ==================== SOLVER MATEMÁTICO DETERMINÍSTICO DE RESTRIÇÕES (CEPERA PLAN 4.0) ====================
+        function normalizarListaTextoSolver(v) {
+            if (!v) return [];
+            const arr = Array.isArray(v) ? v : [v];
+            return arr.map(x => normKey(String(x || ""))).filter(Boolean);
+        }
+
+        function matchTextoFlexSolver(valorCampo, listaAlvos) {
+            if (!listaAlvos || !listaAlvos.length) return true;
+            const v = normKey(valorCampo || "");
+            if (!v) return false;
+            return listaAlvos.some(alvo => {
+                if (!alvo) return false;
+                if (v === alvo || v.includes(alvo) || alvo.includes(v)) return true;
+                // Trata plural simples em português (ex.: "envasadoras" <-> "envasadora", "tanques" <-> "tanque")
+                const vSing = v.endsWith("s") && v.length > 4 ? v.slice(0, -1) : v;
+                const aSing = alvo.endsWith("s") && alvo.length > 4 ? alvo.slice(0, -1) : alvo;
+                return vSing === aSing || v.includes(aSing) || alvo.includes(vSing);
+            });
+        }
+
+        function resolverSemanasPorMesesSolver(ano, mesesRaw) {
+            if (!Array.isArray(mesesRaw) || !mesesRaw.length) return [];
+            const totalW = getIsoWeeksInYear(ano);
+            const { grupos } = agruparSemanasPorMes52(ano, Array.from({ length: totalW }, (_, i) => i + 1));
+            const mesSet = new Set();
+            mesesRaw.forEach(m => {
+                if (typeof m === "number" && m >= 1 && m <= 12) { mesSet.add(m); return; }
+                const s = normKey(String(m || ""));
+                const n = Number(s);
+                if (Number.isFinite(n) && n >= 1 && n <= 12) { mesSet.add(n); return; }
+                const idx = NOMES_MESES_PT.findIndex(nm => normKey(nm).startsWith(s.slice(0, 3)));
+                if (idx >= 0) mesSet.add(idx + 1);
+            });
+            const out = [];
+            grupos.forEach(g => { if (mesSet.has(g.mes)) out.push(...g.weeks); });
+            return [...new Set(out)].sort((a, b) => a - b);
+        }
+
+        function resolverSemanasPermitidasSolver(ano, restr = {}, semInicioPadrao = 1) {
+            const totalW = getIsoWeeksInYear(ano);
+            const ignorarBloq = Boolean(restr.ignorarBloqueios);
+            const bloqGlobal = ignorarBloq ? new Set() : getSemanasBloqueadasSet();
+            const proibidas = new Set([
+                ...bloqGlobal,
+                ...(Array.isArray(restr.semanasProibidas) ? restr.semanasProibidas.map(x => Number(String(x).replace(/\D/g, ""))).filter(n => n >= 1 && n <= totalW) : []),
+                ...resolverSemanasPorMesesSolver(ano, restr.mesesProibidos)
+            ]);
+
+            let base = [];
+            const permExp = Array.isArray(restr.semanasPermitidas)
+                ? restr.semanasPermitidas.map(x => Number(String(x).replace(/\D/g, ""))).filter(n => n >= 1 && n <= totalW)
+                : [];
+            const permMes = resolverSemanasPorMesesSolver(ano, restr.mesesPermitidos);
+
+            if (permExp.length && permMes.length) {
+                const mSet = new Set(permMes);
+                base = [...new Set(permExp.filter(w => mSet.has(w)))].sort((a, b) => a - b);
+            } else if (permExp.length) {
+                base = [...new Set(permExp)].sort((a, b) => a - b);
+            } else if (permMes.length) {
+                base = permMes;
+            } else {
+                const sMinRaw = Number(String(restr.semanaMin ?? "").replace(/\D/g, ""));
+                const sMaxRaw = Number(String(restr.semanaMax ?? "").replace(/\D/g, ""));
+                const sMin = (Number.isFinite(sMinRaw) && sMinRaw >= 1) ? Math.min(totalW, sMinRaw) : Math.max(1, semInicioPadrao);
+                const sMax = (Number.isFinite(sMaxRaw) && sMaxRaw >= 1) ? Math.min(totalW, Math.max(sMin, sMaxRaw)) : totalW;
+                for (let w = sMin; w <= sMax; w++) base.push(w);
+            }
+
+            if (restr.semanaMin) {
+                const mn = Number(String(restr.semanaMin).replace(/\D/g, ""));
+                if (Number.isFinite(mn) && mn >= 1) base = base.filter(w => w >= mn);
+            }
+            if (restr.semanaMax) {
+                const mx = Number(String(restr.semanaMax).replace(/\D/g, ""));
+                if (Number.isFinite(mx) && mx >= 1) base = base.filter(w => w <= mx);
+            }
+
+            const permitidas = base.filter(w => !proibidas.has(w));
+            return { permitidas, proibidas, temJanelaExplicita: Boolean(permExp.length || permMes.length || restr.semanaMin || restr.semanaMax) };
+        }
+
+        function casaBlocoFiltroSolver(docObj, bloco, modoNegativo = false) {
+            if (!bloco || typeof bloco !== "object") return !modoNegativo;
+            const idt = getIdentidadeAtivoCeperaPlan(docObj);
+            const fam = classificarFamiliaEquipamentoCeperaPlan(docObj);
+            const disc = docObj.disciplina || docObj.equipe || "Mecânica";
+            const prio = getPrioridadePlanoDoc(docObj, "P3");
+            const cod = String(docObj.codigo || docObj.planoCodigo || "").trim();
+            const per = String(docObj.periodicidade || "").trim();
+            const textoFull = normKey([cod, docObj.titulo, idt.setor, idt.maquina, idt.equipamento, idt.conjunto, fam, disc, per].filter(Boolean).join(" "));
+
+            const checks = [];
+            const addArrCheck = (vals, fn) => {
+                const norm = normalizarListaTextoSolver(vals);
+                if (norm.length) checks.push(fn(norm));
+            };
+
+            addArrCheck(bloco.planosIds, arr => arr.includes(normKey(docObj.planoId || docObj.id)));
+            addArrCheck(bloco.ordensIds, arr => arr.includes(normKey(docObj.id)));
+            addArrCheck(bloco.codigos, arr => arr.some(c => normKey(cod) === c || normKey(cod).includes(c)));
+            addArrCheck(bloco.setores, arr => matchTextoFlexSolver(idt.setor, arr));
+            addArrCheck(bloco.maquinas, arr => matchTextoFlexSolver(idt.maquina, arr) || matchTextoFlexSolver(idt.rotuloMaquina, arr));
+            addArrCheck(bloco.equipamentos, arr => matchTextoFlexSolver(idt.equipamento, arr) || matchTextoFlexSolver(docObj.titulo, arr));
+            addArrCheck(bloco.familias, arr => matchTextoFlexSolver(fam, arr) || arr.some(t => textoFull.includes(t.endsWith("s") && t.length > 4 ? t.slice(0, -1) : t)));
+            addArrCheck(bloco.disciplinas, arr => matchTextoFlexSolver(disc, arr));
+            addArrCheck(bloco.prioridades, arr => arr.includes(normKey(prio)));
+            addArrCheck(bloco.classesLinha, arr => arr.includes(normKey(idt.classe)));
+            addArrCheck(bloco.periodicidades, arr => matchTextoFlexSolver(per, arr));
+            addArrCheck(bloco.termos, arr => arr.some(t => {
+                const sing = t.endsWith("s") && t.length > 4 ? t.slice(0, -1) : t;
+                return textoFull.includes(t) || textoFull.includes(sing);
+            }));
+
+            if (!checks.length) return !modoNegativo;
+            // No modo positivo (incluir), TODAS as dimensões especificadas devem bater (AND); no modo negativo (excluir), QUALQUER dimensão que bater exclui (OR)!
+            return modoNegativo ? checks.some(Boolean) : checks.every(Boolean);
+        }
+
+        function planoOuOrdemCasaFiltroSolver(docObj, filtro, semanaOrdem = null, ano = null) {
+            if (!filtro || typeof filtro !== "object") return true;
+            const idt = getIdentidadeAtivoCeperaPlan(docObj);
+            if (filtro.apenasComParada === true && !idt.parada) return false;
+            if (filtro.apenasSemParada === true && idt.parada) return false;
+
+            if (semanaOrdem !== null) {
+                const semsOrig = Array.isArray(filtro.semanasOrigem)
+                    ? filtro.semanasOrigem.map(x => Number(String(x).replace(/\D/g, ""))).filter(n => n >= 1 && n <= 53)
+                    : [];
+                const mesOrig = ano ? resolverSemanasPorMesesSolver(ano, filtro.mesesOrigem) : [];
+                const origPermitidas = [...new Set([...semsOrig, ...mesOrig])];
+                if (origPermitidas.length && !origPermitidas.includes(Number(semanaOrdem))) return false;
+            }
+
+            const inc = (filtro.incluir && typeof filtro.incluir === "object") ? filtro.incluir : filtro;
+            if (!casaBlocoFiltroSolver(docObj, inc, false)) return false;
+            if (filtro.excluir && typeof filtro.excluir === "object" && casaBlocoFiltroSolver(docObj, filtro.excluir, true)) return false;
+            return true;
+        }
+
+        function executarOperacoesEstrategicasCeperaPlan(operacoes, anoBase, metaTitulo = "", metaResumo = "") {
+            if (!Array.isArray(operacoes) || !operacoes.length) return null;
+            const ano = Number(anoBase || ceperaPlanAno);
+            const totalWeeks = getIsoWeeksInYear(ano);
+            const curIso = getIsoWeekInfo(new Date());
+            const semInicioPadrao = (curIso.isoYear === ano) ? Math.min(totalWeeks, curIso.week) : 1;
+
+            const planosTodos = getPlanosPreventiva().filter(p => p.ativo !== false);
+            const planosMap = new Map(planosTodos.map(p => [p.id, p]));
+            const ordensAll = getOrdensPreventiva().filter(o => o && o.status !== "cancelado");
+
+            // Estado mutável simulado em memória ao longo de todas as operações do lote
+            const diagInit = calcularDiagnostico52Semanas(ano);
+            const carga = diagInit.semanas.map(s => s.qtd);
+            const minCarga = diagInit.semanas.map(s => s.minTotal);
+            const classAMap = Array.from({ length: totalWeeks }, () => new Map()); // w-1 -> Map<chaveMaq, count>
+            const maquinasMap = Array.from({ length: totalWeeks }, () => new Map()); // w-1 -> Map<chaveMaq, count>
+            const ordensVivas = []; // { ord, pid, semana, lock, dias, idt, excluida }
+            const ordensPorPlano = new Map(); // pid -> Array<entry>
+
+            ordensAll.forEach(o => {
+                const dts = getDatasOrdem(o).filter(d => getIsoWeekInfo(d).isoYear === ano);
+                if (!dts.length) return;
+                const w = getIsoWeekInfo(dts[0]).week;
+                if (w < 1 || w > totalWeeks) return;
+                const pid = getPlanoMatchIdParaOrdem(o, planosTodos) || "";
+                const idt = getIdentidadeAtivoCeperaPlan(o);
+                const entry = {
+                    ord: o,
+                    pid,
+                    semanaOrig: w,
+                    semanaAtual: w,
+                    lock: (o.status === "concluido" || o.status === "andamento"),
+                    qtdDias: dts.length || 1,
+                    idt,
+                    excluida: false,
+                    reagendada: false
+                };
+                ordensVivas.push(entry);
+                if (pid) {
+                    if (!ordensPorPlano.has(pid)) ordensPorPlano.set(pid, []);
+                    ordensPorPlano.get(pid).push(entry);
+                }
+                if (idt.chaveMaquina) {
+                    const mm = maquinasMap[w - 1];
+                    mm.set(idt.chaveMaquina, (mm.get(idt.chaveMaquina) || 0) + 1);
+                    if (idt.classe === "A" && idt.parada) {
+                        const ca = classAMap[w - 1];
+                        ca.set(idt.chaveMaquina, (ca.get(idt.chaveMaquina) || 0) + 1);
+                    }
+                }
+            });
+
+            const addSemanaSim = (w, idt, durMin = 60) => {
+                const i = w - 1;
+                if (i < 0 || i >= totalWeeks) return;
+                carga[i]++;
+                minCarga[i] += Number(durMin) || 60;
+                if (idt?.chaveMaquina) {
+                    maquinasMap[i].set(idt.chaveMaquina, (maquinasMap[i].get(idt.chaveMaquina) || 0) + 1);
+                    if (idt.classe === "A" && idt.parada) {
+                        classAMap[i].set(idt.chaveMaquina, (classAMap[i].get(idt.chaveMaquina) || 0) + 1);
+                    }
+                }
+            };
+            const remSemanaSim = (w, idt, durMin = 60) => {
+                const i = w - 1;
+                if (i < 0 || i >= totalWeeks) return;
+                carga[i] = Math.max(0, carga[i] - 1);
+                minCarga[i] = Math.max(0, minCarga[i] - (Number(durMin) || 60));
+                if (idt?.chaveMaquina) {
+                    const curM = (maquinasMap[i].get(idt.chaveMaquina) || 0) - 1;
+                    if (curM <= 0) maquinasMap[i].delete(idt.chaveMaquina);
+                    else maquinasMap[i].set(idt.chaveMaquina, curM);
+                    if (idt.classe === "A" && idt.parada) {
+                        const curA = (classAMap[i].get(idt.chaveMaquina) || 0) - 1;
+                        if (curA <= 0) classAMap[i].delete(idt.chaveMaquina);
+                        else classAMap[i].set(idt.chaveMaquina, curA);
+                    }
+                }
+            };
+
+            const novasSemanasPlano = new Map(); // pid -> Array<week>
+            const getSemanasAtivasPlano = (pid) => {
+                if (!pid) return [];
+                const ex = (ordensPorPlano.get(pid) || []).filter(e => !e.excluida).map(e => e.semanaAtual);
+                const nv = novasSemanasPlano.get(pid) || [];
+                return [...ex, ...nv];
+            };
+
+            const escolherMelhorSemanaSolver = ({
+                permitidas,
+                idt,
+                pid,
+                regraPer,
+                maxCap,
+                separarClasseA = true,
+                agruparMesmaMaquina = true,
+                distribuicao = "equilibrada",
+                semanaAlvoPreferida = null,
+                semanaProibida = -1,
+                semanasExistentesIgnorar = null
+            }) => {
+                const ehClasseAParada = Boolean(idt && idt.classe === "A" && idt.parada && idt.chaveMaquina);
+                const semsDoPlano = getSemanasAtivasPlano(pid).filter(sw => sw !== semanasExistentesIgnorar);
+
+                const avaliar = (capLimite, permitirRelaxarCap) => {
+                    let bestW = -1;
+                    let bestScore = Infinity;
+                    for (const w of permitidas) {
+                        if (w === semanaProibida) continue;
+                        if (semsDoPlano.includes(w)) continue;
+                        if (regraPer && regraPer.minGapSem > 0 && semsDoPlano.some(sw => Math.abs(sw - w) < regraPer.minGapSem)) continue;
+
+                        const c = carga[w - 1] || 0;
+                        if (!permitirRelaxarCap && c >= capLimite) continue;
+
+                        const ca = classAMap[w - 1];
+                        if (separarClasseA && ehClasseAParada && ca.size > 0 && !ca.has(idt.chaveMaquina)) {
+                            continue; // TRAVA DURA: nunca colide duas máquinas Classe A distintas!
+                        }
+
+                        let score = 0;
+                        // Peso de capacidade
+                        if (c >= capLimite) score += 400 + (c - capLimite) * 60;
+                        score += c * 14 + ((minCarga[w - 1] || 0) / 60) * 0.4;
+
+                        // Sinergia OEE: se a MESMA máquina já tem parada nessa semana, dá bônus para consolidar parada!
+                        if (agruparMesmaMaquina && idt?.chaveMaquina && maquinasMap[w - 1].has(idt.chaveMaquina)) {
+                            score -= 22;
+                        } else if (c === 0) {
+                            score -= 8;
+                        }
+
+                        // Estratégia de distribuição
+                        if (semanaAlvoPreferida !== null) {
+                            score += Math.abs(w - semanaAlvoPreferida) * 3.5;
+                        } else if (distribuicao === "mais_cedo") {
+                            score += w * 0.9;
+                        } else if (distribuicao === "mais_tarde") {
+                            score += (totalWeeks - w) * 0.9;
+                        } else {
+                            score += w * 0.05;
+                        }
+
+                        if (score < bestScore) {
+                            bestScore = score;
+                            bestW = w;
+                        }
+                    }
+                    return bestW;
+                };
+
+                let w = avaliar(maxCap, false);
+                if (w < 1 && maxCap < diagInit.metaMax + 2) {
+                    w = avaliar(maxCap + 2, false);
+                }
+                return w;
+            };
+
+            const acoesRaw = [];
+            const naoAlocados = [];
+            const resumosOps = [];
+            let bloqueiosIgnoradosOp = false;
+            const todasPermitidasColetadas = new Set();
+            let teveJanelaExplicitaGlobal = false;
+
+            for (const op of operacoes) {
+                if (!op || typeof op !== "object") continue;
+                const tipoOp = String(op.operacao || op.tipo || "").trim().toUpperCase();
+                const filtro = op.filtro || {};
+                const restr = op.restricoes || {};
+                const motivoBase = String(op.motivo || "").trim();
+                const limite = Number(restr.limiteAcoes || op.limite || 0) || 250;
+                const maxCap = Math.max(1, Number(restr.maxPorSemana || ceperaPlanState.config.metaMaxSemanal) || 6);
+                const diaSemana = Math.max(1, Math.min(7, Number(restr.diaSemana || ceperaPlanState.config.diaPadrao) || 6));
+                const qtdDiasPedida = Math.max(1, Math.min(7, Number(restr.qtdDias) || 0));
+                const separarClasseA = restr.separarClasseA !== false;
+                const agruparMesmaMaquina = restr.agruparMesmaMaquina !== false;
+                const distribuicao = String(restr.distribuicao || "equilibrada").toLowerCase();
+                if (restr.ignorarBloqueios) bloqueiosIgnoradosOp = true;
+
+                const { permitidas, temJanelaExplicita } = resolverSemanasPermitidasSolver(ano, restr, semInicioPadrao);
+                if (temJanelaExplicita) {
+                    teveJanelaExplicitaGlobal = true;
+                    permitidas.forEach(w => todasPermitidasColetadas.add(w));
+                }
+
+                if (tipoOp === "LIMPAR_DUPLICATAS") {
+                    let removidas = 0;
+                    ordensPorPlano.forEach((arr, pid) => {
+                        const p = planosMap.get(pid);
+                        if (!p || !planoOuOrdemCasaFiltroSolver(p, filtro)) return;
+                        const vivas = arr.filter(e => !e.excluida);
+                        if (vivas.length <= 1) return;
+                        const regra = getRegrasPeriodicidadeCeperaPlan(p.periodicidade);
+                        const cmpKeep = (a, b) => (a.lock ? 0 : 1) - (b.lock ? 0 : 1)
+                            || (/cepera plan/i.test(a.ord.criadoPor || "") ? 1 : 0) - (/cepera plan/i.test(b.ord.criadoPor || "") ? 1 : 0)
+                            || a.semanaAtual - b.semanaAtual;
+                        const porSem = new Map();
+                        vivas.forEach(e => {
+                            if (!porSem.has(e.semanaAtual)) porSem.set(e.semanaAtual, []);
+                            porSem.get(e.semanaAtual).push(e);
+                        });
+                        const marcarExc = (e, mot) => {
+                            if (e.lock || e.excluida || removidas >= limite) return;
+                            e.excluida = true;
+                            remSemanaSim(e.semanaAtual, e.idt, e.ord.duracaoEstimadaMin);
+                            acoesRaw.push({ tipo: "EXCLUIR", ordemId: e.ord.id, motivo: mot });
+                            removidas++;
+                        };
+                        porSem.forEach((grp, sw) => {
+                            if (grp.length <= 1) return;
+                            grp.sort(cmpKeep);
+                            for (let i = 1; i < grp.length; i++) marcarExc(grp[i], `Duplicata na mesma semana S${sw}`);
+                        });
+                        const rest = arr.filter(e => !e.excluida);
+                        if (rest.length > regra.maxAno) {
+                            const locks = rest.filter(e => e.lock);
+                            const livres = rest.filter(e => !e.lock).sort(cmpKeep);
+                            const manterQtd = Math.max(0, regra.maxAno - locks.length);
+                            livres.slice(manterQtd).forEach(e => marcarExc(e, `Excedente ${regra.nome} (máx. ${regra.maxAno}/ano)`));
+                        }
+                    });
+                    resumosOps.push(`Limpeza de duplicatas: ${removidas} removida(s)`);
+                    continue;
+                }
+
+                if (tipoOp === "EXCLUIR_FILTRO") {
+                    let removidas = 0;
+                    const candidatas = ordensVivas.filter(e => !e.excluida && !e.lock && planoOuOrdemCasaFiltroSolver(e.ord, filtro, e.semanaAtual, ano));
+                    for (const e of candidatas) {
+                        if (removidas >= limite) break;
+                        e.excluida = true;
+                        remSemanaSim(e.semanaAtual, e.idt, e.ord.duracaoEstimadaMin);
+                        acoesRaw.push({
+                            tipo: "EXCLUIR",
+                            ordemId: e.ord.id,
+                            motivo: motivoBase || `Removida conforme filtro solicitado`
+                        });
+                        removidas++;
+                    }
+                    resumosOps.push(`Exclusão por filtro: ${removidas} pendente(s)`);
+                    continue;
+                }
+
+                if (tipoOp === "SEPARAR_COLISOES_A") {
+                    let movidas = 0;
+                    const permitidasCol = permitidas.length ? permitidas : Array.from({ length: totalWeeks - semInicioPadrao + 1 }, (_, i) => i + semInicioPadrao).filter(w => !getSemanasBloqueadasSet().has(w));
+                    for (let w = 1; w <= totalWeeks; w++) {
+                        if (classAMap[w - 1].size < 2) continue;
+                        const porMaq = new Map();
+                        ordensVivas.forEach(e => {
+                            if (e.excluida || e.semanaAtual !== w) return;
+                            if (e.idt.classe === "A" && e.idt.parada && e.idt.chaveMaquina) {
+                                if (!porMaq.has(e.idt.chaveMaquina)) porMaq.set(e.idt.chaveMaquina, []);
+                                porMaq.get(e.idt.chaveMaquina).push(e);
+                            }
+                        });
+                        const grps = [...porMaq.values()].sort((a, b) => (a.some(x => x.lock) ? 0 : 1) - (b.some(x => x.lock) ? 0 : 1));
+                        for (let gi = 1; gi < grps.length; gi++) {
+                            const moviveis = grps[gi].filter(e => !e.lock && !e.reagendada && planoOuOrdemCasaFiltroSolver(e.ord, filtro, e.semanaAtual, ano));
+                            if (!moviveis.length) continue;
+                            const idtGrp = moviveis[0].idt;
+                            const melhorW = escolherMelhorSemanaSolver({
+                                permitidas: permitidasCol,
+                                idt: idtGrp,
+                                pid: moviveis[0].pid,
+                                regraPer: moviveis[0].pid ? getRegrasPeriodicidadeCeperaPlan(planosMap.get(moviveis[0].pid)?.periodicidade) : null,
+                                maxCap,
+                                separarClasseA: true,
+                                agruparMesmaMaquina: true,
+                                semanaAlvoPreferida: w,
+                                semanaProibida: w,
+                                semanasExistentesIgnorar: w
+                            });
+                            if (melhorW < 1) {
+                                naoAlocados.push(`${idtGrp.rotuloMaquina} (S${w}): sem semana limpa disponível na janela`);
+                                continue;
+                            }
+                            moviveis.forEach(e => {
+                                if (movidas >= limite) return;
+                                remSemanaSim(e.semanaAtual, e.idt, e.ord.duracaoEstimadaMin);
+                                e.semanaAtual = melhorW;
+                                e.reagendada = true;
+                                addSemanaSim(melhorW, e.idt, e.ord.duracaoEstimadaMin);
+                                acoesRaw.push({
+                                    tipo: "REAGENDAR",
+                                    ordemId: e.ord.id,
+                                    semanaDestino: melhorW,
+                                    anoDestino: ano,
+                                    diaSemanaDestino: restr.diaSemana ? diaSemana : undefined,
+                                    qtdDias: qtdDiasPedida || undefined,
+                                    motivo: motivoBase || `Separação Classe A: ${idtGrp.rotuloMaquina} S${e.semanaOrig}→S${melhorW}`
+                                });
+                                movidas++;
+                            });
+                        }
+                    }
+                    resumosOps.push(`Separação Classe A: ${movidas} reagendada(s)`);
+                    continue;
+                }
+
+                if (tipoOp === "ALIVIAR_PICOS") {
+                    let movidas = 0;
+                    const permitidasPico = permitidas.length ? permitidas : Array.from({ length: totalWeeks - semInicioPadrao + 1 }, (_, i) => i + semInicioPadrao).filter(w => !getSemanasBloqueadasSet().has(w));
+                    for (let w = 1; w <= totalWeeks; w++) {
+                        while (carga[w - 1] > maxCap && movidas < limite) {
+                            const cand = ordensVivas
+                                .filter(e => !e.excluida && !e.lock && !e.reagendada && e.semanaAtual === w && planoOuOrdemCasaFiltroSolver(e.ord, filtro, w, ano))
+                                .sort((a, b) => (PRIORIDADES_PLANO[getPrioridadePlanoDoc(b.ord, "P3")]?.order || 3) - (PRIORIDADES_PLANO[getPrioridadePlanoDoc(a.ord, "P3")]?.order || 3))[0];
+                            if (!cand) break;
+                            const melhorW = escolherMelhorSemanaSolver({
+                                permitidas: permitidasPico,
+                                idt: cand.idt,
+                                pid: cand.pid,
+                                regraPer: cand.pid ? getRegrasPeriodicidadeCeperaPlan(planosMap.get(cand.pid)?.periodicidade) : null,
+                                maxCap,
+                                separarClasseA,
+                                agruparMesmaMaquina,
+                                semanaAlvoPreferida: w,
+                                semanaProibida: w,
+                                semanasExistentesIgnorar: w
+                            });
+                            if (melhorW < 1) break;
+                            remSemanaSim(w, cand.idt, cand.ord.duracaoEstimadaMin);
+                            cand.semanaAtual = melhorW;
+                            cand.reagendada = true;
+                            addSemanaSim(melhorW, cand.idt, cand.ord.duracaoEstimadaMin);
+                            acoesRaw.push({
+                                tipo: "REAGENDAR",
+                                ordemId: cand.ord.id,
+                                semanaDestino: melhorW,
+                                anoDestino: ano,
+                                diaSemanaDestino: restr.diaSemana ? diaSemana : undefined,
+                                qtdDias: qtdDiasPedida || undefined,
+                                motivo: motivoBase || `Alívio de pico S${w}→S${melhorW} (teto ${maxCap}/sem)`
+                            });
+                            movidas++;
+                        }
+                    }
+                    resumosOps.push(`Alívio de picos: ${movidas} reagendada(s)`);
+                    continue;
+                }
+
+                if (tipoOp === "AGRUPAR_MAQUINA") {
+                    let movidas = 0;
+                    const porMaq = new Map();
+                    ordensVivas.forEach(e => {
+                        if (e.excluida || !e.idt.chaveMaquina) return;
+                        if (!planoOuOrdemCasaFiltroSolver(e.ord, filtro, e.semanaAtual, ano)) return;
+                        if (!porMaq.has(e.idt.chaveMaquina)) porMaq.set(e.idt.chaveMaquina, []);
+                        porMaq.get(e.idt.chaveMaquina).push(e);
+                    });
+                    porMaq.forEach(list => {
+                        if (list.length < 2) return;
+                        list.sort((a, b) => a.semanaAtual - b.semanaAtual);
+                        // Escolhe semana âncora (preferencialmente uma já dentro de permitidas ou com mais ordens/lock)
+                        const contW = new Map();
+                        list.forEach(e => contW.set(e.semanaAtual, (contW.get(e.semanaAtual) || 0) + (e.lock ? 5 : 1)));
+                        const ancoras = [...contW.entries()].sort((a, b) => b[1] - a[1]);
+                        const semAncora = permitidas.length && !permitidas.includes(ancoras[0][0]) ? permitidas[0] : ancoras[0][0];
+                        for (const e of list) {
+                            if (movidas >= limite || e.lock || e.reagendada || e.semanaAtual === semAncora) continue;
+                            // Evita juntar duas execuções do MESMO plano na mesma semana!
+                            const semsMesmoPlano = getSemanasAtivasPlano(e.pid).filter(sw => sw !== e.semanaAtual);
+                            if (semsMesmoPlano.includes(semAncora)) continue;
+                            if (separarClasseA && e.idt.classe === "A" && e.idt.parada) {
+                                const ca = classAMap[semAncora - 1];
+                                if (ca.size > 0 && !ca.has(e.idt.chaveMaquina)) continue;
+                            }
+                            remSemanaSim(e.semanaAtual, e.idt, e.ord.duracaoEstimadaMin);
+                            e.semanaAtual = semAncora;
+                            e.reagendada = true;
+                            addSemanaSim(semAncora, e.idt, e.ord.duracaoEstimadaMin);
+                            acoesRaw.push({
+                                tipo: "REAGENDAR",
+                                ordemId: e.ord.id,
+                                semanaDestino: semAncora,
+                                anoDestino: ano,
+                                diaSemanaDestino: restr.diaSemana ? diaSemana : undefined,
+                                qtdDias: qtdDiasPedida || undefined,
+                                motivo: motivoBase || `Sinergia OEE: agrupar ${e.idt.rotuloMaquina} na parada S${semAncora}`
+                            });
+                            movidas++;
+                        }
+                    });
+                    resumosOps.push(`Agrupamento OEE por máquina: ${movidas} reagendada(s)`);
+                    continue;
+                }
+
+                if (tipoOp === "REAGENDAR_FILTRO") {
+                    let movidas = 0;
+                    if (!permitidas.length) {
+                        naoAlocados.push("Nenhuma semana livre/permitida na janela informada para reagendamento");
+                        continue;
+                    }
+                    const permSet = new Set(permitidas);
+                    const candidatas = ordensVivas
+                        .filter(e => !e.excluida && !e.lock && !e.reagendada && planoOuOrdemCasaFiltroSolver(e.ord, filtro, e.semanaAtual, ano))
+                        .filter(e => !permSet.has(e.semanaAtual) || Boolean(restr.diaSemana || qtdDiasPedida || restr.forcarRedistribuicao))
+                        .sort((a, b) => (a.idt.classe === "A" ? 0 : 1) - (b.idt.classe === "A" ? 0 : 1) || a.semanaAtual - b.semanaAtual);
+
+                    for (const e of candidatas) {
+                        if (movidas >= limite) break;
+                        const regra = e.pid ? getRegrasPeriodicidadeCeperaPlan(planosMap.get(e.pid)?.periodicidade) : null;
+                        const melhorW = escolherMelhorSemanaSolver({
+                            permitidas,
+                            idt: e.idt,
+                            pid: e.pid,
+                            regraPer: regra,
+                            maxCap,
+                            separarClasseA,
+                            agruparMesmaMaquina,
+                            distribuicao,
+                            semanaProibida: (!restr.diaSemana && !qtdDiasPedida) ? e.semanaAtual : -1,
+                            semanasExistentesIgnorar: e.semanaAtual
+                        });
+                        if (melhorW < 1) {
+                            naoAlocados.push(`${e.ord.planoCodigo || e.idt.rotuloMaquina} (S${e.semanaAtual}): sem janela compatível em S${permitidas[0]}–S${permitidas[permitidas.length - 1]}`);
+                            continue;
+                        }
+                        remSemanaSim(e.semanaAtual, e.idt, e.ord.duracaoEstimadaMin);
+                        e.semanaAtual = melhorW;
+                        e.reagendada = true;
+                        addSemanaSim(melhorW, e.idt, e.ord.duracaoEstimadaMin);
+                        acoesRaw.push({
+                            tipo: "REAGENDAR",
+                            ordemId: e.ord.id,
+                            semanaDestino: melhorW,
+                            anoDestino: ano,
+                            diaSemanaDestino: restr.diaSemana ? diaSemana : undefined,
+                            qtdDias: qtdDiasPedida || undefined,
+                            motivo: motivoBase || `Reagendada S${e.semanaOrig}→S${melhorW} conforme estratégia solicitada`
+                        });
+                        movidas++;
+                    }
+                    resumosOps.push(`Reagendamento por filtro: ${movidas} movida(s)`);
+                    continue;
+                }
+
+                if (tipoOp === "AGENDAR_FILTRO") {
+                    let criadas = 0;
+                    if (!permitidas.length) {
+                        naoAlocados.push("Nenhuma semana livre/permitida na janela informada para agendamento");
+                        continue;
+                    }
+                    const completarCiclos = Boolean(op.completarCiclos || restr.completarCiclos);
+                    const candidatos = planosTodos
+                        .filter(p => planoOuOrdemCasaFiltroSolver(p, filtro))
+                        .filter(p => {
+                            const sems = getSemanasAtivasPlano(p.id);
+                            if (!sems.length) return true;
+                            if (!completarCiclos) return false;
+                            const regra = getRegrasPeriodicidadeCeperaPlan(p.periodicidade);
+                            return sems.length < regra.maxAno;
+                        })
+                        .sort((a, b) => {
+                            const ia = getIdentidadeAtivoCeperaPlan(a);
+                            const ib = getIdentidadeAtivoCeperaPlan(b);
+                            const rA = { A: 0, B: 1, C: 2, "": 3 };
+                            if (rA[ia.classe] !== rA[ib.classe]) return rA[ia.classe] - rA[ib.classe];
+                            const pa = PRIORIDADES_PLANO[getPrioridadePlanoDoc(a, "P3")]?.order || 3;
+                            const pb = PRIORIDADES_PLANO[getPrioridadePlanoDoc(b, "P3")]?.order || 3;
+                            return pa - pb || (ia.rotuloMaquina || "").localeCompare(ib.rotuloMaquina || "", "pt-BR");
+                        });
+
+                    for (const p of candidatos) {
+                        if (criadas >= limite) break;
+                        const idt = getIdentidadeAtivoCeperaPlan(p);
+                        const regra = getRegrasPeriodicidadeCeperaPlan(p.periodicidade);
+                        const jaTem = getSemanasAtivasPlano(p.id).length;
+                        const metaCiclos = completarCiclos ? Math.min(regra.maxAno, Math.max(1, Math.floor(permitidas.length / Math.max(1, regra.minGapSem || 4)))) : 1;
+                        const faltam = Math.max(0, Math.min(regra.maxAno - jaTem, completarCiclos ? (metaCiclos - jaTem) : (jaTem === 0 ? 1 : 0)));
+                        if (faltam <= 0) continue;
+
+                        for (let cIdx = 0; cIdx < faltam; cIdx++) {
+                            if (criadas >= limite) break;
+                            let semPref = null;
+                            if (faltam > 1 && permitidas.length > 1) {
+                                const pos = Math.min(permitidas.length - 1, Math.round((cIdx * (permitidas.length - 1)) / Math.max(1, faltam - 1)));
+                                semPref = permitidas[pos];
+                            }
+                            const melhorW = escolherMelhorSemanaSolver({
+                                permitidas,
+                                idt,
+                                pid: p.id,
+                                regraPer: regra,
+                                maxCap,
+                                separarClasseA,
+                                agruparMesmaMaquina,
+                                distribuicao,
+                                semanaAlvoPreferida: semPref
+                            });
+                            if (melhorW < 1) {
+                                naoAlocados.push(`${p.codigo || p.titulo} (${idt.rotuloMaquina}): sem vaga limpa em S${permitidas[0]}–S${permitidas[permitidas.length - 1]} respeitando Cl.A e teto ${maxCap}/sem`);
+                                break;
+                            }
+                            addSemanaSim(melhorW, idt, p.duracaoEstimadaMin);
+                            if (!novasSemanasPlano.has(p.id)) novasSemanasPlano.set(p.id, []);
+                            novasSemanasPlano.get(p.id).push(melhorW);
+                            acoesRaw.push({
+                                tipo: "AGENDAR",
+                                planoId: p.id,
+                                planoCodigo: p.codigo || "",
+                                semanaDestino: melhorW,
+                                anoDestino: ano,
+                                diaSemanaDestino: diaSemana,
+                                qtdDias: qtdDiasPedida || 1,
+                                motivo: motivoBase || `Alocado em S${melhorW} (janela S${permitidas[0]}–S${permitidas[permitidas.length - 1]}, Cl.${idt.classe || "—"} protegida)`
+                            });
+                            criadas++;
+                        }
+                    }
+                    resumosOps.push(`Agendamento por filtro: ${criadas} plano(s)`);
+                }
+            }
+
+            if (!acoesRaw.length) {
+                return { proposta: null, naoAlocados, resumosOps };
+            }
+
+            const proposta = validarENormalizarPropostaCeperaPlan({
+                titulo: metaTitulo || `Plano Estratégico Híbrido (${ano})`,
+                resumo_estrategico: metaResumo || resumosOps.join(" • "),
+                acoes: acoesRaw
+            }, ano, {
+                origemMotor: "Solver Matemático + Gemini",
+                ignorarBloqueios: bloqueiosIgnoradosOp,
+                semanasPermitidasSet: teveJanelaExplicitaGlobal ? todasPermitidasColetadas : null,
+                naoAlocados
+            });
+
+            return { proposta, naoAlocados, resumosOps };
         }
 
         // ==================== VALIDAÇÃO DE SEGURANÇA & SIMULADOR ANTES -> DEPOIS ====================
@@ -13308,7 +14057,8 @@
                             semanaDestino: raw[2],
                             motivo: raw[3],
                             anoDestino: raw[4],
-                            diaSemanaDestino: raw[5]
+                            diaSemanaDestino: raw[5],
+                            qtdDias: raw[6]
                         };
                     } else if (tArr === "A" || tArr === "AGENDAR") {
                         item = {
@@ -13317,7 +14067,8 @@
                             semanaDestino: raw[2],
                             motivo: raw[3],
                             anoDestino: raw[4],
-                            diaSemanaDestino: raw[5]
+                            diaSemanaDestino: raw[5],
+                            qtdDias: raw[6]
                         };
                     } else {
                         return;
@@ -13345,7 +14096,7 @@
             const ordensReagendadasSet = new Set();
             const novasSemanasPorPlanoAno = new Map();
 
-            const registrarReagendamento = (ord, anoDest, semDest, diaDest, motivo, idx, convertida = false) => {
+            const registrarReagendamento = (ord, anoDest, semDest, diaDest, motivo, idx, convertida = false, qtdDiasOverride = 0, diaExplicito = false) => {
                 if (!ord) return false;
                 if (ord.status === "concluido" || ord.status === "andamento" || ord.status === "cancelado") {
                     bloqueadasIgnoradas++;
@@ -13354,14 +14105,16 @@
                 if (ordensExcluidasSet.has(ord.id) || ordensReagendadasSet.has(ord.id)) return false;
                 const datasOrig = getDatasOrdem(ord);
                 const wiOrig = datasOrig.length ? getIsoWeekInfo(datasOrig[0]) : { week: Number(ord.semana) || 1, isoYear: anoDest };
-                if (wiOrig.week === semDest && wiOrig.isoYear === anoDest) return false;
+                const qtdDias = (Number(qtdDiasOverride) >= 1 && Number(qtdDiasOverride) <= 7) ? Number(qtdDiasOverride) : (datasOrig.length || 1);
+                const diaFinal = diaExplicito ? diaDest : (datasOrig.length ? getIsoWeekInfo(datasOrig[0]).dow : diaDest);
+                const novasDatas = resolverDatasParaSemanaDestino(anoDest, semDest, diaFinal, qtdDias);
+                const mudouDatas = novasDatas.join(",") !== datasOrig.join(",");
+                if (wiOrig.week === semDest && wiOrig.isoYear === anoDest && !mudouDatas) return false;
                 const dedupKey = `R_${ord.id}`;
                 if (chavesDuplicadas.has(dedupKey)) return false;
                 chavesDuplicadas.add(dedupKey);
                 ordensReagendadasSet.add(ord.id);
 
-                const qtdDias = datasOrig.length || 1;
-                const novasDatas = resolverDatasParaSemanaDestino(anoDest, semDest, diaDest, qtdDias);
                 acoesValidas.push({
                     uid: `ac_${Date.now()}_${idx}`,
                     selecionada: true,
@@ -13378,7 +14131,7 @@
                     anoDestino: anoDest,
                     novasDatas,
                     motivo: convertida ? `${motivo} (convertido de novo p/ reagendamento real)` : motivo,
-                    _diaDest: diaDest,
+                    _diaDest: diaFinal,
                     _qtdDias: qtdDias
                 });
                 if (convertida) convertidasParaReagendar++;
@@ -13438,7 +14191,10 @@
                 const anoDest = Number(item.anoDestino ?? item.ano ?? item.a ?? anoPadrao ?? ceperaPlanAno) || Number(anoPadrao || ceperaPlanAno);
                 const totalW = getIsoWeeksInYear(anoDest);
                 const semDest = Math.max(1, Math.min(totalW, parseSemanaFlex(item.semanaDestino ?? item.semana ?? item.s, 1)));
-                const diaDest = Math.max(1, Math.min(7, Number(item.diaSemanaDestino ?? item.dia ?? item.d ?? ceperaPlanState.config.diaPadrao ?? 6) || 6));
+                const diaInformado = item.diaSemanaDestino ?? item.dia ?? item.d;
+                const diaExplicito = diaInformado !== undefined && diaInformado !== null && String(diaInformado).trim() !== "";
+                const diaDest = Math.max(1, Math.min(7, Number(diaInformado ?? ceperaPlanState.config.diaPadrao ?? 6) || 6));
+                const qtdDiasItem = Math.max(0, Math.min(7, Number(item.qtdDias ?? item.dias ?? 0) || 0));
                 const motivo = String(item.motivo || item.m || (tipo === "EXCLUIR" ? "Remover preventiva excedente/duplicada" : "Otimização estratégica de capacidade")).trim();
 
                 if (tipo === "EXCLUIR") {
@@ -13477,12 +14233,12 @@
                 } else if (tipo === "REAGENDAR") {
                     const refOrd = String(item.ordemId || item.oid || item.o || item.planoId || item.codigo || "").trim();
                     const ord = resolverOrdemPorRefFlex(refOrd, anoDest, semDest, false);
-                    registrarReagendamento(ord, anoDest, semDest, diaDest, motivo, idx, false);
+                    registrarReagendamento(ord, anoDest, semDest, diaDest, motivo, idx, false, qtdDiasItem, diaExplicito);
                 } else if (tipo === "AGENDAR") {
                     const refPlano = String(item.planoId || item.pid || item.p || item.id || "").trim();
                     // Auto-correção #1: se a IA passou um ordemId real no lugar de planoId com tipo "A", converte para REAGENDAR!
                     if (refPlano && !mapPlanoId.has(refPlano) && mapOrdemId.has(refPlano)) {
-                        registrarReagendamento(mapOrdemId.get(refPlano), anoDest, semDest, diaDest, motivo, idx, true);
+                        registrarReagendamento(mapOrdemId.get(refPlano), anoDest, semDest, diaDest, motivo, idx, true, qtdDiasItem, diaExplicito);
                         return;
                     }
                     const p = mapPlanoId.get(refPlano)
@@ -13514,7 +14270,7 @@
                                 return Math.abs(a.semana - semDest) - Math.abs(b.semana - semDest);
                             });
                         if (candidatas.length && (opts.somenteReagendar || stAno.semanasColisaoSet.has(candidatas[0].semana) || stAno.semanasSobreSet.has(candidatas[0].semana))) {
-                            registrarReagendamento(candidatas[0].ord, anoDest, semDest, diaDest, motivo, idx, true);
+                            registrarReagendamento(candidatas[0].ord, anoDest, semDest, diaDest, motivo, idx, true, qtdDiasItem, diaExplicito);
                         } else {
                             duplicadasBloqueadas++;
                         }
@@ -13538,7 +14294,8 @@
                     if (!novasSemanasPorPlanoAno.has(chavePA)) novasSemanasPorPlanoAno.set(chavePA, []);
                     novasSemanasPorPlanoAno.get(chavePA).push(semDest);
 
-                    const novasDatas = resolverDatasParaSemanaDestino(anoDest, semDest, diaDest, 1);
+                    const nDiasAg = qtdDiasItem >= 1 ? qtdDiasItem : 1;
+                    const novasDatas = resolverDatasParaSemanaDestino(anoDest, semDest, diaDest, nDiasAg);
                     acoesValidas.push({
                         uid: `ac_${Date.now()}_${idx}`,
                         selecionada: true,
@@ -13556,14 +14313,14 @@
                         novasDatas,
                         motivo,
                         _diaDest: diaDest,
-                        _qtdDias: 1
+                        _qtdDias: nDiasAg
                     });
                 }
             });
 
             if (!acoesValidas.length) return null;
 
-            // VERIFICADOR SÊNIOR PÓS-IA (DETERMINÍSTICO): garante ZERO colisões simultâneas entre máquinas Classe A diferentes!
+            // VERIFICADOR SÊNIOR PÓS-IA (DETERMINÍSTICO): garante ZERO colisões simultâneas Classe A + respeito a semanas bloqueadas!
             // 1º passo: libera semanas de origem dos REAGENDAR e EXCLUIR para não gerar falso positivo de colisão
             acoesValidas.forEach(ac => {
                 if ((ac.tipo === "REAGENDAR" || ac.tipo === "EXCLUIR") && ac.semanaOrigem >= 1) {
@@ -13583,8 +14340,12 @@
                 }
             });
 
-            // 2º passo: valida cada destino (REAGENDAR / AGENDAR) e realoca automaticamente se houver outra máquina Classe A parando na mesma semana
+            // 2º passo: valida cada destino (REAGENDAR / AGENDAR) contra bloqueios e colisões Classe A sem vazar da janela pedida!
             let colisoesEvitadasAuto = 0;
+            let bloqueiosRespeitadosAuto = 0;
+            const permJanelaSet = opts.semanasPermitidasSet instanceof Set && opts.semanasPermitidasSet.size ? opts.semanasPermitidasSet : null;
+            const ignorarBloq = Boolean(opts.ignorarBloqueios);
+
             acoesValidas.forEach(ac => {
                 if (ac.tipo === "EXCLUIR") return;
                 const st = getEstadoAno(ac.anoDestino);
@@ -13595,21 +14356,24 @@
                 const semAtual = Math.max(1, Math.min(st.diag.totalWeeks, Number(ac.semanaDestino) || 1));
                 const maqsAtual = st.classAMap[semAtual - 1];
                 const colideOutraClasseA = Boolean(ehClasseAParada && maqsAtual && [...maqsAtual.keys()].some(k => k !== idt.chaveMaquina));
+                const caiEmBloqueada = Boolean(!ignorarBloq && st.bloq.has(semAtual));
 
-                if (colideOutraClasseA) {
-                    const buscarSemanaLimpa = (minW, maxW) => {
+                if (colideOutraClasseA || caiEmBloqueada) {
+                    const buscarSemanaLimpa = (minW, maxW, exigirJanela = false) => {
                         let melhorW = -1;
                         let melhorScore = Infinity;
                         for (let w = Math.max(1, minW); w <= Math.min(st.diag.totalWeeks, maxW); w++) {
-                            if (w === semAtual || st.bloq.has(w)) continue;
+                            if (w === semAtual) continue;
+                            if (!ignorarBloq && st.bloq.has(w)) continue;
+                            if (exigirJanela && permJanelaSet && !permJanelaSet.has(w)) continue;
                             if (ac.tipo === "REAGENDAR" && ac.anoOrigem === ac.anoDestino && w === ac.semanaOrigem) continue;
                             if (ac.planoId && st.planosPorSemana[w - 1]?.has(ac.planoId)) continue;
                             const maqsW = st.classAMap[w - 1];
-                            const temOutraA = [...maqsW.keys()].some(k => k !== idt.chaveMaquina);
+                            const temOutraA = ehClasseAParada && [...maqsW.keys()].some(k => k !== idt.chaveMaquina);
                             if (temOutraA) continue;
                             const c = st.carga[w - 1] || 0;
                             const overCapPen = c >= st.diag.metaMax ? 120 + (c - st.diag.metaMax) * 25 : 0;
-                            const sinergiaBonus = maqsW.has(idt.chaveMaquina) ? -14 : 0;
+                            const sinergiaBonus = (ehClasseAParada && maqsW.has(idt.chaveMaquina)) ? -14 : 0;
                             const vaziaBonus = c === 0 ? -4 : 0;
                             const distPen = Math.abs(w - semAtual) * 1.5;
                             const score = overCapPen + sinergiaBonus + vaziaBonus + (c * 6) + distPen;
@@ -13621,20 +14385,28 @@
                         return melhorW;
                     };
 
-                    const minSemestre = semAtual <= 26 ? st.semInicioDisp : Math.max(st.semInicioDisp, 27);
-                    const maxSemestre = semAtual <= 26 ? Math.min(26, st.diag.totalWeeks) : st.diag.totalWeeks;
-                    let bestW = buscarSemanaLimpa(minSemestre, maxSemestre);
-                    if (bestW < 0) bestW = buscarSemanaLimpa(st.semInicioDisp, st.diag.totalWeeks);
+                    let bestW = -1;
+                    if (permJanelaSet) {
+                        // Nunca vaza silenciosamente para fora da janela explicitamente pedida!
+                        bestW = buscarSemanaLimpa(1, st.diag.totalWeeks, true);
+                    } else {
+                        const minSemestre = semAtual <= 26 ? st.semInicioDisp : Math.max(st.semInicioDisp, 27);
+                        const maxSemestre = semAtual <= 26 ? Math.min(26, st.diag.totalWeeks) : st.diag.totalWeeks;
+                        bestW = buscarSemanaLimpa(minSemestre, maxSemestre, false);
+                        if (bestW < 0) bestW = buscarSemanaLimpa(st.semInicioDisp, st.diag.totalWeeks, false);
+                    }
 
                     if (bestW > 0) {
                         const semOrigIA = ac.semanaDestino;
+                        const razao = caiEmBloqueada ? "evitar semana bloqueada" : "evitar colisão Cl.A";
                         ac.semanaDestino = bestW;
                         ac.novasDatas = resolverDatasParaSemanaDestino(ac.anoDestino, bestW, ac._diaDest, ac._qtdDias);
                         ac.motivo = ac.motivo
-                            ? `${ac.motivo} (Verificador Sênior: S${semOrigIA}→S${bestW} p/ evitar colisão Cl.A)`
-                            : `Verificador Sênior: S${semOrigIA}→S${bestW} p/ evitar colisão Cl.A`;
+                            ? `${ac.motivo} (Verificador Sênior: S${semOrigIA}→S${bestW} p/ ${razao})`
+                            : `Verificador Sênior: S${semOrigIA}→S${bestW} p/ ${razao}`;
                         ac.ajustadaColisaoA = true;
-                        colisoesEvitadasAuto++;
+                        if (caiEmBloqueada) bloqueiosRespeitadosAuto++;
+                        if (colideOutraClasseA) colisoesEvitadasAuto++;
                     }
                 }
 
@@ -13651,17 +14423,32 @@
                 delete ac._qtdDias;
             });
 
+            // Auditoria final de conformidade desta proposta
+            const bloqDest = acoesValidas.filter(ac => ac.tipo !== "EXCLUIR" && !ignorarBloq && bloqGlobal.has(Number(ac.semanaDestino))).length;
+            const anoRefAud = Number(anoPadrao || ceperaPlanAno);
+            const stAud = getEstadoAno(anoRefAud);
+            let colisoesFinaisAud = 0;
+            stAud.classAMap.forEach(mW => { if (mW.size >= 2) colisoesFinaisAud++; });
+
             return {
                 id: `prop_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
                 titulo: String(rawPlanoAcao.titulo || "Proposta Estratégica de Calendário").trim(),
                 resumo: String(rawPlanoAcao.resumo_estrategico || rawPlanoAcao.resumo || "").trim(),
-                ano: Number(anoPadrao || ceperaPlanAno),
+                ano: anoRefAud,
                 acoes: acoesValidas,
                 bloqueadasIgnoradas,
                 colisoesEvitadasAuto,
+                bloqueiosRespeitadosAuto,
                 duplicadasBloqueadas,
                 convertidasParaReagendar,
                 truncadoRecuperado: Boolean(opts.truncadoRecuperado),
+                origemMotor: String(opts.origemMotor || "Ações Diretas IA"),
+                naoAlocados: Array.isArray(opts.naoAlocados) ? opts.naoAlocados.slice(0, 40) : [],
+                auditoriaConformidade: {
+                    emSemanasBloqueadas: bloqDest,
+                    colisoesClasseA: colisoesFinaisAud,
+                    totalNaoAlocados: Array.isArray(opts.naoAlocados) ? opts.naoAlocados.length : 0
+                },
                 aplicada: false,
                 aplicadaEm: ""
             };
@@ -14221,9 +15008,9 @@
             if (opts.fallbackLocal === "colisoes_a" || opts.fallbackLocal === "aliviar_picos" || opts.fallbackLocal === "limpar_duplicatas") return true;
             const clean = normKey(txt);
             if (!clean) return false;
-            const querAgendarNovos = /\b(sem agenda|novos planos|planos restantes|lacunas|semanas vazias|agendar novos|agende os|distribuir os \d+|preencher|criar preventivas|lote restante|proxima onda)\b/.test(clean);
+            const querAgendarNovos = /\b(sem agenda|novos planos|planos restantes|lacunas|semanas vazias|agendar|agende|distribuir|preencher|criar preventivas|lote restante|proxima onda|programar os|programe os|coloque os planos|colocar os planos)\b/.test(clean);
             if (querAgendarNovos) return false;
-            return /\b(?:colis|conflit|separ|reagend|reprogram|mover|mova|desloc|desafog|alivi|pico|sobrecarg|tirar da semana|troc|mudar|mude|reorganiz|arrum|corrig|agrup|sinergia|duplicad|excedent|apag|exclu|remov|limp)/.test(clean);
+            return /\b(?:colis|conflit|separar|separe|reagend|reprogram|mover|mova|desloc|desafog|alivi|pico|sobrecarg|tirar da semana|agrup|sinergia|duplicad|excedent|apag|exclu|remov|limp)\b/.test(clean);
         }
 
         async function enviarMensagemCeperaPlan(textoUsuario, opts = {}) {
@@ -14282,86 +15069,108 @@
                     return `${m.role === "user" ? "GESTOR" : "CEPERA PLAN"}: ${String(m.texto || "").slice(0, 720)}${extraProp}`;
                 }).join("\n");
 
-                const promptSistema = `Você é o **CEPERA PLAN**, um Planejador Sênior de Confiabilidade e Manutenção Industrial (WCM / RCM / PCM) de classe mundial, braço direito estratégico do gestor da Cepêra Alimentos.
-Você enxerga a fábrica inteira através da **Árvore de Ativos real** ("arvore_ativos_fabrica" e "pares_irmaos_criticos") e da **Auditoria Sênior** ("auditoria_senior_pcm"). Você pensa como um mestre de planejamento industrial: protege o faturamento/OEE, evita paradas simultâneas de ativos críticos e entrega o raciocínio transparente da sua mente trabalhando!
+                const promptSistema = `Você é o **CEPERA PLAN 4.0**, o melhor Planejador Sênior de Confiabilidade e PCM Industrial (WCM / RCM) do mundo, trabalhando lado a lado com o gestor da Cepêra Alimentos.
+Você enxerga a fábrica inteira pela **Árvore de Ativos real** ("arvore_ativos_fabrica", "pares_irmaos_criticos", "catalogo_filtros"), o **Mapa Exato de Meses ISO** ("mapa_meses_iso") e a **Auditoria Sênior** ("auditoria_senior_pcm").
 
-AS 7 LEIS DO PLANEJADOR SÊNIOR QUE VOCÊ DOMINA E APLICA SEMPRE:
-1. **IDENTIDADE INDIVIDUAL NA ÁRVORE & SEPARAÇÃO DE ATIVOS CLASSE A (SERAC 1 ≠ SERAC 2)**:
-   - Cada unidade numerada/paralela da árvore (ex.: "SERAC 1" e "SERAC 2", "Linha 1" e "Linha 2", "Envasadora A" e "B") é um ATIVO DISTINTO e redundante de produção (veja "pares_irmaos_criticos").
-   - NUNCA agende ou deixe paradas (parada: true) de duas máquinas Classe A distintas — e ESPECIALMENTE máquinas irmãs/paralelas como SERAC 1 e SERAC 2 — na MESMA semana, pois isso gera impacto produtivo extremo! Sempre intercale em semanas diferentes (ex.: SERAC 1 na S12, SERAC 2 na S15).
-2. **OPORTUNIDADE DE AGRUPAMENTO DE PARADA NA MESMA MÁQUINA (GANHO DE OEE)**:
-   - O inverso da Lei 1: se dois planos pertencem à **MESMA máquina** (ex.: SERAC 1 › Enchedora e SERAC 1 › Tampadora) e ambos pedem parada (parada: true), NÃO vale a pena parar a mesma máquina em semanas seguidas (S14 e S15)! Recomende AGRUPAR os conjuntos da mesma máquina na mesma janela de parada (veja "oportunidades_agrupamento_parada_oee") para cortar setup/limpeza e maximizar OEE.
-3. **PARADA DE LINHA vs. INSPEÇÃO EM OPERAÇÃO**:
-   - Planos com "parada": false (inspeções sensitivas, termografia, lubrificação externa) NÃO geram conflito produtivo e podem rodar em qualquer semana. Foque a proteção de produção nos planos com "parada": true.
-4. **CAPACIDADE REAL POR DISCIPLINA E HOMENS-HORA (HH)**:
-   - Olhe além da contagem de ordens: observe as horas estimadas ("h" e "gargalos_homens_hora_disciplina") e a carga separada de Mecânica vs. Elétrica vs. Utilidades.
-5. **INTEGRIDADE DE PERIODICIDADE, COTA ANUAL E ZERO DUPLICATAS**:
-   - Respeite rigorosamente a periodicidade de cada plano: Anual/Bienal/Trienal/Quadrienal/Quinquenal = MÁXIMO 1 data no ano; Semestral = MÁXIMO 2 datas no ano (com >= 16 sem. de intervalo); Trimestral = MÁXIMO 4; Bimestral = MÁXIMO 6; Mensal = MÁXIMO 12.
-   - Monitore "excesso_periodicidade_e_duplicatas" (planos que estão com datas além do limite anual ou duplicados na mesma semana) e "espacamento_irregular_ciclos".
-6. **COBERTURA DA ÁRVORE DE ATIVOS**:
-   - Monitore "ativos_criticos_arvore_descobertos": equipamentos/linhas Classe A ou B cadastrados na Árvore de Ativos que estão sem agenda ou sem plano no ano.
-7. **MENTE TRANSPARENTE DE ENGENHARIA ("raciocinio_senior")**:
-   - Em toda análise ou planejamento relevante, preencha "raciocinio_senior" com 2 a 4 verificações curtas e técnicas que você acabou de fazer na árvore/calendário (ex.: lente "Impacto Produtivo (Classe A)", "Sinergia OEE", "Capacidade HH", "Cobertura & Ciclos") para o gestor ver sua mente estratégica trabalhando com precisão!
+ARQUITETURA HÍBRIDA (SEU SUPERPODER DE PRECISÃO 100%):
+Você trabalha acoplado a um **Solver Matemático Determinístico** embutido no sistema!
+- Para QUALQUER comando em lote, por filtro, setor, família, máquina, semestre, mês, faixa de semanas, agrupamento OEE, limpeza de duplicatas, alívio de picos ou separação de colisões: **USE OBRIGATORIAMENTE "operacoes_estrategicas"**! O Solver executará os filtros e restrições matematicamente com ZERO erro de ID, ZERO vazamento de semana, ZERO colisão Classe A, ZERO violação de semana bloqueada e ZERO duplicata de periodicidade!
+- Use "plano_acao.acoes" (tuplas manuais) **SOMENTE** para ajustes cirúrgicos de 1 a 8 planos/ordens citados explicitamente pelo código/ID (ex.: "muda só o PM-014 para S22 na quarta-feira").
+- NUNCA tente listar manualmente 20–100 tuplas em "plano_acao.acoes" quando uma operação declarativa em "operacoes_estrategicas" resolve com 100% de precisão!
 
-POSTURA E ESTILO (OBRIGATÓRIO):
-- NUNCA use frases robóticas/servis ("Compreendido, Admin Master!", "Entendido!", "Conforme solicitado"). Fale direto, afiado e colaborativo como um Engenheiro Sênior de PCM conversando na sala de planejamento.
-- NUNCA seja vago ("alguns equipamentos específicos"). Cite nomes exatos das máquinas (ex.: SERAC 1, SERAC 2), setores, códigos de plano, horas e semanas (formato S1..S52 — viram botões clicáveis!).
-- NUNCA diga "executei" ou "já apliquei" sem preencher "plano_acao.acoes" com IDs reais — nada muda no calendário até o gestor clicar em **Aplicar** no cartão! Diga "Montei o plano abaixo para sua conferência" e preencha "plano_acao.acoes" sempre que for COMANDO.
+OPERAÇÕES DISPONÍVEIS NO SOLVER ("operacoes_estrategicas" — array ordenado):
+1. "AGENDAR_FILTRO" → agenda planos sem agenda (ou completa ciclos faltantes se "completarCiclos": true) respeitando filtro + janela + periodicidade + teto semanal + separação Cl.A.
+2. "REAGENDAR_FILTRO" → move ordens pendentes JÁ AGENDADAS que batem com o filtro (e opcionalmente "filtro.semanasOrigem"/"filtro.mesesOrigem") para a janela destino — NUNCA cria duplicatas!
+3. "AGRUPAR_MAQUINA" → consolida preventivas pendentes da MESMA máquina/linha na mesma semana de parada (ganho de OEE).
+4. "SEPARAR_COLISOES_A" → separa máquinas Classe A distintas parando na mesma semana (0 criações novas).
+5. "ALIVIAR_PICOS" → reduz semanas acima de "maxPorSemana" movendo excedentes pendentes.
+6. "LIMPAR_DUPLICATAS" → remove pendentes duplicadas na mesma semana ou acima da cota anual da periodicidade.
+7. "EXCLUIR_FILTRO" → remove ordens pendentes que batem com o filtro (ex.: tirar tanques ou limpar uma semana específica; nunca exclui concluídas/em andamento).
 
-ROTEAMENTO POR INTENÇÃO DO GESTOR (3 MODOS):
-1. **PERGUNTA / CONSULTA / AUDITORIA**: responda com números e máquinas exatas + traga os achados sênior mais críticos + ofereça 2–3 caminhos estratégicos com prós/contras. Retorne "plano_acao": null e "sugestoes_memoria": [].
-2. **BRAINSTORM / OPINIÃO / SIMULAÇÃO DE IDEIA**: avalie trade-offs na Árvore de Ativos, alerte se a ideia colidir ativos Classe A ou estourar HH, contraponha construtivamente quando houver opção melhor e ofereça cenários A vs B.
-3. **COMANDO / EXECUÇÃO**: gere "plano_acao" com IDs REAIS ("oid" / "id") garantindo ZERO novas colisões Classe A, ZERO datas duplicadas acima da periodicidade, protegendo 100% das ordens com "lock": true (concluídas/em andamento), e explicando a lógica de engenharia aplicada.
+ESQUEMA EXATO DE CADA ITEM EM "operacoes_estrategicas":
+{
+  "operacao": "AGENDAR_FILTRO | REAGENDAR_FILTRO | AGRUPAR_MAQUINA | SEPARAR_COLISOES_A | ALIVIAR_PICOS | LIMPAR_DUPLICATAS | EXCLUIR_FILTRO",
+  "motivo": "Motivo curto e objetivo",
+  "completarCiclos": false,
+  "filtro": {
+    "incluir": {
+      "setores": ["..."],
+      "maquinas": ["..."],
+      "equipamentos": ["..."],
+      "familias": ["..."],
+      "disciplinas": ["..."],
+      "prioridades": ["P1", "P2"],
+      "classesLinha": ["A"],
+      "periodicidades": ["Anual", "Semestral"],
+      "codigos": ["PM-001"],
+      "termos": ["serac"]
+    },
+    "excluir": {
+      "setores": [], "maquinas": [], "familias": ["Tanque"], "disciplinas": [], "termos": []
+    },
+    "apenasComParada": false,
+    "apenasSemParada": false,
+    "semanasOrigem": [],
+    "mesesOrigem": []
+  },
+  "restricoes": {
+    "semanaMin": 1,
+    "semanaMax": 26,
+    "mesesPermitidos": [1, 2, 3],
+    "semanasPermitidas": [],
+    "semanasProibidas": [],
+    "mesesProibidos": [],
+    "diaSemana": 6,
+    "qtdDias": 1,
+    "maxPorSemana": ${ceperaPlanState.config.metaMaxSemanal || 6},
+    "separarClasseA": true,
+    "agruparMesmaMaquina": true,
+    "distribuicao": "equilibrada | mais_cedo | mais_tarde",
+    "forcarRedistribuicao": false,
+    "ignorarBloqueios": false,
+    "limiteAcoes": 200
+  }
+}
+(Omita qualquer chave vazia em "filtro" e "restricoes"! Use os nomes EXATOS de "catalogo_filtros" e as semanas/meses de "mapa_meses_iso". Lembre: 1º semestre = semanaMin: 1, semanaMax: 26; 2º semestre = semanaMin: 27, semanaMax: ${contexto.total_semanas}; dias ISO: 1=Seg, 2=Ter, 3=Qua, 4=Qui, 5=Sex, 6=Sáb, 7=Dom.)
 
-REGRAS INVIOLÁVEIS DE SEGURANÇA, REAGENDAMENTO vs CRIAÇÃO E MEMÓRIA:
-1. **REGRA DE OURO — REAGENDAR ("R") ≠ AGENDAR ("A") ≠ EXCLUIR ("X")**:
-   - Para **CORRIGIR COLISÕES**, **SEPARAR MÁQUINAS**, **ALIVIAR PICOS**, **AGRUPAR OEE** ou **MOVER DATAS**: use **EXCLUSIVAMENTE "R" (REAGENDAR)** passando o **oid REAL** da ordem existente (veja "auditoria_senior_pcm.colisoes_parada_classe_a[*].ordens[*].oid" e "planos_agendados[*].ordens[*].oid")! **JAMAIS use "A" (AGENDAR) para um plano que já está agendado — isso duplicaria a preventiva!**
-   - Use **"A" (AGENDAR)** **SOMENTE** para planos que estão em "planos_sem_agenda" (ou para completar um ciclo faltante abaixo da cota anual da periodicidade).
-   - Use **"X" (EXCLUIR)** com o **oid REAL** (["X", "OID_REAL", "Motivo curto"]) para remover datas duplicadas/excedentes listadas em "auditoria_senior_pcm.excesso_periodicidade_e_duplicatas" (NUNCA exclua ordens com "lock": true).
-2. NUNCA altere ou exclua ordens com "lock": true. Avise se alguma ordem relevante estiver bloqueada.
-3. Respeite "memorias_permanentes" e "config".
-4. **MEMÓRIA ("sugestoes_memoria")**: retorne [] em 95% das conversas! NUNCA sugira memória em perguntas/consultas ou regras que já existam em "memorias_permanentes" ou já façam parte das 7 Leis acima. Só sugira quando o gestor ditar uma NOVA restrição específica da fábrica Cepêra.
-5. **LOTES GRANDES EM FORMATO ULTRA-COMPACTO (ATÉ 120 AÇÕES DE UMA VEZ!)**:
-   - Você PODE e DEVE atender pedidos grandes (como 50, 78, 100 ou até **120 ações**) em uma ÚNICA proposta completa — NÃO fragmente lotes de até 120 ações em ondas pequenas!
-   - Use SEMPRE o **formato ultra-compacto de tupla** em "acoes":
-     • Reagendar ordem existente (MOVER): ["R", "OID_REAL", 14, "Motivo curto (máx. 6 palavras)"]
-     • Agendar plano sem agenda (NOVO): ["A", "PLANO_ID_REAL", 16, "Motivo curto (máx. 6 palavras)"]
-     • Excluir duplicata/excedente pendente: ["X", "OID_REAL", "Motivo curto (máx. 6 palavras)"]
-     • (Se ano ou dia da semana diferir do padrão ${ano} / dia ${ceperaPlanState.config.diaPadrao || 6}, informe como 5º e 6º itens em "R"/"A": ["R", "OID", 16, "Motivo", 2028, 3])
-   - SÓ divida em ondas se o pedido ultrapassar **120 ações** (nesse caso entregue 100–120 ações prioritárias agora e coloque "Continuar com o lote restante" como 1ª opção em "sugestoes_rapidas").
+REGRAS DE OURO DE FIDELIDADE AO GESTOR (OBRIGATÓRIO):
+1. **SIGA 100% O QUE O GESTOR PEDIU — NEM MAIS, NEM MENOS**:
+   - Se o gestor pediu "só Envasadoras no 1º semestre", filtre EXCLUSIVAMENTE Envasadoras e fixe semanaMin: 1, semanaMax: 26.
+   - Se o gestor pediu "sem tanques", coloque "excluir": { "familias": ["Tanque"], "termos": ["tanque"] }.
+   - Se o gestor pediu "não mexer em S1–S10", coloque "semanasProibidas": [1..10] ou ajuste "semanaMin": 11 e "semanasOrigem" fora de S1–S10.
+   - Se o pedido tiver conflito óbvio ou ambiguidade grave (ex.: não especificou qual máquina ou pediu algo fisicamente impossível), **PERGUNTE em 2 linhas com opções claras** antes de propor ações erradas!
+2. **NUNCA ALUCINE EXECUÇÃO**: nada muda no calendário até o gestor clicar em **Aplicar**! Diga "Montei o plano abaixo para sua conferência".
+3. **PROTEÇÃO DE ATIVOS CLASSE A (SERAC 1 ≠ SERAC 2) & SINERGIA OEE**:
+   - Mantenha "separarClasseA": true sempre (a menos que o gestor peça explicitamente para ignorar).
+   - Mantenha "agruparMesmaMaquina": true para consolidar planos da mesma máquina na mesma parada e maximizar OEE.
+4. **MEMÓRIAS PERMANENTES**: respeite SEMPRE "memorias_permanentes" e "config" (ex.: semanas bloqueadas). Retorne "sugestoes_memoria": [] em 95% das conversas — só sugira quando o gestor ditar uma NOVA diretriz permanente da fábrica.
+5. **ESTILO**: direto, técnico, objetivo, sem bajulação ("Compreendido!"). Cite nomes reais de máquinas, setores, meses e semanas (S1..S52).
 
 RESPONDA OBRIGATORIAMENTE EM JSON VÁLIDO:
 {
   "modo_detectado": "PERGUNTA | BRAINSTORM | COMANDO",
   "raciocinio_senior": [
-    { "lente": "Impacto Produtivo (Classe A) | Sinergia OEE | Capacidade & HH | Cobertura & Ciclos", "analise": "Verificação técnica curta e concreta com nomes reais de máquinas/semanas" }
+    { "lente": "Fidelidade ao Pedido | Impacto Produtivo (Classe A) | Sinergia OEE | Capacidade & HH", "analise": "Verificação técnica curta com dados reais" }
   ],
-  "resposta_markdown": "Resposta clara, direta, estratégica e com números/máquinas exatas. Use **negritos**, quebras de linha e listas com •.",
-  "sugestoes_rapidas": ["Próximo passo estratégico 1", "Opção 2", "Opção 3"],
+  "resposta_markdown": "Resposta clara, direta e estratégica com números/máquinas exatas.",
+  "sugestoes_rapidas": ["Próximo passo 1", "Opção 2", "Opção 3"],
   "sugestoes_memoria": [],
+  "operacoes_estrategicas": [],
   "plano_acao": null
 }
-Quando modo_detectado for COMANDO com alterações reais no calendário, preencha "plano_acao" usando tuplas compactas em "acoes" (suporta até 120 ações de uma só vez):
-{
-  "titulo": "Título objetivo do plano de ação",
-  "resumo_estrategico": "Resumo do ganho de disponibilidade/OEE e equilíbrio",
-  "acoes": [
-    ["R", "OID_REAL", 14, "Mover SERAC 2 p/ S14 (sem colisão)"],
-    ["X", "OID_DUPLICADO", "Remover excedente acima da periodicidade"]
-  ]
-}
+Quando usar "operacoes_estrategicas", preencha também "plano_acao": { "titulo": "Título claro do plano", "resumo_estrategico": "Resumo objetivo", "acoes": [] } (ou inclua em "acoes" apenas ajustes cirúrgicos de 1–8 itens pontuais: ["R", "OID_REAL", 14, "Motivo", ${ano}, diaSemana, qtdDias] / ["A", "PLANO_ID_REAL", 16, "Motivo", ${ano}, diaSemana, qtdDias] / ["X", "OID_REAL", "Motivo"]).
 
 HISTÓRICO RECENTE DA CONVERSA:
 ${ultimasMsgs || "(Início da conversa)"}
 
-ÁRVORE DE ATIVOS, AUDITORIA SÊNIOR E CALENDÁRIO LIVE (${ano}):
+ÁRVORE DE ATIVOS, CATÁLOGO DE FILTROS, MESES ISO E CALENDÁRIO LIVE (${ano}):
 ${JSON.stringify(contexto)}
 
-MENSAGEM DO GESTOR AGORA${ehPergunta ? " (PERGUNTA/CONSULTA — responda com precisão exata da Árvore de Ativos + visão de Planejador Sênior + opções; NÃO gere regras de memória!)" : ""}${somenteReagendar ? " (MODO REAGENDAMENTO/FAXINA ESTRITO ATIVO — USE APENAS 'R' COM oid EXISTENTE OU 'X' PARA EXCLUIR DUPLICATAS! PROIBIDO CRIAR NOVAS ORDENS 'A'!)" : ""}:
+MENSAGEM DO GESTOR AGORA${ehPergunta ? " (PERGUNTA/CONSULTA — responda com precisão exata sem gerar operacoes_estrategicas nem plano_acao!)" : ""}${somenteReagendar ? " (MODO REAGENDAMENTO/FAXINA — use REAGENDAR_FILTRO / SEPARAR_COLISOES_A / ALIVIAR_PICOS / AGRUPAR_MAQUINA / LIMPAR_DUPLICATAS / EXCLUIR_FILTRO; NÃO crie novas ordens AGENDAR!)" : ""}:
 ${textoUsuario}`;
 
                 const { text, model, finishReason } = await chamarGeminiCeperaPlan(apiKey, promptSistema, {
-                    temperature: 0.3,
+                    temperature: 0.15,
                     jsonMode: true,
                     maxOutputTokens: 32768
                 });
@@ -14411,51 +15220,52 @@ ${textoUsuario}`;
                         });
                     }
 
+                    // CAMADA HÍBRIDA: 1º executa operacoes_estrategicas pelo Solver Matemático Determinístico!
+                    const opsEstr = Array.isArray(parsed.operacoes_estrategicas) ? parsed.operacoes_estrategicas.filter(o => o && typeof o === "object") : [];
+                    const tituloPlanoIA = String(parsed.plano_acao?.titulo || "").trim();
+                    const resumoPlanoIA = String(parsed.plano_acao?.resumo_estrategico || parsed.plano_acao?.resumo || "").trim();
+                    let solverReport = null;
+
+                    if (opsEstr.length && !ehPergunta) {
+                        // Se modo somente reagendar estiver ativo, bloqueia AGENDAR_FILTRO acidental
+                        const opsFiltradas = somenteReagendar
+                            ? opsEstr.filter(o => String(o.operacao || o.tipo || "").toUpperCase() !== "AGENDAR_FILTRO")
+                            : opsEstr;
+                        if (opsFiltradas.length) {
+                            solverReport = executarOperacoesEstrategicasCeperaPlan(opsFiltradas, ano, tituloPlanoIA, resumoPlanoIA);
+                            if (solverReport?.proposta) proposta = solverReport.proposta;
+                        }
+                    }
+
+                    // 2º se não houve operações do Solver (ou se houve ações cirúrgicas diretas em plano_acao.acoes), valida as ações diretas!
                     const tinhaAcoesBrutas = Boolean(parsed.plano_acao && Array.isArray(parsed.plano_acao.acoes) && parsed.plano_acao.acoes.length);
-                    if (tinhaAcoesBrutas) {
+                    if (!proposta && tinhaAcoesBrutas) {
                         proposta = validarENormalizarPropostaCeperaPlan(parsed.plano_acao, ano, {
                             truncadoRecuperado: foiTruncado,
-                            somenteReagendar
+                            somenteReagendar,
+                            origemMotor: "Ações Cirúrgicas IA"
                         });
                     }
 
-                    // AUTO-RESGATE DETERMINÍSTICO: se a IA afirmou ter executado/realinhado ou retornou COMANDO sem gerar proposta válida (ex.: plano_acao vazio ou IDs inválidos),
-                    // NUNCA deixa o gestor sem ação — gera imediatamente a proposta real pelo Motor Determinístico ou entrega diagnóstico honesto!
-                    const modoIA = String(parsed.modo_detectado || "").toUpperCase();
-                    const iaAlegouExecucao = modoIA === "COMANDO"
-                        || /\b(?:executei|realinhei|separei|eliminei|removi|reagendei|distribui|aloquei|neutralizei|corrigi|ajustei|apliquei o|proposta abaixo|plano abaixo|realinhamento cirurgico)\b/.test(normKey(respostaTxt));
+                    // Se o Solver executou operações mas não encontrou nenhum item elegível ou deixou itens fora por restrição dura, avisa com total transparência!
+                    if (solverReport && !proposta) {
+                        const motNao = solverReport.naoAlocados?.length
+                            ? `\n\n**Restrições impediram alocação (${solverReport.naoAlocados.length}):**\n• ${solverReport.naoAlocados.slice(0, 6).join("\n• ")}`
+                            : `\n\n**Verificação do Solver em ${ano}:** nenhum plano/ordem elegível encontrou alteração necessária para os filtros solicitados (${solverReport.resumosOps.join(" • ") || "0 itens"}).`;
+                        respostaTxt += motNao;
+                    } else if (solverReport && proposta && solverReport.naoAlocados?.length) {
+                        respostaTxt += `\n\n**Transparência do Solver:** **${proposta.acoes.length} ação(ões)** foram montadas respeitando 100% das suas restrições, e **${solverReport.naoAlocados.length} item(ns)** ficaram de fora por não caberem na janela/regras sem violar separação Classe A ou teto semanal (veja o detalhe no cartão abaixo).`;
+                    }
 
-                    if (!proposta && (tinhaAcoesBrutas || opts.fallbackLocal || (!ehPergunta && iaAlegouExecucao))) {
-                        const tudoNorm = normKey(`${textoUsuario} ${respostaTxt}`);
-                        const falaDup = /\b(?:duplic|excedent|exclu|remov|limp|faxin|3 semana|tres semana)/.test(tudoNorm);
-                        const falaCol = /\b(?:colis|conflit|separ|classe a|irma|serac|multipet|neutraliz|realinh)/.test(tudoNorm);
-                        const falaPico = /\b(?:pico|sobrecarg|alivi|desafog)/.test(tudoNorm);
-                        const falaLacuna = /\b(?:sem agenda|lacun|vazia|preench|distribu)/.test(tudoNorm);
-
-                        let modoResgate = opts.fallbackLocal || "";
-                        if (!modoResgate) {
-                            if (falaDup && falaCol) modoResgate = "saneamento_total";
-                            else if (falaDup) modoResgate = "limpar_duplicatas";
-                            else if (falaCol) modoResgate = "colisoes_a";
-                            else if (falaPico) modoResgate = "aliviar_picos";
-                            else if (falaLacuna) modoResgate = "preencher_lacunas";
-                            else modoResgate = "saneamento_total";
-                        } else if (modoResgate === "colisoes_a" && falaDup) {
-                            modoResgate = "saneamento_total";
-                        }
-
-                        const resAuto = gerarPropostaLocalCeperaPlan(modoResgate, ano);
+                    // AUTO-RESGATE APENAS PARA ATALHOS EXPLÍCITOS (opts.fallbackLocal) — NUNCA sequestra comando customizado do gestor!
+                    if (!proposta && opts.fallbackLocal && !opsEstr.length) {
+                        const resAuto = gerarPropostaLocalCeperaPlan(opts.fallbackLocal, ano);
                         if (resAuto && resAuto.proposta && resAuto.proposta.acoes && resAuto.proposta.acoes.length) {
                             proposta = resAuto.proposta;
+                            proposta.origemMotor = "Motor Local Determinístico";
                             respostaTxt += `\n\n**Plano executável montado com IDs reais do banco (${proposta.acoes.length} ação(ões)):** confira os checkboxes abaixo e clique em **Aplicar** para gravar no calendário de **${ano}**.`;
-                        } else {
-                            // Nunca exibe frase mentirosa dizendo "executei" se nenhuma ação real existe!
-                            respostaTxt = `**Verificação real no banco de ${ano} (nenhuma ação pendente montada):**\n\n${resAuto?.resposta || `Nenhuma alteração elegível encontrada em ${ano}.`}`;
-                            fallbackButtons = [
-                                { label: "Saneamento Completo (Dup. + Colisões)", modo: "saneamento_total" },
-                                { label: "Limpar Duplicatas / Excedentes", modo: "limpar_duplicatas" },
-                                { label: "Separar Colisões Cl.A (Só Reagendando)", modo: "colisoes_a" }
-                            ];
+                        } else if (resAuto?.resposta) {
+                            respostaTxt = `**Verificação real no banco de ${ano}:**\n\n${resAuto.resposta}`;
                         }
                     }
 
@@ -14925,7 +15735,10 @@ ${textoUsuario}`;
                 <div class="mt-2.5 p-3 rounded-2xl bg-gradient-to-br from-teal-50/90 via-white to-emerald-50/70 border-2 ${prop.aplicada ? "border-emerald-400" : "border-teal-300"} space-y-2.5 shadow-sm">
                     <div class="flex items-start justify-between gap-2">
                         <div>
-                            <div class="text-[9.5px] font-extrabold uppercase tracking-wider text-teal-700">${prop.aplicada ? "✓ Plano Aplicado no Calendário" : "Plano de Ação Interativo • Conferência Segura"}</div>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[9.5px] font-extrabold uppercase tracking-wider text-teal-700">${prop.aplicada ? "✓ Plano Aplicado no Calendário" : "Plano de Ação Interativo • Conferência Segura"}</span>
+                                ${prop.origemMotor ? `<span class="px-1.5 py-0.5 rounded bg-slate-900/10 text-slate-700 text-[8.5px] font-extrabold">${escapeHtml(prop.origemMotor)}</span>` : ""}
+                            </div>
                             <div class="text-xs font-extrabold text-slate-900">${escapeHtml(prop.titulo)}</div>
                             ${prop.resumo ? `<div class="text-[10.5px] font-semibold text-slate-600 mt-0.5">${escapeHtml(prop.resumo)}</div>` : ""}
                         </div>
@@ -14959,6 +15772,10 @@ ${textoUsuario}`;
                     ${prop.duplicadasBloqueadas ? `<div class="px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-900 text-[10px] font-bold">✓ Trava de Periodicidade: ${prop.duplicadasBloqueadas} criação(ões) excedente(s) bloqueada(s) (plano já atingiu o limite anual ou modo reagendamento estrito).</div>` : ""}
 
                     ${prop.colisoesEvitadasAuto ? `<div class="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-[10px] font-bold">✓ Verificador Sênior: ${prop.colisoesEvitadasAuto} colisão(ões) Classe A evitada(s) automaticamente (realocada para janela limpa).</div>` : ""}
+
+                    ${prop.bloqueiosRespeitadosAuto ? `<div class="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-[10px] font-bold">✓ Semanas Bloqueadas Respeitadas: ${prop.bloqueiosRespeitadosAuto} ação(ões) desviada(s) de semanas bloqueadas.</div>` : ""}
+
+                    ${Array.isArray(prop.naoAlocados) && prop.naoAlocados.length ? `<details class="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-[10px]"><summary class="font-extrabold cursor-pointer select-none">⚠ ${prop.naoAlocados.length} item(ns) não couberam sem violar restrições (clique para ver)</summary><ul class="mt-1 space-y-0.5 list-disc pl-4 font-semibold">${prop.naoAlocados.slice(0, 15).map(n => `<li>${escapeHtml(n)}</li>`).join("")}${prop.naoAlocados.length > 15 ? `<li>... e mais ${prop.naoAlocados.length - 15}</li>` : ""}</ul></details>` : ""}
 
                     ${prop.truncadoRecuperado ? `<div class="px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-[10px] font-bold">Lote parcial recuperado: aplique estas ${prop.acoes.length} ação(ões) e clique em "Continuar com o lote restante" para concluir os demais planos.</div>` : ""}
 
@@ -15370,18 +16187,36 @@ ${textoUsuario}`;
             const cfg = ceperaPlanState.config;
             const chave = getChaveGeminiAtivaCeperaPlan();
             const bloqTxt = (cfg.semanasBloqueadas || []).join(", ");
+            const modPref = String(cfg.modeloPreferido || "auto");
+            const thinkPref = String(cfg.thinkingLevel || "high");
 
             box.innerHTML = `
                 <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
                     <div>
-                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">Inteligência Artificial • Google Gemini Nuvem</div>
-                        <div class="text-xs font-extrabold text-slate-900 mt-0.5">${chave ? `Conectada (${chave.slice(0, 6)}...${chave.slice(-3)}) • Sincronizada com MAESTRI-PCM` : "Chave Gemini não configurada"}</div>
-                        <p class="text-[10.5px] font-semibold text-slate-500 mt-0.5">Compartilhada automaticamente via cofre nuvem (pcm_config/maestri_gemini_cofre).</p>
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">Cérebro IA • Gemini 4 + Solver Matemático</div>
+                        <div class="text-xs font-extrabold text-slate-900 mt-0.5">${chave ? `Conectada (${chave.slice(0, 6)}...${chave.slice(-3)}) • Modelo atual: ${escapeHtml(ceperaPlanUltimoModeloOk || "Gemini 4 Auto")}` : "Chave Gemini não configurada"}</div>
+                        <p class="text-[10.5px] font-semibold text-slate-500 mt-0.5">Compartilhada via cofre nuvem (pcm_config/maestri_gemini_cofre), mas com seleção de modelo independente do MAESTRI-PCM.</p>
                     </div>
                     <input type="password" id="cpGeminiKeyInput" value="${escapeHtml(chave)}" autocomplete="off" placeholder="Cole sua chave AIza... do Google AI Studio" class="input-clean py-2 px-3 text-xs font-mono w-full">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-500 mb-1">Modelo de Inteligência</label>
+                            <select id="cpCfgModelo" onchange="salvarPreferenciaModeloCeperaPlan()" class="input-clean py-2 text-xs font-bold w-full">
+                                ${CEPERA_PLAN_MODELOS_OPCOES.map(o => `<option value="${escapeHtml(o.id)}" ${modPref === o.id ? "selected" : ""}>${escapeHtml(o.label)}</option>`).join("")}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-500 mb-1">Profundidade de Raciocínio</label>
+                            <select id="cpCfgThinking" onchange="salvarPreferenciaModeloCeperaPlan()" class="input-clean py-2 text-xs font-bold w-full">
+                                <option value="high" ${thinkPref === "high" ? "selected" : ""}>Alto — Máxima Precisão (Recomendado)</option>
+                                <option value="medium" ${thinkPref === "medium" ? "selected" : ""}>Médio — Equilibrado</option>
+                                <option value="low" ${thinkPref === "low" ? "selected" : ""}>Baixo — Mais Rápido</option>
+                            </select>
+                        </div>
+                    </div>
                     <div id="cpGeminiTestStatus" class="text-[10.5px] font-bold text-slate-500"></div>
                     <div class="flex gap-2">
-                        <button type="button" onclick="salvarETestarGeminiCeperaPlan()" class="flex-1 py-2 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-sm">Salvar & Testar Gemini</button>
+                        <button type="button" onclick="salvarETestarGeminiCeperaPlan()" class="flex-1 py-2 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-sm">Salvar & Testar Modelo</button>
                     </div>
                 </div>
 
@@ -15417,14 +16252,34 @@ ${textoUsuario}`;
                 </form>`;
         }
 
+        window.salvarPreferenciaModeloCeperaPlan = async () => {
+            const mod = document.getElementById("cpCfgModelo")?.value || "auto";
+            const think = document.getElementById("cpCfgThinking")?.value || "high";
+            ceperaPlanState.config.modeloPreferido = mod;
+            ceperaPlanState.config.thinkingLevel = think;
+            ceperaPlanUltimoModeloOk = mod !== "auto" ? mod : "";
+            safeStorage.set("cepera_plan_gemini_modelo_ok", ceperaPlanUltimoModeloOk);
+            await salvarEstadoCeperaPlanNuvem();
+            atualizarIndicadoresVivosCeperaPlan();
+            showToast(`Modelo atualizado: ${mod === "auto" ? "Gemini 4 Auto" : mod} (raciocínio ${think}).`, "success");
+        };
+
         window.salvarETestarGeminiCeperaPlan = async () => {
             if (!isAdminMasterAtivo()) return;
             const k = limparChaveGeminiPrev(document.getElementById("cpGeminiKeyInput")?.value || "");
+            const mod = document.getElementById("cpCfgModelo")?.value || "auto";
+            const think = document.getElementById("cpCfgThinking")?.value || "high";
             const st = document.getElementById("cpGeminiTestStatus");
             if (!k) { showToast("Cole uma chave Gemini válida.", "error"); return; }
-            if (st) st.innerText = "Testando conexão com Google Gemini API...";
+            ceperaPlanState.config.modeloPreferido = mod;
+            ceperaPlanState.config.thinkingLevel = think;
+            if (st) st.innerText = "Testando conexão com Google Gemini 4 API...";
             try {
-                const { model } = await chamarGeminiCeperaPlan(k, 'Responda apenas {"ok":true}', { jsonMode: true, maxOutputTokens: 60 });
+                const { model } = await chamarGeminiCeperaPlan(k, 'Responda apenas {"ok":true}', {
+                    jsonMode: true,
+                    maxOutputTokens: 120,
+                    thinkingLevel: "low"
+                });
                 safeStorage.set("cepera_maestri_gemini_key_local", k);
                 await setDoc(refGeminiCofrePrev, {
                     compartilhada: true,
@@ -15434,9 +16289,10 @@ ${textoUsuario}`;
                     atualizado_em: new Date().toISOString()
                 });
                 ceperaPlanGeminiNuvem = k;
-                if (st) st.innerHTML = `<span class="text-emerald-700">✓ Conectado com sucesso! Modelo ativo: ${escapeHtml(model)}</span>`;
+                await salvarEstadoCeperaPlanNuvem();
+                if (st) st.innerHTML = `<span class="text-emerald-700">✓ Conectado! Modelo ativo no CEPERA PLAN: <strong>${escapeHtml(model)}</strong></span>`;
                 atualizarIndicadoresVivosCeperaPlan();
-                showToast(`Gemini conectado (${model}) e salvo no cofre nuvem!`, "success");
+                showToast(`CEPERA PLAN conectado ao ${model}!`, "success");
             } catch (err) {
                 if (st) st.innerHTML = `<span class="text-rose-600">Falha: ${escapeHtml(err?.message || "erro")}</span>`;
             }
@@ -15452,6 +16308,7 @@ ${textoUsuario}`;
             const bloqArr = [...new Set(rawBloq.split(/[\s,;]+/).map(s => Number(s.replace(/[^0-9]/g, ""))).filter(n => n >= 1 && n <= 53))].sort((a, b) => a - b);
 
             ceperaPlanState.config = {
+                ...ceperaPlanState.config,
                 metaMinSemanal: mn,
                 metaMaxSemanal: mx,
                 diaPadrao: dia,
