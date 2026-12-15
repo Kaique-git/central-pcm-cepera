@@ -11498,11 +11498,13 @@
 
         const ceperaPlanState = {
             config: {
+                usarMetasSemanais: true,
                 metaMinSemanal: 2,
                 metaMaxSemanal: 6,
-                diaPadrao: 6, // 6 = Sábado (ISO 1=Seg .. 7=Dom)
+                diaPadrao: 6, // 0 = Desabilitado (sem preferência), 1=Seg .. 7=Dom
                 horaPadrao: "08:00",
                 semanasBloqueadas: [],
+                priorizarP1Auto: true,
                 modeloPreferido: "auto",
                 thinkingLevel: "high"
             },
@@ -11537,6 +11539,21 @@
         function getSemanasBloqueadasSet() {
             const arr = Array.isArray(ceperaPlanState.config.semanasBloqueadas) ? ceperaPlanState.config.semanasBloqueadas : [];
             return new Set(arr.map(x => Number(x)).filter(n => Number.isFinite(n) && n >= 1 && n <= 53));
+        }
+
+        function isCeperaPlanMetasAtivas() {
+            return ceperaPlanState.config.usarMetasSemanais !== false;
+        }
+
+        function isCeperaPlanPriorizarP1Ativo() {
+            return ceperaPlanState.config.priorizarP1Auto !== false;
+        }
+
+        function getDiaPadraoCeperaPlan() {
+            const raw = ceperaPlanState.config.diaPadrao;
+            if (raw === 0 || raw === "0" || raw === null || raw === false) return 0;
+            const n = Number(raw);
+            return (Number.isFinite(n) && n >= 1 && n <= 7) ? n : 6;
         }
 
         function calcularDiagnostico52Semanas(anoBase, opts = {}) {
@@ -13566,6 +13583,12 @@
             const todasPermitidasColetadas = new Set();
             let teveJanelaExplicitaGlobal = false;
 
+            const metasAtivasCfg = isCeperaPlanMetasAtivas();
+            const priorizarP1Cfg = isCeperaPlanPriorizarP1Ativo();
+            const diaCfgPadrao = getDiaPadraoCeperaPlan();
+            let forcarSepararP1AlgumaOp = false;
+            let desligarSepararP1TodasOps = true;
+
             for (const op of operacoes) {
                 if (!op || typeof op !== "object") continue;
                 const tipoOp = String(op.operacao || op.tipo || "").trim().toUpperCase();
@@ -13573,10 +13596,19 @@
                 const restr = op.restricoes || {};
                 const motivoBase = String(op.motivo || "").trim();
                 const limite = Number(restr.limiteAcoes || op.limite || 0) || 250;
-                const maxCap = Math.max(1, Number(restr.maxPorSemana || ceperaPlanState.config.metaMaxSemanal) || 6);
-                const diaSemana = Math.max(1, Math.min(7, Number(restr.diaSemana || ceperaPlanState.config.diaPadrao) || 6));
+                const maxCap = (restr.maxPorSemana !== undefined && restr.maxPorSemana !== null && Number(restr.maxPorSemana) >= 1)
+                    ? Math.max(1, Number(restr.maxPorSemana))
+                    : (metasAtivasCfg ? Math.max(1, Number(ceperaPlanState.config.metaMaxSemanal) || 6) : 999);
+                const diaExplicitoOp = restr.diaSemana !== undefined && restr.diaSemana !== null && Number(restr.diaSemana) >= 1 && Number(restr.diaSemana) <= 7;
+                const diaSemana = diaExplicitoOp ? Math.max(1, Math.min(7, Number(restr.diaSemana))) : diaCfgPadrao;
                 const qtdDiasPedida = Math.max(1, Math.min(7, Number(restr.qtdDias) || 0));
-                const separarClasseA = restr.separarClasseA !== false;
+                const separarClasseA = (tipoOp === "SEPARAR_COLISOES_A")
+                    ? true
+                    : (restr.separarClasseA !== undefined ? Boolean(restr.separarClasseA) : priorizarP1Cfg);
+                if (separarClasseA) {
+                    forcarSepararP1AlgumaOp = true;
+                    desligarSepararP1TodasOps = false;
+                }
                 const agruparMesmaMaquina = restr.agruparMesmaMaquina !== false;
                 const distribuicao = String(restr.distribuicao || "equilibrada").toLowerCase();
                 if (restr.ignorarBloqueios) bloqueiosIgnoradosOp = true;
@@ -13799,8 +13831,14 @@
                     const permSet = new Set(permitidas);
                     const candidatas = ordensVivas
                         .filter(e => !e.excluida && !e.lock && !e.reagendada && planoOuOrdemCasaFiltroSolver(e.ord, filtro, e.semanaAtual, ano))
-                        .filter(e => !permSet.has(e.semanaAtual) || Boolean(restr.diaSemana || qtdDiasPedida || restr.forcarRedistribuicao))
-                        .sort((a, b) => (a.idt.classe === "P1" ? 0 : 1) - (b.idt.classe === "P1" ? 0 : 1) || a.semanaAtual - b.semanaAtual);
+                        .filter(e => !permSet.has(e.semanaAtual) || Boolean(diaExplicitoOp || qtdDiasPedida || restr.forcarRedistribuicao))
+                        .sort((a, b) => {
+                            if (priorizarP1Cfg) {
+                                const diffP1 = (a.idt.classe === "P1" ? 0 : 1) - (b.idt.classe === "P1" ? 0 : 1);
+                                if (diffP1 !== 0) return diffP1;
+                            }
+                            return a.semanaAtual - b.semanaAtual;
+                        });
 
                     for (const e of candidatas) {
                         if (movidas >= limite) break;
@@ -13814,7 +13852,7 @@
                             separarClasseA,
                             agruparMesmaMaquina,
                             distribuicao,
-                            semanaProibida: (!restr.diaSemana && !qtdDiasPedida) ? e.semanaAtual : -1,
+                            semanaProibida: (!diaExplicitoOp && !qtdDiasPedida) ? e.semanaAtual : -1,
                             semanasExistentesIgnorar: e.semanaAtual
                         });
                         if (melhorW < 1) {
@@ -13830,7 +13868,7 @@
                             ordemId: e.ord.id,
                             semanaDestino: melhorW,
                             anoDestino: ano,
-                            diaSemanaDestino: restr.diaSemana ? diaSemana : undefined,
+                            diaSemanaDestino: diaExplicitoOp ? diaSemana : undefined,
                             qtdDias: qtdDiasPedida || undefined,
                             motivo: motivoBase || `Reagendada S${e.semanaOrig}→S${melhorW} conforme estratégia solicitada`
                         });
@@ -13859,11 +13897,15 @@
                         .sort((a, b) => {
                             const ia = getIdentidadeAtivoCeperaPlan(a);
                             const ib = getIdentidadeAtivoCeperaPlan(b);
-                            const rA = { P1: 0, P2: 1, P3: 2, P4: 3, "": 4 };
-                            if (rA[ia.classe] !== rA[ib.classe]) return rA[ia.classe] - rA[ib.classe];
-                            const pa = PRIORIDADES_PLANO[getPrioridadePlanoDoc(a, "P3")]?.order || 3;
-                            const pb = PRIORIDADES_PLANO[getPrioridadePlanoDoc(b, "P3")]?.order || 3;
-                            return pa - pb || (ia.rotuloMaquina || "").localeCompare(ib.rotuloMaquina || "", "pt-BR");
+                            if (priorizarP1Cfg) {
+                                const rA = { P1: 0, P2: 1, P3: 2, P4: 3, "": 4 };
+                                if (rA[ia.classe] !== rA[ib.classe]) return rA[ia.classe] - rA[ib.classe];
+                                const pa = PRIORIDADES_PLANO[getPrioridadePlanoDoc(a, "P3")]?.order || 3;
+                                const pb = PRIORIDADES_PLANO[getPrioridadePlanoDoc(b, "P3")]?.order || 3;
+                                if (pa !== pb) return pa - pb;
+                            }
+                            return (ia.rotuloMaquina || "").localeCompare(ib.rotuloMaquina || "", "pt-BR")
+                                || String(a.codigo || "").localeCompare(String(b.codigo || ""), "pt-BR");
                         });
 
                     for (const p of candidatos) {
@@ -13894,7 +13936,9 @@
                                 semanaAlvoPreferida: semPref
                             });
                             if (melhorW < 1) {
-                                naoAlocados.push(`${p.codigo || p.titulo} (${idt.rotuloMaquina}): sem vaga limpa em S${permitidas[0]}–S${permitidas[permitidas.length - 1]} respeitando Cl.A e teto ${maxCap}/sem`);
+                                const detalheCap = maxCap < 900 ? `teto ${maxCap}/sem` : "sem teto semanal";
+                                const detalheP1 = separarClasseA ? "separação P1 e " : "";
+                                naoAlocados.push(`${p.codigo || p.titulo} (${idt.rotuloMaquina}): sem vaga limpa em S${permitidas[0]}–S${permitidas[permitidas.length - 1]} respeitando ${detalheP1}${detalheCap}`);
                                 break;
                             }
                             addSemanaSim(melhorW, idt, p.duracaoEstimadaMin);
@@ -13906,9 +13950,9 @@
                                 planoCodigo: p.codigo || "",
                                 semanaDestino: melhorW,
                                 anoDestino: ano,
-                                diaSemanaDestino: diaSemana,
+                                diaSemanaDestino: diaSemana >= 1 ? diaSemana : undefined,
                                 qtdDias: qtdDiasPedida || 1,
-                                motivo: motivoBase || `Alocado em S${melhorW} (janela S${permitidas[0]}–S${permitidas[permitidas.length - 1]}, Cl.${idt.classe || "—"} protegida)`
+                                motivo: motivoBase || `Alocado em S${melhorW} (janela S${permitidas[0]}–S${permitidas[permitidas.length - 1]}${separarClasseA ? `, ${idt.classe || "—"} protegida` : ""})`
                             });
                             criadas++;
                         }
@@ -13921,6 +13965,7 @@
                 return { proposta: null, naoAlocados, resumosOps };
             }
 
+            const separarFinalVerif = forcarSepararP1AlgumaOp ? true : (desligarSepararP1TodasOps ? false : priorizarP1Cfg);
             const proposta = validarENormalizarPropostaCeperaPlan({
                 titulo: metaTitulo || `Plano Estratégico Híbrido (${ano})`,
                 resumo_estrategico: metaResumo || resumosOps.join(" • "),
@@ -13928,6 +13973,7 @@
             }, ano, {
                 origemMotor: "Solver Matemático + Gemini",
                 ignorarBloqueios: bloqueiosIgnoradosOp,
+                separarClasseA: separarFinalVerif,
                 semanasPermitidasSet: teveJanelaExplicitaGlobal ? todasPermitidasColetadas : null,
                 naoAlocados
             });
@@ -13940,7 +13986,11 @@
             const totalW = getIsoWeeksInYear(anoDest);
             const w = Math.max(1, Math.min(totalW, Number(semDest) || 1));
             const diasSem = getDatesOfIsoWeek(anoDest, w);
-            const dow = Math.max(1, Math.min(7, Number(diaSemanaDest) || Number(ceperaPlanState.config.diaPadrao) || 6));
+            const diaInformadoNum = Number(diaSemanaDest);
+            const diaCfg = getDiaPadraoCeperaPlan();
+            const dow = (Number.isFinite(diaInformadoNum) && diaInformadoNum >= 1 && diaInformadoNum <= 7)
+                ? diaInformadoNum
+                : (diaCfg >= 1 && diaCfg <= 7 ? diaCfg : 1);
             const nDias = Math.max(1, Math.min(7, Number(qtdDias) || 1));
             let startIdx = dow - 1;
             if (startIdx + nDias > 7) startIdx = Math.max(0, 7 - nDias);
@@ -14169,8 +14219,9 @@
                 const totalW = getIsoWeeksInYear(anoDest);
                 const semDest = Math.max(1, Math.min(totalW, parseSemanaFlex(item.semanaDestino ?? item.semana ?? item.s, 1)));
                 const diaInformado = item.diaSemanaDestino ?? item.dia ?? item.d;
-                const diaExplicito = diaInformado !== undefined && diaInformado !== null && String(diaInformado).trim() !== "";
-                const diaDest = Math.max(1, Math.min(7, Number(diaInformado ?? ceperaPlanState.config.diaPadrao ?? 6) || 6));
+                const diaInformadoNum = Number(diaInformado);
+                const diaExplicito = diaInformado !== undefined && diaInformado !== null && String(diaInformado).trim() !== "" && Number.isFinite(diaInformadoNum) && diaInformadoNum >= 1 && diaInformadoNum <= 7;
+                const diaDest = diaExplicito ? Math.max(1, Math.min(7, diaInformadoNum)) : getDiaPadraoCeperaPlan();
                 const qtdDiasItem = Math.max(0, Math.min(7, Number(item.qtdDias ?? item.dias ?? 0) || 0));
                 const motivo = String(item.motivo || item.m || (tipo === "EXCLUIR" ? "Remover preventiva excedente/duplicada" : "Otimização estratégica de capacidade")).trim();
 
@@ -14317,11 +14368,13 @@
                 }
             });
 
-            // 2º passo: valida cada destino (REAGENDAR / AGENDAR) contra bloqueios e colisões Classe A sem vazar da janela pedida!
+            // 2º passo: valida cada destino (REAGENDAR / AGENDAR) contra bloqueios e colisões P1 (quando ativo) sem vazar da janela pedida!
             let colisoesEvitadasAuto = 0;
             let bloqueiosRespeitadosAuto = 0;
             const permJanelaSet = opts.semanasPermitidasSet instanceof Set && opts.semanasPermitidasSet.size ? opts.semanasPermitidasSet : null;
             const ignorarBloq = Boolean(opts.ignorarBloqueios);
+            const verificarColisaoP1 = opts.separarClasseA !== undefined ? Boolean(opts.separarClasseA) : isCeperaPlanPriorizarP1Ativo();
+            const usarMetasCap = isCeperaPlanMetasAtivas();
 
             acoesValidas.forEach(ac => {
                 if (ac.tipo === "EXCLUIR") return;
@@ -14332,7 +14385,7 @@
 
                 const semAtual = Math.max(1, Math.min(st.diag.totalWeeks, Number(ac.semanaDestino) || 1));
                 const maqsAtual = st.classAMap[semAtual - 1];
-                const colideOutraClasseA = Boolean(ehClasseAParada && maqsAtual && [...maqsAtual.keys()].some(k => k !== idt.chaveMaquina));
+                const colideOutraClasseA = Boolean(verificarColisaoP1 && ehClasseAParada && maqsAtual && [...maqsAtual.keys()].some(k => k !== idt.chaveMaquina));
                 const caiEmBloqueada = Boolean(!ignorarBloq && st.bloq.has(semAtual));
 
                 if (colideOutraClasseA || caiEmBloqueada) {
@@ -14346,10 +14399,10 @@
                             if (ac.tipo === "REAGENDAR" && ac.anoOrigem === ac.anoDestino && w === ac.semanaOrigem) continue;
                             if (ac.planoId && st.planosPorSemana[w - 1]?.has(ac.planoId)) continue;
                             const maqsW = st.classAMap[w - 1];
-                            const temOutraA = ehClasseAParada && [...maqsW.keys()].some(k => k !== idt.chaveMaquina);
+                            const temOutraA = verificarColisaoP1 && ehClasseAParada && [...maqsW.keys()].some(k => k !== idt.chaveMaquina);
                             if (temOutraA) continue;
                             const c = st.carga[w - 1] || 0;
-                            const overCapPen = c >= st.diag.metaMax ? 120 + (c - st.diag.metaMax) * 25 : 0;
+                            const overCapPen = (usarMetasCap && c >= st.diag.metaMax) ? 120 + (c - st.diag.metaMax) * 25 : 0;
                             const sinergiaBonus = (ehClasseAParada && maqsW.has(idt.chaveMaquina)) ? -14 : 0;
                             const vaziaBonus = c === 0 ? -4 : 0;
                             const distPen = Math.abs(w - semAtual) * 1.5;
@@ -14540,20 +14593,23 @@
                 });
                 return setM;
             });
+            const metasAtivasLocal = isCeperaPlanMetasAtivas();
+            const priorizarP1Local = isCeperaPlanPriorizarP1Ativo();
+            const diaCfgLocal = getDiaPadraoCeperaPlan();
             const acoes = [];
 
             const escolherMelhorSemana = (minW = semInicioDisp, maxW = diag.totalWeeks, preferirVazia = true, idtAtivo = null, semProibida = -1) => {
                 let melhor = -1;
                 let melhorScore = Infinity;
-                const ehClasseAParada = Boolean(idtAtivo && idtAtivo.classe === "P1" && idtAtivo.parada && idtAtivo.chaveMaquina);
+                const ehClasseAParada = Boolean(priorizarP1Local && idtAtivo && idtAtivo.classe === "P1" && idtAtivo.parada && idtAtivo.chaveMaquina);
                 for (let w = Math.max(1, minW); w <= Math.min(diag.totalWeeks, maxW); w++) {
                     if (w === semProibida || bloq.has(w)) continue;
                     const c = carga[w - 1];
-                    if (c >= diag.metaMax) continue;
+                    if (metasAtivasLocal && c >= diag.metaMax) continue;
                     const maqsA = classASem[w - 1];
                     let colisaoPen = 0;
                     if (ehClasseAParada && maqsA.size > 0) {
-                        // Se já existe a MESMA máquina Classe A nessa semana, bônus de sinergia OEE! Se for OUTRA máquina Classe A, penalidade pesada!
+                        // Se já existe a MESMA máquina P1 nessa semana, bônus de sinergia OEE! Se for OUTRA máquina P1, penalidade pesada!
                         if (maqsA.has(idtAtivo.chaveMaquina)) colisaoPen = -6;
                         else colisaoPen = 500;
                     }
@@ -14754,8 +14810,8 @@
                                 planoId: ord.planoId || "",
                                 semanaDestino: melhor,
                                 anoDestino: ano,
-                                diaSemanaDestino: ceperaPlanState.config.diaPadrao || 6,
-                                motivo: `Separação Classe A: retirar ${grp.idt.rotuloMaquina} da colisão na S${b.semana} (${nomesCol.join(" × ")}) → janela limpa S${melhor}`
+                                diaSemanaDestino: diaCfgLocal >= 1 ? diaCfgLocal : undefined,
+                                motivo: `Separação P1: retirar ${grp.idt.rotuloMaquina} da colisão na S${b.semana} (${nomesCol.join(" × ")}) → janela limpa S${melhor}`
                             });
                         });
                     }
@@ -14777,7 +14833,7 @@
                         ? `Auditei todas as periodicidades em ${ano} e encontrei **${planosAfetados} plano(s)** com datas acima do permitido (ou duplicadas na mesma semana). Montei abaixo a faxina segura removendo apenas as **${acoesExc.length} preventiva(s) pendente(s) excedente(s)** — mantendo suas datas originais, ordens concluídas e o melhor espaçamento. Confira os checkboxes e clique em **Aplicar** (com botão **Desfazer** 100% restaurável)!`
                         : `Tudo limpo em ${ano}! Nenhum plano ativo está com datas pendentes duplicadas ou acima do limite da sua periodicidade.`,
                     proposta: prop,
-                    sugestoes: acoesExc.length ? ["Separar Colisões Classe A (somente reagendando)", "Fazer Consultoria Sênior completa"] : ["Auditar Colisões Classe A", "Fazer Consultoria Sênior completa"]
+                    sugestoes: acoesExc.length ? ["Separar Colisões P1 (somente reagendando)", "Fazer Consultoria Sênior completa"] : ["Auditar Colisões P1", "Fazer Consultoria Sênior completa"]
                 };
             }
 
@@ -14786,10 +14842,10 @@
                 const { acoesReag, colisoesVivas, colisoesTravadas, semJanela } = coletarAcoesSepararColisoes(excluidasIdsSet);
                 const todasAcoes = [...acoesExc, ...acoesReag];
                 const prop = validarENormalizarPropostaCeperaPlan({
-                    titulo: `Saneamento Completo: Faxina de Duplicatas + Separação Classe A (${ano})`,
-                    resumo_estrategico: `Remoção de ${acoesExc.length} excedente(s) + reagendamento exclusivo de ${acoesReag.length} ordem(ns) em colisão Classe A (0 criações novas).`,
+                    titulo: `Saneamento Completo: Faxina de Duplicatas + Separação P1 (${ano})`,
+                    resumo_estrategico: `Remoção de ${acoesExc.length} excedente(s) + reagendamento exclusivo de ${acoesReag.length} ordem(ns) em colisão P1 (0 criações novas).`,
                     acoes: todasAcoes
-                }, ano, { somenteReagendar: true });
+                }, ano, { somenteReagendar: true, separarClasseA: true });
 
                 const detalhesMotivo = [];
                 if (colisoesTravadas) detalhesMotivo.push(`${colisoesTravadas} grupo(s) em colisão estão com ordens já concluídas/em andamento (protegidas)`);
@@ -14797,8 +14853,8 @@
 
                 return {
                     resposta: prop
-                        ? `Auditei o banco real de **${ano}** e montei o saneamento completo abaixo: **${acoesExc.length} exclusão(ões)** de datas duplicadas/excedentes (${planosAfetados} plano(s)) + **${acoesReag.length} reagendamento(s)** para separar colisões Classe A — com **zero criações novas**.${detalhesMotivo.length ? `\n\nNota: ${detalhesMotivo.join("; ")}.` : ""}`
-                        : `Auditei o banco real de **${ano}**: não há duplicatas pendentes nem colisões Classe A reprogramáveis.${detalhesMotivo.length ? ` (${detalhesMotivo.join("; ")}.)` : ""} Verifique também se o seletor de ano no topo do CEPERA PLAN está no ano desejado (**${ano}**).`,
+                        ? `Auditei o banco real de **${ano}** e montei o saneamento completo abaixo: **${acoesExc.length} exclusão(ões)** de datas duplicadas/excedentes (${planosAfetados} plano(s)) + **${acoesReag.length} reagendamento(s)** para separar colisões P1 — com **zero criações novas**.${detalhesMotivo.length ? `\n\nNota: ${detalhesMotivo.join("; ")}.` : ""}`
+                        : `Auditei o banco real de **${ano}**: não há duplicatas pendentes nem colisões P1 reprogramáveis.${detalhesMotivo.length ? ` (${detalhesMotivo.join("; ")}.)` : ""} Verifique também se o seletor de ano no topo do CEPERA PLAN está no ano desejado (**${ano}**).`,
                     proposta: prop,
                     sugestoes: ["Fazer Consultoria Sênior completa", "Mostrar o que ainda falta agendar"]
                 };
@@ -14807,19 +14863,19 @@
             if (modo === "colisoes_a") {
                 const { acoesReag, colisoesVivas, colisoesTravadas, semJanela } = coletarAcoesSepararColisoes(new Set());
                 const prop = validarENormalizarPropostaCeperaPlan({
-                    titulo: `Separação de Colisões de Parada Classe A (${ano})`,
-                    resumo_estrategico: `Reprogramação exclusiva de ${acoesReag.length} preventiva(s) existente(s) para eliminar paradas simultâneas de ativos Classe A (0 criações novas).`,
+                    titulo: `Separação de Colisões de Parada P1 (${ano})`,
+                    resumo_estrategico: `Reprogramação exclusiva de ${acoesReag.length} preventiva(s) existente(s) para eliminar paradas simultâneas de ativos P1 (0 criações novas).`,
                     acoes: acoesReag
-                }, ano, { somenteReagendar: true });
+                }, ano, { somenteReagendar: true, separarClasseA: true });
                 const extraDiag = [];
                 if (colisoesTravadas) extraDiag.push(`${colisoesTravadas} grupo(s) com ordens já concluídas/em andamento (protegidas)`);
                 if (semJanela) extraDiag.push(`${semJanela} grupo(s) sem semana livre disponível no horizonte de ${ano}`);
                 return {
                     resposta: prop
-                        ? `Auditei a Árvore de Ativos em **${ano}** e encontrei **${colisoesVivas} semana(s)** com máquinas Classe A parando juntas. Montei abaixo o **reagendamento exclusivo** de **${prop.acoes.length} ordem(ns) existente(s)** para janelas limpas (sem criar nenhuma preventiva nova).${extraDiag.length ? `\n\nNota: ${extraDiag.join("; ")}.` : ""}`
+                        ? `Auditei a Árvore de Ativos em **${ano}** e encontrei **${colisoesVivas} semana(s)** com máquinas P1 parando juntas. Montei abaixo o **reagendamento exclusivo** de **${prop.acoes.length} ordem(ns) existente(s)** para janelas limpas (sem criar nenhuma preventiva nova).${extraDiag.length ? `\n\nNota: ${extraDiag.join("; ")}.` : ""}`
                         : (colisoesVivas > 0
-                            ? `Encontrei **${colisoesVivas} semana(s)** com colisão Classe A em **${ano}**, mas nenhuma pôde ser movida automaticamente (${extraDiag.join("; ") || "todas protegidas ou sem janela livre"}).`
-                            : `Excelente! Não encontrei nenhuma colisão reprogramável de máquinas Classe A em **${ano}**.`),
+                            ? `Encontrei **${colisoesVivas} semana(s)** com colisão P1 em **${ano}**, mas nenhuma pôde ser movida automaticamente (${extraDiag.join("; ") || "todas protegidas ou sem janela livre"}).`
+                            : `Excelente! Não encontrei nenhuma colisão reprogramável de máquinas P1 em **${ano}**.`),
                     proposta: prop,
                     sugestoes: ["Limpar duplicatas / excedentes", "Fazer Consultoria Sênior completa"]
                 };
@@ -14839,21 +14895,21 @@
                         planoCodigo: p.codigo,
                         semanaDestino: semAlvo,
                         anoDestino: ano,
-                        diaSemanaDestino: ceperaPlanState.config.diaPadrao || 6,
-                        motivo: `Alocado em lacuna livre S${semAlvo} respeitando meta (${diag.metaMax}/sem) e separação de linhas Classe A`
+                        diaSemanaDestino: diaCfgLocal >= 1 ? diaCfgLocal : undefined,
+                        motivo: `Alocado em lacuna livre S${semAlvo}${metasAtivasLocal ? ` (teto ${diag.metaMax}/sem)` : ""}${priorizarP1Local ? " • P1 protegida" : ""}`
                     });
                 });
                 const prop = validarENormalizarPropostaCeperaPlan({
                     titulo: `Preenchimento Estratégico de Lacunas (${ano})`,
-                    resumo_estrategico: `Distribuição equilibrada de ${acoes.length} plano(s) sem agenda nas semanas livres entre S${semInicioDisp} e S${diag.totalWeeks}, sem colidir linhas Classe A.`,
+                    resumo_estrategico: `Distribuição equilibrada de ${acoes.length} plano(s) sem agenda nas semanas livres entre S${semInicioDisp} e S${diag.totalWeeks}.`,
                     acoes
                 }, ano);
                 return {
                     resposta: acoes.length
-                        ? `Analisei as **${diag.semanasVazias.length} semanas vazias** e os **${diag.planosSemAgenda.length} planos sem agenda** em ${ano}. Montei abaixo uma proposta alocando **${acoes.length} planos prioritários** respeitando a separação de ativos Classe A e o teto de ${diag.metaMax}/semana.`
-                        : `Não há planos sem agenda elegíveis ou todas as semanas entre S${semInicioDisp} e S${diag.totalWeeks} já atingiram a meta máxima (${diag.metaMax}/semana).`,
+                        ? `Analisei as **${diag.semanasVazias.length} semanas vazias** e os **${diag.planosSemAgenda.length} planos sem agenda** em ${ano}. Montei abaixo uma proposta alocando **${acoes.length} planos**${metasAtivasLocal ? ` respeitando o teto de ${diag.metaMax}/semana` : " em modo livre (sem teto semanal)"}${priorizarP1Local ? " e separação de linhas P1" : ""}.`
+                        : `Não há planos sem agenda elegíveis ou todas as semanas entre S${semInicioDisp} e S${diag.totalWeeks} já estão ocupadas.`,
                     proposta: prop,
-                    sugestoes: ["Auditar Colisões Classe A", "Fazer Consultoria Sênior"]
+                    sugestoes: ["Auditar Colisões P1", "Fazer Consultoria Sênior"]
                 };
             }
 
@@ -14871,7 +14927,7 @@
                         for (let w = semInicioDisp; w <= diag.totalWeeks; w++) {
                             if (w === b.semana || bloq.has(w)) continue;
                             if (carga[w - 1] >= diag.metaMax) continue;
-                            if (idt.classe === "P1" && idt.parada && idt.chaveMaquina) {
+                            if (priorizarP1Local && idt.classe === "P1" && idt.parada && idt.chaveMaquina) {
                                 const maqsA = classASem[w - 1];
                                 if (maqsA.size > 0 && !maqsA.has(idt.chaveMaquina)) continue;
                             }
@@ -14889,7 +14945,7 @@
                             planoId: ord.planoId || "",
                             semanaDestino: melhor,
                             anoDestino: ano,
-                            diaSemanaDestino: ceperaPlanState.config.diaPadrao || 6,
+                            diaSemanaDestino: diaCfgLocal >= 1 ? diaCfgLocal : undefined,
                             motivo: `Alívio de pico na S${b.semana} (${b.qtd} ordens) → janela limpa S${melhor}`
                         });
                     }
@@ -14938,16 +14994,22 @@
 
         window.acionarPromptRapidoCeperaPlan = (tipo) => {
             const ano = ceperaPlanAno || sem52Ano;
+            const metasAtivas = isCeperaPlanMetasAtivas();
+            const prioP1 = isCeperaPlanPriorizarP1Ativo();
             if (tipo === "consultoria" || tipo === "diagnostico") {
-                enviarMensagemCeperaPlan(`Atue como Planejador Sênior de Confiabilidade e PCM e faça uma auditoria profunda em ${ano} cruzando a Árvore de Ativos completa: aponte colisões de parada entre ativos Classe A e linhas irmãs (ex.: máquinas paralelas na mesma semana), planos com datas duplicadas ou acima da periodicidade, oportunidades de agrupar paradas na mesma máquina para ganhar OEE, ativos Classe A/B sem cobertura, e recomende os 3 movimentos estratégicos de maior impacto.`);
+                enviarMensagemCeperaPlan(`Atue como Planejador Sênior de Confiabilidade e PCM e faça uma auditoria profunda em ${ano} cruzando a Árvore de Ativos completa: aponte colisões de parada entre ativos P1 e linhas irmãs (ex.: máquinas paralelas na mesma semana), planos com datas duplicadas ou acima da periodicidade, oportunidades de agrupar paradas na mesma máquina para ganhar OEE, ativos sem cobertura, e recomende os 3 movimentos estratégicos de maior impacto.`);
             } else if (tipo === "colisoes_a") {
-                enviarMensagemCeperaPlan(`Audite na Árvore de Ativos todas as colisões Classe A de ${ano} (auditoria_senior_pcm.colisoes_parada_classe_a) e monte um plano EXCLUSIVO DE REAGENDAMENTO usando SOMENTE ações tipo "R" com os oid REAIS das ordens já agendadas (PROIBIDO criar novas ordens tipo "A"!) para separar as máquinas conflitantes em semanas limpas sem alterar ordens concluídas ou em andamento.`, { fallbackLocal: "colisoes_a", somenteReagendar: true });
+                enviarMensagemCeperaPlan(`Audite na Árvore de Ativos todas as colisões P1 de ${ano} (auditoria_senior_pcm.colisoes_parada_classe_a) e monte um plano EXCLUSIVO DE REAGENDAMENTO usando SOMENTE ações tipo "R" com os oid REAIS das ordens já agendadas (PROIBIDO criar novas ordens tipo "A"!) para separar as máquinas conflitantes em semanas limpas sem alterar ordens concluídas ou em andamento.`, { fallbackLocal: "colisoes_a", somenteReagendar: true });
             } else if (tipo === "o_que_falta") {
-                enviarMensagemCeperaPlan(`Me mostra com números exatos o que ainda está sem agenda em ${ano}, separado por família/equipamento, setor, classe da linha (A/B/C) e prioridade — e me diz o que um Planejador Sênior atacaria primeiro.`);
+                enviarMensagemCeperaPlan(`Me mostra com números exatos o que ainda está sem agenda em ${ano}, separado por família/equipamento, setor e prioridade da linha (P1/P2/P3/P4) — e me diz o que um Planejador Sênior atacaria primeiro.`);
             } else if (tipo === "preencher_lacunas") {
-                enviarMensagemCeperaPlan(`Monte uma proposta distribuindo SOMENTE os planos de planos_sem_agenda elegíveis nas semanas vazias e ociosas de ${ano}, respeitando a separação absoluta de linhas Classe A/irmãs, a cota anual de cada periodicidade, a memória permanente e a meta de ${ceperaPlanState.config.metaMinSemanal} a ${ceperaPlanState.config.metaMaxSemanal} preventivas por semana.`, { fallbackLocal: "preencher_lacunas" });
+                const trechos = [];
+                if (prioP1) trechos.push("a separação de linhas P1/irmãs");
+                trechos.push("a cota anual de cada periodicidade", "a memória permanente");
+                if (metasAtivas) trechos.push(`a meta de ${ceperaPlanState.config.metaMinSemanal} a ${ceperaPlanState.config.metaMaxSemanal} preventivas por semana`);
+                enviarMensagemCeperaPlan(`Monte uma proposta distribuindo SOMENTE os planos de planos_sem_agenda elegíveis nas semanas vazias e ociosas de ${ano}, respeitando ${trechos.join(", ")}.`, { fallbackLocal: "preencher_lacunas" });
             } else if (tipo === "aliviar_picos") {
-                enviarMensagemCeperaPlan(`Alivie todas as semanas sobrecarregadas de ${ano} (acima de ${ceperaPlanState.config.metaMaxSemanal} preventivas/semana), usando EXCLUSIVAMENTE REAGENDAMENTO ("R" com oid real — sem criar ordens novas) para mover ordens programadas para semanas próximas com folga sem gerar colisão de ativos Classe A e sem mexer em concluídas ou em andamento.`, { fallbackLocal: "aliviar_picos", somenteReagendar: true });
+                enviarMensagemCeperaPlan(`Alivie todas as semanas sobrecarregadas de ${ano} (acima de ${ceperaPlanState.config.metaMaxSemanal} preventivas/semana), usando EXCLUSIVAMENTE REAGENDAMENTO ("R" com oid real — sem criar ordens novas) para mover ordens programadas para semanas próximas com folga${prioP1 ? " sem gerar colisão de ativos P1" : ""} e sem mexer em concluídas ou em andamento.`, { fallbackLocal: "aliviar_picos", somenteReagendar: true });
             }
         };
 
@@ -15017,7 +15079,7 @@
                     ts: new Date().toISOString(),
                     sugestoes: ["Abrir Config & IA"],
                     fallbackButtons: [
-                        { label: "Separar Colisões Cl.A (Motor Local)", modo: "colisoes_a" },
+                        { label: "Separar Colisões P1 (Motor Local)", modo: "colisoes_a" },
                         { label: "Preencher Lacunas (Motor Local)", modo: "preencher_lacunas" },
                         { label: "Aliviar Picos (Motor Local)", modo: "aliviar_picos" }
                     ],
@@ -15041,25 +15103,37 @@
                 const contexto = montarContextoCalendarioCeperaPlan(ano);
                 const ehPergunta = mensagemParecePerguntaOuConsulta(textoUsuario);
                 const somenteReagendar = intencaoSomenteReagendarCeperaPlan(textoUsuario, opts);
+                const metasAtivasPrompt = isCeperaPlanMetasAtivas();
+                const prioP1AtivaPrompt = isCeperaPlanPriorizarP1Ativo();
+                const diaPadraoPrompt = getDiaPadraoCeperaPlan();
                 const ultimasMsgs = ceperaPlanState.historico.slice(-13, -1).map(m => {
                     const extraProp = m.proposta ? ` [Proposta "${m.proposta.titulo}": ${m.proposta.acoes?.length || 0} ações — ${m.proposta.aplicada ? "APLICADA" : "não aplicada"}]` : "";
                     return `${m.role === "user" ? "GESTOR" : "CEPERA PLAN"}: ${String(m.texto || "").slice(0, 720)}${extraProp}`;
                 }).join("\n");
 
+                const blocoParametrosAtivos = [
+                    `- Metas Mín./Máx. por Semana: ${metasAtivasPrompt ? `ATIVAS (${ceperaPlanState.config.metaMinSemanal} a ${ceperaPlanState.config.metaMaxSemanal}/semana)` : "DESABILITADAS (MODO LIVRE — NÃO imponha limite semanal automático; omita \"maxPorSemana\" salvo se o gestor pedir um número específico!)"}`,
+                    `- Dia Preferencial: ${diaPadraoPrompt >= 1 ? `${diaPadraoPrompt} (${DIAS_SEMANA_ISO_FULL[diaPadraoPrompt]})` : "DESABILITADO (SEM PREFERÊNCIA — omita \"diaSemana\" salvo se o gestor especificar um dia da semana!)"}`,
+                    `- Priorização / Separação Automática de Linhas P1: ${prioP1AtivaPrompt ? "ATIVA (proteger e separar máquinas P1 distintas na mesma semana)" : "DESABILITADA (MODO LIVRE — NÃO priorize P1, NÃO bloqueie P1 juntas e use \"separarClasseA\": false, a menos que o gestor peça expressamente!)"}`
+                ].join("\n");
+
                 const promptSistema = `Você é o **CEPERA PLAN 4.0**, o melhor Planejador Sênior de Confiabilidade e PCM Industrial (WCM / RCM) do mundo, trabalhando lado a lado com o gestor da Cepêra Alimentos.
 Você enxerga a fábrica inteira pela **Árvore de Ativos real** ("arvore_ativos_fabrica", "pares_irmaos_criticos", "catalogo_filtros"), o **Mapa Exato de Meses ISO** ("mapa_meses_iso") e a **Auditoria Sênior** ("auditoria_senior_pcm").
 
+PARÂMETROS ATUAIS DO GESTOR (OBEDEÇA 100%):
+${blocoParametrosAtivos}
+
 ARQUITETURA HÍBRIDA (SEU SUPERPODER DE PRECISÃO 100%):
 Você trabalha acoplado a um **Solver Matemático Determinístico** embutido no sistema!
-- Para QUALQUER comando em lote, por filtro, setor, família, máquina, semestre, mês, faixa de semanas, agrupamento OEE, limpeza de duplicatas, alívio de picos ou separação de colisões: **USE OBRIGATORIAMENTE "operacoes_estrategicas"**! O Solver executará os filtros e restrições matematicamente com ZERO erro de ID, ZERO vazamento de semana, ZERO colisão Classe A, ZERO violação de semana bloqueada e ZERO duplicata de periodicidade!
+- Para QUALQUER comando em lote, por filtro, setor, família, máquina, semestre, mês, faixa de semanas, agrupamento OEE, limpeza de duplicatas, alívio de picos ou separação de colisões: **USE OBRIGATORIAMENTE "operacoes_estrategicas"**! O Solver executará os filtros e restrições matematicamente com ZERO erro de ID, ZERO vazamento de semana, ZERO violação de semana bloqueada e ZERO duplicata de periodicidade!
 - Use "plano_acao.acoes" (tuplas manuais) **SOMENTE** para ajustes cirúrgicos de 1 a 8 planos/ordens citados explicitamente pelo código/ID (ex.: "muda só o PM-014 para S22 na quarta-feira").
 - NUNCA tente listar manualmente 20–100 tuplas em "plano_acao.acoes" quando uma operação declarativa em "operacoes_estrategicas" resolve com 100% de precisão!
 
 OPERAÇÕES DISPONÍVEIS NO SOLVER ("operacoes_estrategicas" — array ordenado):
-1. "AGENDAR_FILTRO" → agenda planos sem agenda (ou completa ciclos faltantes se "completarCiclos": true) respeitando filtro + janela + periodicidade + teto semanal + separação Cl.A.
+1. "AGENDAR_FILTRO" → agenda planos sem agenda (ou completa ciclos faltantes se "completarCiclos": true) respeitando filtro + janela + periodicidade + configurações ativas.
 2. "REAGENDAR_FILTRO" → move ordens pendentes JÁ AGENDADAS que batem com o filtro (e opcionalmente "filtro.semanasOrigem"/"filtro.mesesOrigem") para a janela destino — NUNCA cria duplicatas!
 3. "AGRUPAR_MAQUINA" → consolida preventivas pendentes da MESMA máquina/linha na mesma semana de parada (ganho de OEE).
-4. "SEPARAR_COLISOES_A" → separa máquinas Classe A distintas parando na mesma semana (0 criações novas).
+4. "SEPARAR_COLISOES_A" → separa máquinas P1 distintas parando na mesma semana (0 criações novas).
 5. "ALIVIAR_PICOS" → reduz semanas acima de "maxPorSemana" movendo excedentes pendentes.
 6. "LIMPAR_DUPLICATAS" → remove pendentes duplicadas na mesma semana ou acima da cota anual da periodicidade.
 7. "EXCLUIR_FILTRO" → remove ordens pendentes que batem com o filtro (ex.: tirar tanques ou limpar uma semana específica; nunca exclui concluídas/em andamento).
@@ -15096,11 +15170,9 @@ ESQUEMA EXATO DE CADA ITEM EM "operacoes_estrategicas":
     "mesesPermitidos": [1, 2, 3],
     "semanasPermitidas": [],
     "semanasProibidas": [],
-    "mesesProibidos": [],
-    "diaSemana": 6,
-    "qtdDias": 1,
-    "maxPorSemana": ${ceperaPlanState.config.metaMaxSemanal || 6},
-    "separarClasseA": true,
+    "mesesProibidos": [],${diaPadraoPrompt >= 1 ? `\n    "diaSemana": ${diaPadraoPrompt},` : ""}
+    "qtdDias": 1,${metasAtivasPrompt ? `\n    "maxPorSemana": ${ceperaPlanState.config.metaMaxSemanal || 6},` : ""}
+    "separarClasseA": ${prioP1AtivaPrompt ? "true" : "false"},
     "agruparMesmaMaquina": true,
     "distribuicao": "equilibrada | mais_cedo | mais_tarde",
     "forcarRedistribuicao": false,
@@ -15117,9 +15189,9 @@ REGRAS DE OURO DE FIDELIDADE AO GESTOR (OBRIGATÓRIO):
    - Se o gestor pediu "não mexer em S1–S10", coloque "semanasProibidas": [1..10] ou ajuste "semanaMin": 11 e "semanasOrigem" fora de S1–S10.
    - Se o pedido tiver conflito óbvio ou ambiguidade grave (ex.: não especificou qual máquina ou pediu algo fisicamente impossível), **PERGUNTE em 2 linhas com opções claras** antes de propor ações erradas!
 2. **NUNCA ALUCINE EXECUÇÃO**: nada muda no calendário até o gestor clicar em **Aplicar**! Diga "Montei o plano abaixo para sua conferência".
-3. **PROTEÇÃO DE ATIVOS CLASSE A (SERAC 1 ≠ SERAC 2) & SINERGIA OEE**:
-   - Mantenha "separarClasseA": true sempre (a menos que o gestor peça explicitamente para ignorar).
-   - Mantenha "agruparMesmaMaquina": true para consolidar planos da mesma máquina na mesma parada e maximizar OEE.
+3. **PRIORIZAÇÃO P1 & SINERGIA OEE**:
+   - ${prioP1AtivaPrompt ? 'Priorização P1 está ATIVA: mantenha "separarClasseA": true (a menos que o gestor peça para ignorar).' : 'Priorização P1 está DESABILITADA pelo gestor: NÃO priorize P1 por conta própria e use "separarClasseA": false (só ative se o gestor pedir explicitamente na mensagem!).'}
+   - Mantenha "agruparMesmaMaquina": true para consolidar planos da mesma máquina na mesma parada quando fizer sentido.
 4. **MEMÓRIAS PERMANENTES**: respeite SEMPRE "memorias_permanentes" e "config" (ex.: semanas bloqueadas). Retorne "sugestoes_memoria": [] em 95% das conversas — só sugira quando o gestor ditar uma NOVA diretriz permanente da fábrica.
 5. **ESTILO**: direto, técnico, objetivo, sem bajulação ("Compreendido!"). Cite nomes reais de máquinas, setores, meses e semanas (S1..S52).
 
@@ -16166,6 +16238,10 @@ ${textoUsuario}`;
             const bloqTxt = (cfg.semanasBloqueadas || []).join(", ");
             const modPref = String(cfg.modeloPreferido || "auto");
             const thinkPref = String(cfg.thinkingLevel || "high");
+            const usarMetas = isCeperaPlanMetasAtivas();
+            const prioP1 = isCeperaPlanPriorizarP1Ativo();
+            const diaCfg = getDiaPadraoCeperaPlan();
+            const modoLivreAtivo = !usarMetas && !prioP1 && diaCfg === 0;
 
             box.innerHTML = `
                 <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
@@ -16198,22 +16274,45 @@ ${textoUsuario}`;
                 </div>
 
                 <form onsubmit="salvarConfigPlanejamentoCeperaPlan(event)" class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
-                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Parâmetros Padrão do Calendário 52 Semanas</div>
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <div>
-                            <label class="block text-[10px] font-extrabold text-slate-500 mb-1">Meta Mín. / Semana</label>
-                            <input type="number" id="cpCfgMin" min="1" max="50" value="${Number(cfg.metaMinSemanal) || 2}" class="input-clean py-2 text-xs font-extrabold">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-extrabold text-slate-500 mb-1">Meta Máx. / Semana</label>
-                            <input type="number" id="cpCfgMax" min="1" max="100" value="${Number(cfg.metaMaxSemanal) || 6}" class="input-clean py-2 text-xs font-extrabold">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Parâmetros Padrão do Calendário 52 Semanas</div>
+                        ${modoLivreAtivo
+                            ? `<button type="button" onclick="alternarModoLivreCeperaPlan(false)" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold transition">Modo Livre Ativo • Reativar padrões</button>`
+                            : `<button type="button" onclick="alternarModoLivreCeperaPlan(true)" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-extrabold transition">Desabilitar tudo (Modo Livre)</button>`}
+                    </div>
+                    ${modoLivreAtivo ? `<div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-[10.5px] font-bold text-emerald-800">Modo Livre ativo: a IA não impõe teto semanal, não força dia fixo e não prioriza/separa P1 automaticamente — segue apenas o que você pedir no chat.</div>` : ""}
+
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                        <label class="flex items-center justify-between gap-2 cursor-pointer">
+                            <span class="text-[11px] font-extrabold text-slate-700">Ativar metas Mín. / Máx. por semana</span>
+                            <input type="checkbox" id="cpCfgUsarMetas" ${usarMetas ? "checked" : ""} onchange="atualizarEstadoInputsConfigCeperaPlan()" class="w-4 h-4 accent-teal-700 rounded cursor-pointer">
+                        </label>
+                        <div id="cpCfgMetasWrap" class="grid grid-cols-2 gap-2.5 transition-opacity ${usarMetas ? "" : "opacity-45"}">
+                            <div>
+                                <label class="block text-[10px] font-extrabold text-slate-500 mb-1">Meta Mín. / Semana</label>
+                                <input type="number" id="cpCfgMin" min="1" max="50" value="${Number(cfg.metaMinSemanal) || 2}" ${usarMetas ? "" : "disabled"} class="input-clean py-2 text-xs font-extrabold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-extrabold text-slate-500 mb-1">Meta Máx. / Semana</label>
+                                <input type="number" id="cpCfgMax" min="1" max="100" value="${Number(cfg.metaMaxSemanal) || 6}" ${usarMetas ? "" : "disabled"} class="input-clean py-2 text-xs font-extrabold">
+                            </div>
                         </div>
                     </div>
+
+                    <label class="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                        <div>
+                            <div class="text-[11px] font-extrabold text-slate-700">Priorizar e separar linhas P1 automaticamente</div>
+                            <div class="text-[10px] font-semibold text-slate-500 mt-0.5">Desmarque para a IA não priorizar nem separar P1 por conta própria (só quando você pedir).</div>
+                        </div>
+                        <input type="checkbox" id="cpCfgPriorizarP1" ${prioP1 ? "checked" : ""} class="w-4 h-4 mt-0.5 accent-teal-700 rounded cursor-pointer shrink-0">
+                    </label>
+
                     <div class="grid grid-cols-2 gap-2.5">
                         <div>
                             <label class="block text-[10px] font-extrabold text-slate-500 mb-1">Dia Preferencial</label>
                             <select id="cpCfgDia" class="input-clean py-2 text-xs font-bold">
-                                ${[1, 2, 3, 4, 5, 6, 7].map(d => `<option value="${d}" ${Number(cfg.diaPadrao) === d ? "selected" : ""}>${DIAS_SEMANA_ISO_FULL[d]}</option>`).join("")}
+                                <option value="0" ${diaCfg === 0 ? "selected" : ""}>Desabilitado (sem preferência)</option>
+                                ${[1, 2, 3, 4, 5, 6, 7].map(d => `<option value="${d}" ${diaCfg === d ? "selected" : ""}>${DIAS_SEMANA_ISO_FULL[d]}</option>`).join("")}
                             </select>
                         </div>
                         <div>
@@ -16228,6 +16327,34 @@ ${textoUsuario}`;
                     <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm">Salvar Parâmetros na Nuvem</button>
                 </form>`;
         }
+
+        window.atualizarEstadoInputsConfigCeperaPlan = () => {
+            const ativo = Boolean(document.getElementById("cpCfgUsarMetas")?.checked);
+            const wrap = document.getElementById("cpCfgMetasWrap");
+            const minEl = document.getElementById("cpCfgMin");
+            const maxEl = document.getElementById("cpCfgMax");
+            if (wrap) wrap.classList.toggle("opacity-45", !ativo);
+            if (minEl) minEl.disabled = !ativo;
+            if (maxEl) maxEl.disabled = !ativo;
+        };
+
+        window.alternarModoLivreCeperaPlan = async (ativarLivre) => {
+            ceperaPlanState.config = {
+                ...ceperaPlanState.config,
+                usarMetasSemanais: !ativarLivre,
+                priorizarP1Auto: !ativarLivre,
+                diaPadrao: ativarLivre ? 0 : (getDiaPadraoCeperaPlan() || 6)
+            };
+            renderCeperaPlanConfig();
+            await salvarEstadoCeperaPlanNuvem();
+            atualizarIndicadoresVivosCeperaPlan();
+            showToast(
+                ativarLivre
+                    ? "Modo Livre ativado: metas, dia fixo e priorização P1 desabilitados!"
+                    : "Parâmetros padrão reativados no CEPERA PLAN!",
+                "success"
+            );
+        };
 
         window.salvarPreferenciaModeloCeperaPlan = async () => {
             const mod = document.getElementById("cpCfgModelo")?.value || "auto";
@@ -16277,21 +16404,27 @@ ${textoUsuario}`;
 
         window.salvarConfigPlanejamentoCeperaPlan = async (ev) => {
             ev.preventDefault();
-            const mn = Math.max(1, Number(document.getElementById("cpCfgMin")?.value || 2));
-            const mx = Math.max(mn, Number(document.getElementById("cpCfgMax")?.value || 6));
-            const dia = Math.max(1, Math.min(7, Number(document.getElementById("cpCfgDia")?.value || 6)));
+            const usarMetas = Boolean(document.getElementById("cpCfgUsarMetas")?.checked);
+            const prioP1 = Boolean(document.getElementById("cpCfgPriorizarP1")?.checked);
+            const mn = Math.max(1, Number(document.getElementById("cpCfgMin")?.value || ceperaPlanState.config.metaMinSemanal || 2));
+            const mx = Math.max(mn, Number(document.getElementById("cpCfgMax")?.value || ceperaPlanState.config.metaMaxSemanal || 6));
+            const rawDia = Number(document.getElementById("cpCfgDia")?.value ?? 6);
+            const dia = (Number.isFinite(rawDia) && rawDia >= 0 && rawDia <= 7) ? rawDia : 6;
             const hora = document.getElementById("cpCfgHora")?.value || "08:00";
             const rawBloq = String(document.getElementById("cpCfgBloq")?.value || "");
             const bloqArr = [...new Set(rawBloq.split(/[\s,;]+/).map(s => Number(s.replace(/[^0-9]/g, ""))).filter(n => n >= 1 && n <= 53))].sort((a, b) => a - b);
 
             ceperaPlanState.config = {
                 ...ceperaPlanState.config,
+                usarMetasSemanais: usarMetas,
+                priorizarP1Auto: prioP1,
                 metaMinSemanal: mn,
                 metaMaxSemanal: mx,
                 diaPadrao: dia,
                 horaPadrao: hora,
                 semanasBloqueadas: bloqArr
             };
+            renderCeperaPlanConfig();
             await salvarEstadoCeperaPlanNuvem();
             atualizarIndicadoresVivosCeperaPlan();
             if (currentView === "master-prev" && masterPrevTab === "resumos") renderMasterPrevView();
