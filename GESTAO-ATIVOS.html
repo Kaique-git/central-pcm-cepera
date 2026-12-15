@@ -176,6 +176,10 @@
         .crit-A { background: #ffe4e6; color: #be123c; border: 1px solid #fda4af; }
         .crit-B { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
         .crit-C { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+        .prio-P1 { background: #ffe4e6; color: #be123c; border: 1px solid #fda4af; }
+        .prio-P2 { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
+        .prio-P3 { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+        .prio-P4 { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
         .crit-none { background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; }
 
         .st-ativo { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
@@ -532,10 +536,10 @@
                                     </div>
                                     <div class="flex flex-wrap items-center gap-1.5" id="treeLinhasQuickBar">
                                         <button type="button" onclick="setFiltroLinhaRapido('')" id="btnLinhaCrit_ALL" class="px-2 py-1 rounded-lg text-[10px] font-extrabold bg-slate-900 text-white transition-colors">Todas Linhas</button>
-                                        <button type="button" onclick="setFiltroLinhaRapido('A')" id="btnLinhaCrit_A" class="px-2 py-1 rounded-lg text-[10px] font-extrabold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors">Só Linha A</button>
-                                        <button type="button" onclick="setFiltroLinhaRapido('AB')" id="btnLinhaCrit_AB" class="px-2 py-1 rounded-lg text-[10px] font-extrabold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors">Linhas A+B</button>
-                                        <button type="button" onclick="setFiltroLinhaRapido('UNDEF')" id="btnLinhaCrit_UNDEF" class="px-2 py-1 rounded-lg text-[10px] font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 transition-colors">Sem Linha A/B/C</button>
-                                        <button type="button" onclick="toggleOrdenarLinhasCrit()" id="btnOrdenarLinhasCrit" title="Ordenar Linhas por criticidade (A → B → C)" class="ml-auto px-2 py-1 rounded-lg text-[10px] font-extrabold bg-indigo-600 text-white border border-indigo-700 transition-colors">Ordem: A→B→C ✓</button>
+                                        <button type="button" onclick="setFiltroLinhaRapido('P1')" id="btnLinhaCrit_P1" class="px-2 py-1 rounded-lg text-[10px] font-extrabold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors">Só P1</button>
+                                        <button type="button" onclick="setFiltroLinhaRapido('P1P2')" id="btnLinhaCrit_P1P2" class="px-2 py-1 rounded-lg text-[10px] font-extrabold bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200 transition-colors">P1 + P2</button>
+                                        <button type="button" onclick="setFiltroLinhaRapido('UNDEF')" id="btnLinhaCrit_UNDEF" class="px-2 py-1 rounded-lg text-[10px] font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 transition-colors">Sem P1–P4</button>
+                                        <button type="button" onclick="toggleOrdenarLinhasCrit()" id="btnOrdenarLinhasCrit" title="Ordenar Linhas por prioridade (P1 → P4)" class="ml-auto px-2 py-1 rounded-lg text-[10px] font-extrabold bg-indigo-600 text-white border border-indigo-700 transition-colors">Ordem: P1→P4 ✓</button>
                                     </div>
                                     <div id="treeMasterBanner" hidden class="hidden px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-900 flex items-center justify-between gap-2">
                                         <span class="font-bold">Admin Master ativo: exclusão de Setores, Máquinas, Equipamentos e Conjuntos liberada na árvore.</span>
@@ -1519,6 +1523,13 @@
             C: { nome: 'Classe C — Não Crítico', curta: 'Classe C', badge: 'crit-C', cor: '#10b981', peso: 1 }
         };
 
+        const PRIORIDADES_LINHA = {
+            P1: { nome: 'P1 — Crítica', curta: 'P1', desc: 'Crítica', badge: 'prio-P1', cor: '#e11d48', peso: 4 },
+            P2: { nome: 'P2 — Alta', curta: 'P2', desc: 'Alta', badge: 'prio-P2', cor: '#ea580c', peso: 3 },
+            P3: { nome: 'P3 — Média', curta: 'P3', desc: 'Média', badge: 'prio-P3', cor: '#f59e0b', peso: 2 },
+            P4: { nome: 'P4 — Baixa', curta: 'P4', desc: 'Baixa', badge: 'prio-P4', cor: '#10b981', peso: 1 }
+        };
+
         const STATUS_ATIVOS = {
             'Ativo': { badge: 'st-ativo', dot: 'bg-emerald-500' },
             'Em Manutenção': { badge: 'st-manutencao', dot: 'bg-amber-500' },
@@ -1961,6 +1972,16 @@
             return '';
         }
 
+        function normalizarPrioridadeLinha(val) {
+            const up = String(val || '').trim().toUpperCase();
+            if (!up) return '';
+            if (/^P1(\b|\s|-|—)/.test(up) || up === 'P1' || up === '1' || up === 'A' || up.startsWith('CLASSE A') || up === 'CRITICA' || up === 'CRÍTICA' || up === 'CRITICO' || up === 'CRÍTICO') return 'P1';
+            if (/^P2(\b|\s|-|—)/.test(up) || up === 'P2' || up === '2' || up === 'B' || up.startsWith('CLASSE B') || up === 'ALTA' || up === 'IMPORTANTE') return 'P2';
+            if (/^P3(\b|\s|-|—)/.test(up) || up === 'P3' || up === '3' || up === 'C' || up.startsWith('CLASSE C') || up === 'MEDIA' || up === 'MÉDIA') return 'P3';
+            if (/^P4(\b|\s|-|—)/.test(up) || up === 'P4' || up === '4' || up === 'BAIXA' || up.includes('NAO CRIT') || up.includes('NÃO CRIT')) return 'P4';
+            return '';
+        }
+
         function calcularCriticidadePorCriterios(seg, par, cus, red) {
             const s = Number(seg) || 1;
             const p = Number(par) || 1;
@@ -1982,7 +2003,7 @@
             const ano_fabricacao = pickField(raw, ['ano_fabricacao', 'ano']);
             const tag = pickField(raw, ['tag', 'codigo', 'patrimonio']);
             const criticidade = normalizarCriticidade(pickField(raw, ['criticidade', 'tipo_criticidade']));
-            const criticidade_linha = normalizarCriticidade(pickField(raw, ['criticidade_linha', 'classe_linha', 'linha_criticidade']));
+            const criticidade_linha = normalizarPrioridadeLinha(pickField(raw, ['criticidade_linha', 'prioridade_linha', 'classe_linha', 'linha_criticidade']));
             const periodicidade_preventiva = pickField(raw, ['periodicidade_preventiva', 'periodicidade']);
             const disciplina = pickField(raw, ['disciplina']) || 'Mecânica';
             const status_ativo = STATUS_ATIVOS[raw.status_ativo] ? raw.status_ativo : 'Ativo';
@@ -2111,10 +2132,12 @@
                     critMap.set(ck, acc);
                 }
                 acc.qtdNodes++;
-                const pl = CRITICIDADES[n.criticidade_linha]?.peso || 0;
-                if (pl > acc.pesoExp) { acc.pesoExp = pl; acc.bestExp = n.criticidade_linha; }
-                const pa = CRITICIDADES[n.criticidade]?.peso || 0;
-                if (pa > acc.pesoImp) { acc.pesoImp = pa; acc.bestImp = n.criticidade; }
+                const expP = normalizarPrioridadeLinha(n.criticidade_linha);
+                const pl = PRIORIDADES_LINHA[expP]?.peso || 0;
+                if (pl > acc.pesoExp) { acc.pesoExp = pl; acc.bestExp = expP; }
+                const impP = normalizarPrioridadeLinha(n.criticidade);
+                const pa = PRIORIDADES_LINHA[impP]?.peso || 0;
+                if (pa > acc.pesoImp) { acc.pesoImp = pa; acc.bestImp = impP; }
             }
             criticidadePorMaquinaCache = new Map();
             critMap.forEach((acc, ck) => {
@@ -2125,7 +2148,7 @@
                     explicitaClasse: acc.bestExp,
                     inferidaClasse: acc.bestImp,
                     semDefinicao: !acc.bestExp,
-                    peso: CRITICIDADES[cls]?.peso || 0,
+                    peso: PRIORIDADES_LINHA[cls]?.peso || 0,
                     qtdNodes: acc.qtdNodes
                 });
             });
@@ -2163,10 +2186,12 @@
             let bestImp = '';
             let pesoImp = 0;
             nodes.forEach(n => {
-                const pl = CRITICIDADES[n.criticidade_linha]?.peso || 0;
-                if (pl > pesoExp) { pesoExp = pl; bestExp = n.criticidade_linha; }
-                const pa = CRITICIDADES[n.criticidade]?.peso || 0;
-                if (pa > pesoImp) { pesoImp = pa; bestImp = n.criticidade; }
+                const expP = normalizarPrioridadeLinha(n.criticidade_linha);
+                const pl = PRIORIDADES_LINHA[expP]?.peso || 0;
+                if (pl > pesoExp) { pesoExp = pl; bestExp = expP; }
+                const impP = normalizarPrioridadeLinha(n.criticidade);
+                const pa = PRIORIDADES_LINHA[impP]?.peso || 0;
+                if (pa > pesoImp) { pesoImp = pa; bestImp = impP; }
             });
             return {
                 classe: bestExp || bestImp || '',
@@ -2174,7 +2199,7 @@
                 explicitaClasse: bestExp,
                 inferidaClasse: bestImp,
                 semDefinicao: !bestExp,
-                peso: CRITICIDADES[bestExp || bestImp]?.peso || 0,
+                peso: PRIORIDADES_LINHA[bestExp || bestImp]?.peso || 0,
                 qtdNodes: nodes.length
             };
         }
@@ -2182,17 +2207,17 @@
         function renderBadgeCritLinha(infoOrClasse, size = 'sm') {
             const info = (infoOrClasse && typeof infoOrClasse === 'object')
                 ? infoOrClasse
-                : { classe: String(infoOrClasse || ''), explicita: true };
+                : { classe: normalizarPrioridadeLinha(infoOrClasse), explicita: true };
             const padCls = size === 'xs' ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-0.5 text-[10px]';
-            const cls = info.classe;
-            if (!cls || !CRITICIDADES[cls]) {
-                return `<span class="rounded-full font-bold ${padCls} bg-slate-100 text-slate-500 border border-slate-200" title="Criticidade desta Linha ainda não apontada">Linha s/ def.</span>`;
+            const cls = normalizarPrioridadeLinha(info.classe);
+            if (!cls || !PRIORIDADES_LINHA[cls]) {
+                return `<span class="rounded-full font-bold ${padCls} bg-slate-100 text-slate-500 border border-slate-200" title="Prioridade desta Linha ainda não apontada">Sem P</span>`;
             }
             const suf = info.explicita ? '' : ' (auto)';
             const ttl = info.explicita
-                ? `Criticidade apontada da Linha: ${CRITICIDADES[cls].label} — ${CRITICIDADES[cls].desc}`
-                : `Classe ${cls} inferida pelos equipamentos (clique para apontar explicitamente na Linha)`;
-            return `<span class="rounded-full font-extrabold uppercase ${padCls} ${CRITICIDADES[cls].badge} ${info.explicita ? 'ring-1 ring-inset ring-black/10' : 'opacity-80 border-dashed'}" title="${escapeHtml(ttl)}">Linha ${cls}${suf}</span>`;
+                ? `Prioridade da Linha: ${PRIORIDADES_LINHA[cls].nome}`
+                : `${cls} inferida pelos equipamentos (clique para apontar explicitamente na Linha)`;
+            return `<span class="rounded-full font-extrabold uppercase ${padCls} ${PRIORIDADES_LINHA[cls].badge} ${info.explicita ? 'ring-1 ring-inset ring-black/10' : 'opacity-80 border-dashed'}" title="${escapeHtml(ttl)}">${cls}${suf}</span>`;
         }
 
         function getCatalogoLinhasCrit(nodesOverride = null) {
@@ -2214,7 +2239,7 @@
         }
 
         window.definirCriticidadeLinha = async (area, maquina, novaClasse = '', aplicarAosAtivosVazios = false) => {
-            const cls = novaClasse ? normalizarCriticidade(novaClasse) : '';
+            const cls = novaClasse ? normalizarPrioridadeLinha(novaClasse) : '';
             const matching = assetNodes.filter(n => n.area === area && n.maquina === maquina);
             if (!matching.length) {
                 showToast('Nenhum registro encontrado para esta Linha.', 'error');
@@ -2224,6 +2249,7 @@
             const docMap = new Map(rawLinhasDocs.map(d => [d.id, d.data || {}]));
             const agora = new Date().toISOString();
             const usuarioNome = usuarioLogado?.nome || usuarioLogado?.user || 'Gestor';
+            const abcCompat = cls === 'P1' ? 'A' : (cls === 'P2' ? 'B' : (cls ? 'C' : ''));
             let okCount = 0;
             try {
                 for (const dId of docIds) {
@@ -2233,15 +2259,15 @@
                         atualizado_por: usuarioNome,
                         atualizado_em: agora
                     };
-                    if (cls && aplicarAosAtivosVazios && !normalizarCriticidade(raw.criticidade)) {
-                        upd.criticidade = cls;
+                    if (abcCompat && aplicarAosAtivosVazios && !normalizarCriticidade(raw.criticidade)) {
+                        upd.criticidade = abcCompat;
                     }
                     await updateDoc(doc(db, 'ob_linhas', dId), upd);
                     okCount++;
                 }
                 showToast(cls
-                    ? `Linha "${maquina}" apontada como Classe ${cls} (${CRITICIDADES[cls]?.desc || ''}) em ${okCount} registro(s)!`
-                    : `Marcação explícita da Linha "${maquina}" removida (${okCount} registro(s)).`, 'success');
+                    ? `Linha "${maquina}" definida como ${PRIORIDADES_LINHA[cls]?.nome || cls} em ${okCount} registro(s)!`
+                    : `Prioridade explícita da Linha "${maquina}" removida (${okCount} registro(s)).`, 'success');
             } catch (err) {
                 console.error(err);
                 showToast('Erro ao salvar criticidade da Linha no Firestore.', 'error');
@@ -2916,8 +2942,8 @@
         function atualizarUiControlesLinhaArvore() {
             const mapa = {
                 '': ['btnLinhaCrit_ALL', 'bg-slate-900 text-white', 'bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200'],
-                'A': ['btnLinhaCrit_A', 'bg-rose-600 text-white border border-rose-700', 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'],
-                'AB': ['btnLinhaCrit_AB', 'bg-amber-600 text-white border border-amber-700', 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'],
+                'P1': ['btnLinhaCrit_P1', 'bg-rose-600 text-white border border-rose-700', 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'],
+                'P1P2': ['btnLinhaCrit_P1P2', 'bg-orange-600 text-white border border-orange-700', 'bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200'],
                 'UNDEF': ['btnLinhaCrit_UNDEF', 'bg-slate-700 text-white border border-slate-800', 'bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200']
             };
             Object.entries(mapa).forEach(([k, [id, clsOn, clsOff]]) => {
@@ -2927,7 +2953,7 @@
             });
             const btnOrd = document.getElementById('btnOrdenarLinhasCrit');
             if (btnOrd) {
-                btnOrd.innerText = ordenarLinhasPorCriticidade ? 'Ordem: A→B→C ✓' : 'Ordem: A–Z';
+                btnOrd.innerText = ordenarLinhasPorCriticidade ? 'Ordem: P1→P4 ✓' : 'Ordem: A–Z';
                 btnOrd.className = ordenarLinhasPorCriticidade
                     ? 'ml-auto px-2 py-1 rounded-lg text-[10px] font-extrabold bg-indigo-600 text-white border border-indigo-700 transition-colors'
                     : 'ml-auto px-2 py-1 rounded-lg text-[10px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200 transition-colors';
@@ -2969,8 +2995,8 @@
                 if (st && n.status_ativo !== st) return false;
                 if (filtroLinhaModo) {
                     const lInfo = getLineInfo(n.area, n.maquina);
-                    if (filtroLinhaModo === 'A' && lInfo.classe !== 'A') return false;
-                    if (filtroLinhaModo === 'AB' && lInfo.classe !== 'A' && lInfo.classe !== 'B') return false;
+                    if (filtroLinhaModo === 'P1' && lInfo.classe !== 'P1') return false;
+                    if (filtroLinhaModo === 'P1P2' && lInfo.classe !== 'P1' && lInfo.classe !== 'P2') return false;
                     if (filtroLinhaModo === 'UNDEF' && lInfo.explicita) return false;
                 }
                 if (q) {
@@ -3119,7 +3145,7 @@
                 const linhasEntries = [...mMap.entries()].map(([maq, eMap]) => {
                     const maqNodes = areaNodes.filter(n => n.maquina === maq);
                     const linhaInfo = getInfoCriticidadeLinha(area, maq, assetNodes);
-                    if (linhaInfo.classe === 'A') areaLinhasA++;
+                    if (linhaInfo.classe === 'P1') areaLinhasA++;
                     return { maq, eMap, maqNodes, linhaInfo };
                 });
                 if (ordenarLinhasPorCriticidade) {
@@ -3135,7 +3161,7 @@
                             <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(area)}</span>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            ${areaLinhasA ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-rose-600 text-white" title="${areaLinhasA} linha(s) Classe A neste setor">${areaLinhasA} Linha A</span>` : (critA ? renderBadgeCrit(critA, 'xs') : '')}
+                            ${areaLinhasA ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-rose-600 text-white" title="${areaLinhasA} linha(s) P1 neste setor">${areaLinhasA} P1</span>` : (critA ? renderBadgeCrit(critA, 'xs') : '')}
                             <span class="text-[10px] font-bold text-slate-400">${mMap.size}L</span>
                             <button type="button" title="Adicionar Máquina/Linha neste Setor" onclick="event.stopPropagation(); abrirModalNovoAtivo({ area: ${aJs} })" class="w-5 h-5 rounded-md bg-slate-100 hover:bg-sky-100 text-slate-600 hover:text-sky-700 font-extrabold text-xs flex items-center justify-center">+</button>
                             ${masterAtivo ? `<button type="button" title="Excluir Setor inteiro (Master)" aria-label="Excluir setor ${escapeHtml(area)}" onclick="event.stopPropagation(); solicitarExclusaoGalho('area', ${aJs})" class="w-5 h-5 rounded-md bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white flex items-center justify-center transition-colors">${TRASH_TREE_SVG}</button>` : ''}
@@ -3147,12 +3173,14 @@
                     linhasEntries.forEach(({ maq, eMap, maqNodes, linhaInfo }) => {
                         const kM = `M|${area}|${maq}`;
                         const openM = autoExpand || expandedKeys.has(kM);
-                        const linhaHighlightCls = linhaInfo.classe === 'A'
+                        const linhaHighlightCls = linhaInfo.classe === 'P1'
                             ? 'border-l-4 border-l-rose-500 bg-rose-50/45 hover:bg-rose-50/80'
-                            : (linhaInfo.classe === 'B'
-                                ? 'border-l-4 border-l-amber-500 bg-amber-50/35 hover:bg-amber-50/70'
-                                : (linhaInfo.classe === 'C' ? 'border-l-4 border-l-emerald-500 bg-emerald-50/25' : ''));
-                        const iconCorCls = linhaInfo.classe === 'A' ? 'text-rose-600' : (linhaInfo.classe === 'B' ? 'text-amber-600' : (linhaInfo.classe === 'C' ? 'text-emerald-600' : 'text-indigo-600'));
+                            : (linhaInfo.classe === 'P2'
+                                ? 'border-l-4 border-l-orange-500 bg-orange-50/35 hover:bg-orange-50/70'
+                                : (linhaInfo.classe === 'P3'
+                                    ? 'border-l-4 border-l-amber-500 bg-amber-50/35 hover:bg-amber-50/70'
+                                    : (linhaInfo.classe === 'P4' ? 'border-l-4 border-l-emerald-500 bg-emerald-50/25' : '')));
+                        const iconCorCls = linhaInfo.classe === 'P1' ? 'text-rose-600' : (linhaInfo.classe === 'P2' ? 'text-orange-600' : (linhaInfo.classe === 'P3' ? 'text-amber-600' : (linhaInfo.classe === 'P4' ? 'text-emerald-600' : 'text-indigo-600')));
                         const mJs = JSON.stringify(maq).replace(/"/g, '&quot;');
 
                         html += `<div>
@@ -4712,26 +4740,33 @@
                     const ativo = lInfo.explicitaClasse === cls;
                     return `<button type="button" onclick="definirCriticidadeLinha(${areaJson}, ${maqJson}, '${cls}', false)" class="px-3 py-2 rounded-xl text-xs font-extrabold border transition-all ${ativo ? `${corCls} ring-2 ring-offset-1 ring-slate-900 shadow-sm` : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'}">${titulo}${ativo ? ' ✓' : ''}</button>`;
                 };
+                const bgLineCls = lInfo.classe === 'P1'
+                    ? 'bg-rose-50/60 border-rose-200'
+                    : (lInfo.classe === 'P2'
+                        ? 'bg-orange-50/55 border-orange-200'
+                        : (lInfo.classe === 'P3'
+                            ? 'bg-amber-50/50 border-amber-200'
+                            : (lInfo.classe === 'P4' ? 'bg-emerald-50/50 border-emerald-200' : 'bg-slate-50 border-slate-200')));
                 criticidadeLinhaBlock = `
-                <div class="p-4 rounded-2xl border ${lInfo.classe === 'A' ? 'bg-rose-50/60 border-rose-200' : (lInfo.classe === 'B' ? 'bg-amber-50/50 border-amber-200' : (lInfo.classe === 'C' ? 'bg-emerald-50/50 border-emerald-200' : 'bg-slate-50 border-slate-200'))} space-y-2.5">
+                <div class="p-4 rounded-2xl border ${bgLineCls} space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">Criticidade desta Linha na Árvore (Classe A / B / C)</div>
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">Prioridade desta Linha na Árvore (P1 / P2 / P3 / P4)</div>
                             <div class="text-xs font-bold text-slate-700 mt-0.5">${lInfo.explicita
-                                ? `Apontada explicitamente como <strong>Classe ${lInfo.explicitaClasse} — ${escapeHtml(CRITICIDADES[lInfo.explicitaClasse]?.desc || '')}</strong>`
+                                ? `Apontada explicitamente como <strong>${escapeHtml(PRIORIDADES_LINHA[lInfo.explicitaClasse]?.nome || lInfo.explicitaClasse)}</strong>`
                                 : (lInfo.inferidaClasse
-                                    ? `Sem marcação na Linha ainda (inferida como Classe ${lInfo.inferidaClasse} pelos equipamentos)`
-                                    : 'Sem classificação definida para esta Linha')
+                                    ? `Sem marcação na Linha ainda (inferida como ${lInfo.inferidaClasse} pelos equipamentos)`
+                                    : 'Sem prioridade definida para esta Linha')
                             }</div>
                         </div>
                         ${renderBadgeCritLinha(lInfo)}
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">
-                        ${btnLin('A', 'Classe A — Crítica', 'crit-A')}
-                        ${btnLin('B', 'Classe B — Importante', 'crit-B')}
-                        ${btnLin('C', 'Classe C — Não Crítica', 'crit-C')}
+                        ${btnLin('P1', 'P1 — Crítica', 'prio-P1')}
+                        ${btnLin('P2', 'P2 — Alta', 'prio-P2')}
+                        ${btnLin('P3', 'P3 — Média', 'prio-P3')}
+                        ${btnLin('P4', 'P4 — Baixa', 'prio-P4')}
                         ${lInfo.explicita ? `<button type="button" onclick="definirCriticidadeLinha(${areaJson}, ${maqJson}, '', false)" class="px-2.5 py-2 rounded-xl text-[11px] font-bold text-slate-500 hover:bg-white border border-transparent hover:border-slate-200">Limpar</button>` : ''}
-                        ${(lInfo.explicita && semCrit > 0) ? `<button type="button" onclick="definirCriticidadeLinha(${areaJson}, ${maqJson}, '${lInfo.explicitaClasse}', true)" class="ml-auto px-2.5 py-2 rounded-xl text-[11px] font-extrabold bg-slate-900 text-white hover:bg-slate-800">Preencher ${semCrit} ativo(s) sem ABC c/ Classe ${lInfo.explicitaClasse}</button>` : ''}
                     </div>
                 </div>`;
             } else if (selectedTarget.level === 'area') {
@@ -4740,24 +4775,25 @@
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">Apontar Criticidade das Linhas neste Setor (A / B / C)</div>
-                            <div class="text-[11px] text-slate-500 font-semibold">Defina rapidamente quais linhas de produção são Classe A, B ou C nesta área.</div>
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">Apontar Prioridade das Linhas neste Setor (P1 / P2 / P3 / P4)</div>
+                            <div class="text-[11px] text-slate-500 font-semibold">Defina rapidamente a prioridade P1 a P4 de cada linha nesta área (reflete direto nas Preventivas).</div>
                         </div>
                         <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">${linhasSetor.length} linha(s)</span>
                     </div>
                     <div class="max-h-56 overflow-y-auto divide-y divide-slate-200/70 rounded-xl border border-slate-200 bg-white">
                         ${linhasSetor.map(ln => {
                             const lnMaqJs = JSON.stringify(ln.maquina).replace(/"/g, '&quot;');
-                            const pillBtn = (c, clsOn) => `<button type="button" onclick="definirCriticidadeLinha(${areaJson}, ${lnMaqJs}, '${c}', false)" class="w-7 h-7 rounded-lg text-[11px] font-extrabold border transition-colors ${ln.explicitaClasse === c ? `${clsOn} ring-1 ring-slate-900` : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200'}" title="Apontar ${escapeHtml(ln.maquina)} como Classe ${c}">${c}</button>`;
+                            const pillBtn = (c, clsOn) => `<button type="button" onclick="definirCriticidadeLinha(${areaJson}, ${lnMaqJs}, '${c}', false)" class="px-2 h-7 rounded-lg text-[10.5px] font-extrabold border transition-colors ${ln.explicitaClasse === c ? `${clsOn} ring-1 ring-slate-900` : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200'}" title="Apontar ${escapeHtml(ln.maquina)} como ${c}">${c}</button>`;
                             return `<div class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                                 <button type="button" onclick="selecionarAlvo('maquina', ${areaJson}, ${lnMaqJs})" class="text-left min-w-0 flex-1 hover:text-sky-700">
                                     <div class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(ln.maquina)}</div>
-                                    <div class="text-[10px] text-slate-500 font-semibold">${ln.equipamentosCount} equip. • ${ln.subconjuntosCount} subconj. ${ln.explicita ? `• Linha ${ln.explicitaClasse}` : (ln.inferidaClasse ? `• Auto: ${ln.inferidaClasse}` : '• Sem definição')}</div>
+                                    <div class="text-[10px] text-slate-500 font-semibold">${ln.equipamentosCount} equip. • ${ln.subconjuntosCount} subconj. ${ln.explicita ? `• ${ln.explicitaClasse}` : (ln.inferidaClasse ? `• Auto: ${ln.inferidaClasse}` : '• Sem definição')}</div>
                                 </button>
                                 <div class="flex items-center gap-1 shrink-0">
-                                    ${pillBtn('A', 'crit-A')}
-                                    ${pillBtn('B', 'crit-B')}
-                                    ${pillBtn('C', 'crit-C')}
+                                    ${pillBtn('P1', 'prio-P1')}
+                                    ${pillBtn('P2', 'prio-P2')}
+                                    ${pillBtn('P3', 'prio-P3')}
+                                    ${pillBtn('P4', 'prio-P4')}
                                 </div>
                             </div>`;
                         }).join('')}
@@ -5839,18 +5875,20 @@
                 });
             }
 
-            // Criticidade das Linhas Produtivas
+            // Prioridade das Linhas Produtivas (P1–P4)
             const catalogoLinhas = getCatalogoLinhasCrit();
             const lBadgesEl = document.getElementById('dashLinhasCritBadges');
             if (lBadgesEl) {
-                const lA = catalogoLinhas.filter(l => l.classe === 'A').length;
-                const lB = catalogoLinhas.filter(l => l.classe === 'B').length;
-                const lC = catalogoLinhas.filter(l => l.classe === 'C').length;
+                const lP1 = catalogoLinhas.filter(l => l.classe === 'P1').length;
+                const lP2 = catalogoLinhas.filter(l => l.classe === 'P2').length;
+                const lP3 = catalogoLinhas.filter(l => l.classe === 'P3').length;
+                const lP4 = catalogoLinhas.filter(l => l.classe === 'P4').length;
                 const lSemExp = catalogoLinhas.filter(l => l.semDefinicao).length;
                 lBadgesEl.innerHTML = `
-                    <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold crit-A">${lA} Classe A</span>
-                    <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold crit-B">${lB} Classe B</span>
-                    <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold crit-C">${lC} Classe C</span>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold prio-P1">${lP1} P1</span>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold prio-P2">${lP2} P2</span>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold prio-P3">${lP3} P3</span>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold prio-P4">${lP4} P4</span>
                     <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200">${lSemExp} p/ apontar</span>`;
             }
             const lListEl = document.getElementById('dashLinhasCritList');
@@ -5858,8 +5896,14 @@
                 lListEl.innerHTML = catalogoLinhas.length ? catalogoLinhas.map(ln => {
                     const aJs = JSON.stringify(ln.area).replace(/"/g, '&quot;');
                     const mJs = JSON.stringify(ln.maquina).replace(/"/g, '&quot;');
-                    const cardCls = ln.classe === 'A' ? 'border-l-4 border-l-rose-500 bg-rose-50/40 border-rose-200' : (ln.classe === 'B' ? 'border-l-4 border-l-amber-500 bg-amber-50/35 border-amber-200' : (ln.classe === 'C' ? 'border-l-4 border-l-emerald-500 bg-emerald-50/25 border-emerald-200' : 'bg-slate-50 border-slate-200'));
-                    const qBtn = (c, clsOn) => `<button type="button" onclick="event.stopPropagation(); definirCriticidadeLinha(${aJs}, ${mJs}, '${c}', false)" class="w-6 h-6 rounded-md text-[10px] font-extrabold border transition-colors ${ln.explicitaClasse === c ? `${clsOn} ring-1 ring-slate-900` : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-200'}" title="Apontar ${escapeHtml(ln.maquina)} como Linha Classe ${c}">${c}</button>`;
+                    const cardCls = ln.classe === 'P1'
+                        ? 'border-l-4 border-l-rose-500 bg-rose-50/40 border-rose-200'
+                        : (ln.classe === 'P2'
+                            ? 'border-l-4 border-l-orange-500 bg-orange-50/35 border-orange-200'
+                            : (ln.classe === 'P3'
+                                ? 'border-l-4 border-l-amber-500 bg-amber-50/35 border-amber-200'
+                                : (ln.classe === 'P4' ? 'border-l-4 border-l-emerald-500 bg-emerald-50/25 border-emerald-200' : 'bg-slate-50 border-slate-200')));
+                    const qBtn = (c, clsOn) => `<button type="button" onclick="event.stopPropagation(); definirCriticidadeLinha(${aJs}, ${mJs}, '${c}', false)" class="px-1.5 h-6 rounded-md text-[9.5px] font-extrabold border transition-colors ${ln.explicitaClasse === c ? `${clsOn} ring-1 ring-slate-900` : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-200'}" title="Apontar ${escapeHtml(ln.maquina)} como ${c}">${c}</button>`;
                     return `<div onclick="abrirLinhaNaArvore(${aJs}, ${mJs})" class="p-3 rounded-2xl border ${cardCls} hover:shadow-sm cursor-pointer flex items-center justify-between gap-2 transition-all">
                         <div class="min-w-0">
                             <div class="text-[10px] font-extrabold uppercase text-slate-400 truncate">${escapeHtml(ln.area)}</div>
@@ -5870,9 +5914,10 @@
                             </div>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            ${qBtn('A', 'crit-A')}
-                            ${qBtn('B', 'crit-B')}
-                            ${qBtn('C', 'crit-C')}
+                            ${qBtn('P1', 'prio-P1')}
+                            ${qBtn('P2', 'prio-P2')}
+                            ${qBtn('P3', 'prio-P3')}
+                            ${qBtn('P4', 'prio-P4')}
                         </div>
                     </div>`;
                 }).join('') : `<div class="col-span-full py-6 text-center text-xs font-bold text-slate-400">Nenhuma linha produtiva cadastrada ainda.</div>`;
@@ -5890,7 +5935,7 @@
                 const sub = assetNodes.filter(n => n.area === area);
                 const linsSet = new Set(sub.map(n => n.maquina));
                 const lins = linsSet.size;
-                const linsA = [...linsSet].filter(m => getInfoCriticidadeLinha(area, m, sub).classe === 'A').length;
+                const linsP1 = [...linsSet].filter(m => getInfoCriticidadeLinha(area, m, sub).classe === 'P1').length;
                 const eqs = new Set(sub.map(n => `${n.maquina}|${n.equipamento}`)).size;
                 const conjs = new Set(sub.map(n => `${n.maquina}|${n.equipamento}|${n.conjunto}`)).size;
                 const qA = sub.filter(n => n.criticidade === 'A').length;
@@ -5898,7 +5943,7 @@
                 const areaJs = JSON.stringify(area).replace(/"/g, '&quot;');
                 return `<tr class="hover:bg-slate-50/80 transition-colors">
                     <td class="py-3 px-4 font-extrabold text-slate-900">${escapeHtml(area)}</td>
-                    <td class="py-3 px-3 text-center font-bold">${lins}${linsA ? ` <span class="ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold crit-A" title="${linsA} linha(s) Classe A">${linsA} A</span>` : ''}</td>
+                    <td class="py-3 px-3 text-center font-bold">${lins}${linsP1 ? ` <span class="ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold prio-P1" title="${linsP1} linha(s) P1">${linsP1} P1</span>` : ''}</td>
                     <td class="py-3 px-3 text-center font-bold">${eqs}</td>
                     <td class="py-3 px-3 text-center font-bold">${conjs}</td>
                     <td class="py-3 px-3 text-center font-extrabold text-slate-900">${sub.length}</td>

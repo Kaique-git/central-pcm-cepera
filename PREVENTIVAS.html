@@ -699,18 +699,12 @@
                             </div>
                             <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200/70">
                                 <input type="text" id="sem52Busca" oninput="debouncePrev('sem52', renderCalendario52Semanas, 200)" placeholder="Buscar código, plano, TAG, responsável..." class="input-clean py-1.5 text-xs font-bold flex-1 min-w-[200px]">
-                                <select id="sem52FiltroCrit" onchange="renderCalendario52Semanas()" class="input-clean py-1.5 text-xs font-bold w-auto">
+                                <select id="sem52FiltroCrit" onchange="renderCalendario52Semanas()" class="input-clean py-1.5 text-xs font-bold w-auto" title="Filtrar pela Prioridade da Linha (P1 a P4)">
                                     <option value="">Prioridade (Todas)</option>
                                     <option value="P1">P1 — Crítica</option>
                                     <option value="P2">P2 — Alta</option>
                                     <option value="P3">P3 — Média</option>
                                     <option value="P4">P4 — Baixa</option>
-                                </select>
-                                <select id="sem52FiltroLinhaCrit" onchange="renderCalendario52Semanas()" class="input-clean py-1.5 text-xs font-bold w-auto" title="Filtrar pela Criticidade da Linha (Árvore de Ativos)">
-                                    <option value="">Linha (Todas)</option>
-                                    <option value="A">Linha Classe A</option>
-                                    <option value="B">Linha Classe B</option>
-                                    <option value="C">Linha Classe C</option>
                                 </select>
                                 <select id="sem52FiltroDisc" onchange="renderCalendario52Semanas()" class="input-clean py-1.5 text-xs font-bold w-auto">
                                     <option value="">Disciplina (Todas)</option>
@@ -3174,23 +3168,22 @@
             const up = String(val || '').trim().toUpperCase();
             if (!up) return '';
             if (/^P?1(\b|\s|-|—)/.test(up) || up === 'P1' || up === '1' || up === 'CRITICA' || up === 'CRÍTICA' || up === 'CRITICO' || up === 'CRÍTICO' || up === 'A' || up.startsWith('CLASSE A')) return 'P1';
-            if (/^P?2(\b|\s|-|—)/.test(up) || up === 'P2' || up === '2' || up === 'ALTA') return 'P2';
-            if (/^P?3(\b|\s|-|—)/.test(up) || up === 'P3' || up === '3' || up === 'MEDIA' || up === 'MÉDIA' || up === 'IMPORTANTE' || up === 'B' || up.startsWith('CLASSE B')) return 'P3';
-            if (/^P?4(\b|\s|-|—)/.test(up) || up === 'P4' || up === '4' || up === 'BAIXA' || up.includes('NAO CRIT') || up.includes('NÃO CRIT') || up === 'C' || up.startsWith('CLASSE C')) return 'P4';
+            if (/^P?2(\b|\s|-|—)/.test(up) || up === 'P2' || up === '2' || up === 'ALTA' || up === 'IMPORTANTE' || up === 'B' || up.startsWith('CLASSE B')) return 'P2';
+            if (/^P?3(\b|\s|-|—)/.test(up) || up === 'P3' || up === '3' || up === 'MEDIA' || up === 'MÉDIA' || up === 'C' || up.startsWith('CLASSE C')) return 'P3';
+            if (/^P?4(\b|\s|-|—)/.test(up) || up === 'P4' || up === '4' || up === 'BAIXA' || up.includes('NAO CRIT') || up.includes('NÃO CRIT')) return 'P4';
             return '';
         }
 
         function sugerirPrioridadeDeClasse(classeAsset) {
-            const c = normalizarCriticidade(classeAsset);
-            if (c === 'A') return 'P1';
-            if (c === 'B') return 'P3';
-            if (c === 'C') return 'P4';
-            return 'P3';
+            return normalizarPrioridadePlano(classeAsset) || 'P3';
         }
 
         function getPrioridadePlanoDoc(doc, fallback = '') {
             if (!doc || typeof doc !== 'object') return fallback ? (normalizarPrioridadePlano(fallback) || fallback) : '';
-            const raw = doc.prioridade || doc.prioridadePlano || doc.criticidade || '';
+            // Prioridade oficial agora vem da Linha (P1..P4 na Árvore de Ativos); fallback para prioridade salva no plano/ordem
+            const linhaP = (doc.maquina || doc.setor) ? getClasseLinhaAtivo(doc.setor, doc.maquina).classe : '';
+            if (linhaP) return linhaP;
+            const raw = doc.criticidadeLinha || doc.criticidade_linha || doc.prioridade || doc.prioridadePlano || doc.criticidade || '';
             const p = normalizarPrioridadePlano(raw);
             return p || (fallback ? (normalizarPrioridadePlano(fallback) || fallback) : '');
         }
@@ -3204,13 +3197,15 @@
             const s = String(setor || '').trim();
             const m = String(maquina || '').trim();
             if (!m) return { classe: '', explicita: false };
-            const rank = { A: 3, B: 2, C: 1, '': 0 };
+            const rank = { P1: 4, P2: 3, P3: 2, P4: 1, '': 0 };
             const nodes = assetNodes.filter(n => (!s || n.area === s) && n.maquina === m);
             let bestExp = '';
             let bestImp = '';
             nodes.forEach(n => {
-                if (rank[n.criticidade_linha || ''] > rank[bestExp]) bestExp = n.criticidade_linha;
-                if (rank[n.criticidade || ''] > rank[bestImp]) bestImp = n.criticidade;
+                const pExp = normalizarPrioridadePlano(n.criticidade_linha);
+                const pImp = normalizarPrioridadePlano(n.criticidade);
+                if (rank[pExp] > rank[bestExp]) bestExp = pExp;
+                if (rank[pImp] > rank[bestImp]) bestImp = pImp;
             });
             if (bestExp) return { classe: bestExp, explicita: true };
             return { classe: bestImp, explicita: false };
@@ -3219,9 +3214,9 @@
         function renderBadgeLinhaCrit(setor, maquina, compact = true) {
             const info = getClasseLinhaAtivo(setor, maquina);
             if (!info.classe) return '';
-            const cls = CRITICIDADES[info.classe]?.cls || 'crit-none';
-            const title = `Criticidade da Linha (${info.explicita ? 'definida na Árvore de Ativos' : 'inferida pelos ativos'}): Classe ${info.classe}`;
-            return `<span class="badge-pill ${cls}" title="${escapeHtml(title)}">${compact ? `Linha ${info.classe}` : `Linha Classe ${info.classe}`}</span>`;
+            const meta = getPrioridadeMeta(info.classe);
+            const title = `Prioridade da Linha (${info.explicita ? 'definida na Árvore de Ativos' : 'inferida pelos ativos'}): ${meta.full}`;
+            return `<span class="badge-pill ${meta.cls}" title="${escapeHtml(title)}">${compact ? escapeHtml(meta.label) : escapeHtml(meta.full)}</span>`;
         }
 
         function expandirDocParaNodes(docId, raw) {
@@ -3230,7 +3225,7 @@
             const equipamento = pickField(raw, ['equipamento']) || 'Equipamento';
             const tag = pickField(raw, ['tag', 'codigo', 'patrimonio']);
             const criticidade = normalizarCriticidade(pickField(raw, ['criticidade', 'tipo_criticidade']));
-            const criticidade_linha = normalizarCriticidade(pickField(raw, ['criticidade_linha', 'classe_linha', 'linha_criticidade']));
+            const criticidade_linha = normalizarPrioridadePlano(pickField(raw, ['criticidade_linha', 'prioridade_linha', 'classe_linha', 'linha_criticidade']));
             const periodicidade_preventiva = pickField(raw, ['periodicidade_preventiva', 'periodicidade']);
             const disciplina = pickField(raw, ['disciplina']) || 'Mecânica';
             const status_ativo = pickField(raw, ['status_ativo']) || 'Ativo';
@@ -3957,7 +3952,7 @@
         };
 
         window.limparFiltrosSem52 = () => {
-            ['sem52Busca', 'sem52FiltroSetor', 'sem52FiltroMaquina', 'sem52FiltroEquipamento', 'sem52FiltroConjunto', 'sem52FiltroCrit', 'sem52FiltroLinhaCrit', 'sem52FiltroDisc', 'sem52FiltroPer', 'sem52FiltroPeriodoMes', 'sem52FiltroAgenda'].forEach(id => {
+            ['sem52Busca', 'sem52FiltroSetor', 'sem52FiltroMaquina', 'sem52FiltroEquipamento', 'sem52FiltroConjunto', 'sem52FiltroCrit', 'sem52FiltroDisc', 'sem52FiltroPer', 'sem52FiltroPeriodoMes', 'sem52FiltroAgenda'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.value = '';
             });
@@ -4220,7 +4215,6 @@
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${st === 'atrasada' ? 'st-atrasada' : 'st-pendente'}">${st === 'atrasada' ? `Atrasada há ${dias}d` : 'Em Execução / Hoje'}</span>
                                 <span class="px-1.5 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-extrabold">S${isoInfo.week}</span>
                                 ${prio ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${prioMeta.cls}" title="${escapeHtml(prioMeta.full)}">${escapeHtml(prioMeta.full)}</span>` : ''}
-                                ${renderBadgeLinhaCrit(o.setor, o.maquina)}
                                 ${o.paradaNecessaria === 'sim' ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">Parada</span>` : ''}
                                 <span class="text-[11px] font-extrabold text-slate-600">${formatPeriodoDatasOrdemBR(o)} ${escapeHtml(o.hora || '')}</span>
                             </div>
@@ -4250,7 +4244,6 @@
                                 <span class="text-xs font-extrabold text-sky-700">${formatPeriodoDatasOrdemBR(o)}</span>
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${stMeta.cls}">${stMeta.label}</span>
                                 ${prio ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${prioMeta.cls}" title="${escapeHtml(prioMeta.full)}">${escapeHtml(prioMeta.label)}</span>` : ''}
-                                ${renderBadgeLinhaCrit(o.setor, o.maquina)}
                                 <span class="text-[10px] font-bold text-slate-400">${escapeHtml(o.equipe || '')} • ${formatDuracaoHH(o.duracaoEstimadaMin || 60)}</span>
                             </div>
                             <div class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(o.titulo || 'Preventiva')}</div>
@@ -4296,7 +4289,6 @@
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${prioMeta.cls}" title="Prioridade sugerida/plano: ${escapeHtml(prioMeta.full)}">${escapeHtml(prioMeta.label)}</span>
                                 ${n.criticidade ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${critCls}">Ativo ${n.criticidade}</span>` : ''}
-                                ${renderBadgeLinhaCrit(n.area, n.maquina)}
                                 <span class="text-[10px] font-extrabold text-amber-800">${escapeHtml(n.periodicidade_preventiva)}</span>
                                 ${n.tag ? `<span class="text-[10px] font-mono text-slate-500">${escapeHtml(n.tag)}</span>` : ''}
                             </div>
@@ -4449,7 +4441,7 @@
                 const prio = getPrioridadePlanoDoc(o);
                 const prioTxt = prio ? getPrioridadeMeta(prio).full : '-';
                 const lInfo = getClasseLinhaAtivo(o.setor, o.maquina);
-                return `<tr><td><strong>S${isoInfo.week}</strong> • ${formatPeriodoDatasOrdemBR(o)} ${escapeHtml(o.hora || '')}</td><td><strong>${escapeHtml(o.titulo)}</strong><br><small>${escapeHtml(o.planoCodigo || '')}</small></td><td>${escapeHtml([o.setor, o.maquina, o.equipamento, o.subconjunto].filter(Boolean).join(' › '))}</td><td>${escapeHtml(prioTxt)}${lInfo.classe ? `<br><small>Linha ${lInfo.classe}</small>` : ''}</td><td>${escapeHtml(o.responsavel || o.equipe || '-')}</td><td>${o.paradaNecessaria === 'sim' ? 'SIM' : 'NÃO'}</td><td>${escapeHtml(st)}</td></tr>`;
+                return `<tr><td><strong>S${isoInfo.week}</strong> • ${formatPeriodoDatasOrdemBR(o)} ${escapeHtml(o.hora || '')}</td><td><strong>${escapeHtml(o.titulo)}</strong><br><small>${escapeHtml(o.planoCodigo || '')}</small></td><td>${escapeHtml([o.setor, o.maquina, o.equipamento, o.subconjunto].filter(Boolean).join(' › '))}</td><td>${escapeHtml(prioTxt)}</td><td>${escapeHtml(o.responsavel || o.equipe || '-')}</td><td>${o.paradaNecessaria === 'sim' ? 'SIM' : 'NÃO'}</td><td>${escapeHtml(st)}</td></tr>`;
             }).join('');
             const w = window.open('', '_blank');
             if (!w) { showToast('Permita pop-ups para imprimir o resumo A4.', 'error'); return; }
@@ -4556,7 +4548,6 @@
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${stMeta.cls}">${stMeta.label}</span>
                                 ${diasOrd.length > 1 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800">Dia ${diaIdx}/${diasOrd.length} (Checklist Único: ${formatDiasOrdemCompacto(diasOrd)})</span>` : ''}
                                 ${prio ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${prioMeta.cls}">${escapeHtml(prioMeta.full)}</span>` : ''}
-                                ${renderBadgeLinhaCrit(o.setor, o.maquina)}
                                 ${o.paradaNecessaria === 'sim' ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">Exige Parada</span>` : ''}
                                 <span class="text-[11px] font-bold text-slate-500">${escapeHtml(o.hora || '08:00')} • ${formatDuracaoHH(o.duracaoEstimadaMin || 60)}</span>
                             </div>
@@ -4783,7 +4774,6 @@
             const fEquip = document.getElementById('sem52FiltroEquipamento')?.value || '';
             const fConj = document.getElementById('sem52FiltroConjunto')?.value || '';
             const fCrit = document.getElementById('sem52FiltroCrit')?.value || '';
-            const fLinhaCrit = document.getElementById('sem52FiltroLinhaCrit')?.value || '';
             const fDisc = document.getElementById('sem52FiltroDisc')?.value || '';
             const fPer = document.getElementById('sem52FiltroPer')?.value || '';
             const fPeriodoMes = document.getElementById('sem52FiltroPeriodoMes')?.value || '';
@@ -4809,13 +4799,11 @@
             planosTodos.forEach(p => {
                 const prio = getPrioridadePlanoDoc(p);
                 const linhaInfo = getClasseLinhaAtivo(p.setor, p.maquina);
-                const critLinha = linhaInfo.classe || normalizarCriticidade(p.criticidadeLinha);
                 if (fSetor && (p.setor || '') !== fSetor) return;
                 if (fMaq && (p.maquina || '') !== fMaq) return;
                 if (fEquip && (p.equipamento || '') !== fEquip) return;
                 if (fConj && !correspondeFiltroConjunto(p, fConj)) return;
                 if (fCrit && prio !== fCrit) return;
-                if (fLinhaCrit && critLinha !== fLinhaCrit) return;
                 if (fDisc && normKey(p.disciplina) !== normKey(fDisc)) return;
                 if (fPer && (p.periodicidade || '') !== fPer) return;
                 if (busca) {
@@ -4830,8 +4818,7 @@
                     titulo: p.titulo || 'Preventiva',
                     subtitulo: [p.setor, p.maquina, p.equipamento, getConjuntoLabelItem(p)].filter(Boolean).join(' › '),
                     criticidade: prio,
-                    criticidadeLinha: critLinha,
-                    criticidadeLinhaExp: linhaInfo.explicita,
+                    criticidadeLinhaExp: Boolean(linhaInfo.classe && linhaInfo.explicita),
                     disciplina: p.disciplina || 'Mecânica',
                     periodicidade: p.periodicidade || 'Mensal',
                     modo: p.modoAgendamento || 'fixo'
@@ -4847,13 +4834,11 @@
                 if (!datasAno.length) return;
                 const prio = getPrioridadePlanoDoc(o);
                 const linhaInfo = getClasseLinhaAtivo(o.setor, o.maquina);
-                const critLinha = linhaInfo.classe || normalizarCriticidade(o.criticidadeLinha);
                 if (fSetor && (o.setor || '') !== fSetor) return;
                 if (fMaq && (o.maquina || '') !== fMaq) return;
                 if (fEquip && (o.equipamento || '') !== fEquip) return;
                 if (fConj && !correspondeFiltroConjunto(o, fConj)) return;
                 if (fCrit && prio !== fCrit) return;
-                if (fLinhaCrit && critLinha !== fLinhaCrit) return;
                 if (fDisc && normKey(o.equipe) !== normKey(fDisc)) return;
                 if (fPer && (o.periodicidade || '') !== fPer) return;
                 if (busca) {
@@ -4870,8 +4855,7 @@
                         titulo: o.titulo || 'Preventiva Avulsa (Agenda PCM)',
                         subtitulo: [o.setor, o.maquina, o.equipamento, o.responsavel].filter(Boolean).join(' › ') || 'Lançada na Agenda PCM',
                         criticidade: prio,
-                        criticidadeLinha: critLinha,
-                        criticidadeLinhaExp: linhaInfo.explicita,
+                        criticidadeLinhaExp: Boolean(linhaInfo.classe && linhaInfo.explicita),
                         disciplina: o.equipe || 'Geral',
                         periodicidade: o.periodicidade || 'Avulsa',
                         modo: 'agenda'
@@ -4914,7 +4898,7 @@
                 return true;
             });
 
-            const temFiltroAtivo = Boolean(busca || fSetor || fMaq || fEquip || fConj || fCrit || fLinhaCrit || fDisc || fPer || fPeriodoMes || fAgenda);
+            const temFiltroAtivo = Boolean(busca || fSetor || fMaq || fEquip || fConj || fCrit || fDisc || fPer || fPeriodoMes || fAgenda);
             const cntBadge = document.getElementById('sem52ContagemFiltro');
             if (cntBadge) {
                 cntBadge.innerText = temFiltroAtivo ? `Exibindo ${rows.length} de ${totalGeral} linha(s)` : `${rows.length} linha(s)`;
@@ -5021,7 +5005,6 @@
             } else {
                 rows.forEach(r => {
                     const prioMeta = getPrioridadeMeta(r.criticidade);
-                    const critLinhaCls = CRITICIDADES[r.criticidadeLinha]?.cls || 'crit-none';
                     const qtdAgendadoPlano = rowOrderCountMap.get(r.rowKey) || 0;
                     const semanasSetPlano = rowWeeksMap.get(r.rowKey);
                     const semanasPlanoArr = semanasSetPlano ? [...semanasSetPlano].sort((a, b) => a - b) : [];
@@ -5046,8 +5029,7 @@
                                     ${badgeAgendamentoHtml}
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0">
-                                    ${r.criticidade ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${prioMeta.cls}" title="Prioridade do Plano: ${escapeHtml(prioMeta.full)}">${escapeHtml(prioMeta.label)}</span>` : ''}
-                                    ${r.criticidadeLinha ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${critLinhaCls}" title="Criticidade da Linha (${r.criticidadeLinhaExp ? 'definida na Árvore' : 'inferida'})">L-${r.criticidadeLinha}</span>` : ''}
+                                    ${r.criticidade ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${prioMeta.cls}" title="Prioridade da Linha (${r.criticidadeLinhaExp ? 'definida na Árvore' : 'padrão/plano'}): ${escapeHtml(prioMeta.full)}">${escapeHtml(prioMeta.label)}</span>` : ''}
                                     <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-bold">${escapeHtml(r.periodicidade)}</span>
                                 </div>
                             </div>
@@ -5489,7 +5471,7 @@
                             planoRevisao: p.revisao || 'Rev. 01',
                             prioridade: getPrioridadePlanoDoc(p, 'P3'),
                             criticidade: getPrioridadePlanoDoc(p, 'P3'),
-                            criticidadeLinha: getClasseLinhaAtivo(p.setor, p.maquina).classe || normalizarCriticidade(p.criticidadeLinha),
+                            criticidadeLinha: getClasseLinhaAtivo(p.setor, p.maquina).classe || normalizarPrioridadePlano(p.criticidadeLinha),
                             periodicidade: p.periodicidade || 'Mensal',
                             modoAgendamento: p.modoAgendamento || 'fixo',
                             paradaNecessaria,
@@ -5559,7 +5541,6 @@
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${stMeta.cls}">${stMeta.label}</span>
                                     <span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-extrabold">${escapeHtml(formatDiasOrdemCompacto(diasW))} (${getDatasOrdem(o).length}d)</span>
                                     ${prio ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${prioMeta.cls}">${escapeHtml(prioMeta.full)}</span>` : ''}
-                                    ${renderBadgeLinhaCrit(o.setor, o.maquina)}
                                     <span class="text-[10px] font-mono text-slate-400">${escapeHtml(o.planoCodigo || 'Agenda')}</span>
                                 </div>
                                 <div class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(o.titulo)}</div>
@@ -5636,7 +5617,7 @@
                 });
             });
 
-            const rankClasse = { A: 3, B: 2, C: 1, '': 0 };
+            const rankClasse = { P1: 4, P2: 3, P3: 2, P4: 1, '': 0 };
             const linhas = [...mapLinhas.values()].map(item => ({
                 ...item,
                 dias: item.diasSet.size,
@@ -5722,7 +5703,7 @@
 
             const linhasVisiveis = setorAtivo ? linhas.filter(l => l.setor === setorAtivo) : linhas;
             const totalLinhas = linhasVisiveis.length;
-            const totalClasseA = linhasVisiveis.filter(l => l.classe === 'A').length;
+            const totalClasseA = linhasVisiveis.filter(l => l.classe === 'P1').length;
             const totalDiasLinha = linhasVisiveis.reduce((acc, l) => acc + l.dias, 0);
 
             // Pico semanal considerando as linhas visíveis
@@ -5739,7 +5720,7 @@
                     <div class="p-3 rounded-2xl border border-sky-200 bg-sky-50/50">
                         <div class="text-[10px] font-extrabold uppercase text-slate-500">Linhas c/ Parada</div>
                         <div class="text-xl font-extrabold text-sky-700 mt-0.5">${totalLinhas}</div>
-                        <div class="text-[10px] font-bold text-slate-500">${totalClasseA ? `${totalClasseA} Classe A` : 'No mês selecionado'}</div>
+                        <div class="text-[10px] font-bold text-slate-500">${totalClasseA ? `${totalClasseA} linha(s) P1` : 'No mês selecionado'}</div>
                     </div>
                     <div class="p-3 rounded-2xl border border-amber-200 bg-amber-50/50">
                         <div class="text-[10px] font-extrabold uppercase text-slate-500">Total Dias de Parada</div>
@@ -5836,7 +5817,7 @@
                         const ds = [...l.porSemana.get(w)].sort().map(d => formatDateBR(d).slice(0, 5)).join(', ');
                         return `S${w} (${ds})`;
                     }).join(' | ');
-                    const clsTxt = l.classe ? ` [Linha ${l.classe}]` : '';
+                    const clsTxt = l.classe ? ` [${l.classe}]` : '';
                     out.push(`• ${l.linha}${clsTxt} (${l.setor}) — ${l.dias} ${l.dias === 1 ? 'dia' : 'dias'} | ${sems}`);
                 });
             }
@@ -5864,7 +5845,7 @@
                     return `<span class="chip">S${w}: ${ds}</span>`;
                 }).join(' ');
                 return `<tr>
-                    <td><strong>${escapeHtml(l.linha)}</strong>${l.classe ? ` <span class="cls">Linha ${l.classe}</span>` : ''}<div class="sub">${escapeHtml(l.setor)}</div></td>
+                    <td><strong>${escapeHtml(l.linha)}</strong>${l.classe ? ` <span class="cls">${l.classe}</span>` : ''}<div class="sub">${escapeHtml(l.setor)}</div></td>
                     <td style="width:120px;text-align:center;"><span class="dias">${l.dias} ${l.dias === 1 ? 'dia' : 'dias'}</span><div class="bar"><div style="width:${pct}%"></div></div></td>
                     <td>${sems}</td>
                 </tr>`;
@@ -6191,7 +6172,7 @@
                 return `<tr>
                     <td style="text-align:center;font-weight:800;background:#ecfdf5;color:#065f46;">S${wi.week}</td>
                     <td>${formatPeriodoDatasOrdemBR(o)}</td>
-                    <td><strong>${escapeHtml(o.planoCodigo ? o.planoCodigo + ' — ' : '')}${escapeHtml(o.titulo)}</strong><br><small>${escapeHtml(prioTxt)}${lCrit ? ` • Linha ${lCrit}` : ''} • ${escapeHtml(o.periodicidade || 'Mensal')}</small></td>
+                    <td><strong>${escapeHtml(o.planoCodigo ? o.planoCodigo + ' — ' : '')}${escapeHtml(o.titulo)}</strong><br><small>${escapeHtml(prioTxt)} • ${escapeHtml(o.periodicidade || 'Mensal')}</small></td>
                     <td><strong>${escapeHtml([o.setor, o.maquina, o.equipamento].filter(Boolean).join(' › '))}</strong>${conjLbl ? `<br><span style="color:#0369a1;font-weight:700;">Conj./Subconj.: ${escapeHtml(conjLbl)}</span>` : ''}</td>
                     <td>${escapeHtml(o.responsavel || o.equipe || '-')}</td>
                     <td><span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#e0f2fe;color:#075985;font-weight:800;font-size:9px;">${escapeHtml(st.toUpperCase())}</span></td>
@@ -6201,12 +6182,12 @@
             const rowsSemAgendaHtml = planosSemAgendamentoIncluidos.map(p => {
                 const prio = getPrioridadePlanoDoc(p);
                 const prioTxt = prio ? getPrioridadeMeta(prio).label : '-';
-                const lCrit = getClasseLinhaAtivo(p.setor, p.maquina).classe || normalizarCriticidade(p.criticidadeLinha) || '';
+                const lCrit = getClasseLinhaAtivo(p.setor, p.maquina).classe || normalizarPrioridadePlano(p.criticidadeLinha) || '';
                 const conjLbl = getConjuntoLabelItem(p);
                 return `<tr style="background:#fffbeb;">
                     <td style="text-align:center;font-weight:800;background:#fef3c7;color:#92400e;">—</td>
                     <td style="color:#b45309;font-weight:700;">Sem agendamento no período</td>
-                    <td><strong>${escapeHtml((p.codigo ? p.codigo + ' — ' : '') + (p.titulo || 'Plano Preventivo'))}</strong><br><small>${escapeHtml(prioTxt)}${lCrit ? ` • Linha ${lCrit}` : ''} • ${escapeHtml(p.periodicidade || 'Mensal')}</small></td>
+                    <td><strong>${escapeHtml((p.codigo ? p.codigo + ' — ' : '') + (p.titulo || 'Plano Preventivo'))}</strong><br><small>${escapeHtml(prioTxt)} • ${escapeHtml(p.periodicidade || 'Mensal')}</small></td>
                     <td><strong>${escapeHtml([p.setor, p.maquina, p.equipamento].filter(Boolean).join(' › '))}</strong>${conjLbl ? `<br><span style="color:#0369a1;font-weight:700;">Conj./Subconj.: ${escapeHtml(conjLbl)}</span>` : ''}</td>
                     <td>${escapeHtml(p.disciplina || '-')}</td>
                     <td><span style="display:inline-block;padding:2px 7px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:800;font-size:9px;">SEM AGENDAMENTO</span></td>
@@ -6302,7 +6283,6 @@
                                     ${irmaosCompartilhados.length > 1 ? `<button type="button" onclick="abrirModalClonarPlanoEquipamentos('${p.id}')" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200" title="Plano compartilhado entre ${irmaosCompartilhados.length} equipamentos">Compartilhado (${irmaosCompartilhados.length} equip.)</button>` : ''}
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${modo.cls}">${modo.lbl}</span>
                                     ${prio ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${prioMeta.cls}" title="Prioridade do Plano">${escapeHtml(prioMeta.full)}</span>` : ''}
-                                    ${renderBadgeLinhaCrit(p.setor, p.maquina)}
                                 </div>
                             </div>
                             <div>
@@ -6960,7 +6940,7 @@
                 const conjPl = conjPlRaw === VAL_CRIAR_NOVO_CONJUNTO_PL ? '' : conjPlRaw;
                 const subPl = subPlRaw === VAL_CRIAR_NOVO_SUBCONJUNTO_PL ? '' : subPlRaw;
                 const prioPlano = normalizarPrioridadePlano(document.getElementById('plCriticidade').value) || 'P3';
-                const critLinhaPl = getClasseLinhaAtivo(setorPl, maquinaPl).classe || normalizarCriticidade(matchAtivo?.criticidade_linha);
+                const critLinhaPl = getClasseLinhaAtivo(setorPl, maquinaPl).classe || normalizarPrioridadePlano(matchAtivo?.criticidade_linha);
                 const planoAnterior = editId ? getPlanosPreventiva().find(p => p.id === editId) : null;
                 const payload = {
                     kind: 'plano_preventiva',
@@ -8143,7 +8123,7 @@
                         planoRevisao: p.revisao || 'Rev. 01',
                         prioridade: getPrioridadePlanoDoc(p, 'P3'),
                         criticidade: getPrioridadePlanoDoc(p, 'P3'),
-                        criticidadeLinha: getClasseLinhaAtivo(p.setor, p.maquina).classe || normalizarCriticidade(p.criticidadeLinha),
+                        criticidadeLinha: getClasseLinhaAtivo(p.setor, p.maquina).classe || normalizarPrioridadePlano(p.criticidadeLinha),
                         periodicidade: p.periodicidade || 'Mensal',
                         modoAgendamento: p.modoAgendamento || 'fixo',
                         paradaNecessaria,
@@ -8251,7 +8231,6 @@
                         <td class="py-3 px-3 text-center">
                             <div class="flex flex-col items-center gap-1">
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${prioMeta.cls}" title="${escapeHtml(prioMeta.full)}">${escapeHtml(prio ? prioMeta.label : '—')}</span>
-                                ${renderBadgeLinhaCrit(o.setor, o.maquina)}
                             </div>
                         </td>
                         <td class="py-3 px-3">
@@ -8582,7 +8561,6 @@
                                 <div class="flex flex-wrap items-center gap-1.5">
                                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${stMeta.cls}">${stMeta.label}</span>
                                     ${prio ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${prioMeta.cls}">${escapeHtml(prioMeta.full)}</span>` : ''}
-                                    ${renderBadgeLinhaCrit(o.setor, o.maquina)}
                                     ${o.paradaNecessaria === 'sim' ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">Máq. Parada</span>` : ''}
                                 </div>
                                 <span class="text-xs font-extrabold text-slate-700"><span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[9px] mr-1">S${isoInfo.week}</span>${formatPeriodoDatasOrdemBR(o)}${datasOrd.length > 1 ? ` (${formatDiasOrdemCompacto(datasOrd)})` : ''} ${escapeHtml(o.hora || '')}</span>
@@ -8628,7 +8606,6 @@
                 <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${stMeta.cls}">${stMeta.label}</span>
                 ${o.planoCodigo ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-slate-100 text-slate-700">${escapeHtml(o.planoCodigo)}</span>` : ''}
                 ${prio ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${prioMeta.cls}">${escapeHtml(prioMeta.full)}</span>` : ''}
-                ${renderBadgeLinhaCrit(o.setor, o.maquina)}
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-50 text-sky-800">${o.modoAgendamento === 'flutuante' ? 'Flutuante' : 'Fixo'}</span>`;
             document.getElementById('execTitulo').innerText = o.titulo || 'Preventiva';
             document.getElementById('execAtivoCaminho').innerText = [o.setor, o.maquina, o.equipamento, o.conjunto, o.subconjunto, o.tag ? `TAG ${o.tag}` : ''].filter(Boolean).join(' › ') || 'Atividade da Agenda PCM';
@@ -8978,7 +8955,7 @@
                     planoRevisao: plano?.revisao || o.planoRevisao || 'Rev. 01',
                     prioridade: getPrioridadePlanoDoc(o, plano ? getPrioridadePlanoDoc(plano, 'P3') : 'P3'),
                     criticidade: getPrioridadePlanoDoc(o, plano ? getPrioridadePlanoDoc(plano, 'P3') : 'P3'),
-                    criticidadeLinha: getClasseLinhaAtivo(o.setor, o.maquina).classe || normalizarCriticidade(o.criticidadeLinha),
+                    criticidadeLinha: getClasseLinhaAtivo(o.setor, o.maquina).classe || normalizarPrioridadePlano(o.criticidadeLinha),
                     periodicidade: o.periodicidade || 'Mensal',
                     modoAgendamento: 'flutuante',
                     paradaNecessaria: o.paradaNecessaria || 'sim',
@@ -9104,7 +9081,7 @@
                 </div>
                 <div class="grid">
                     <div class="box" style="grid-column:span 2"><div class="lbl">Ativo (Árvore Gestão de Ativos)</div><div class="val">${escapeHtml([o.setor, o.maquina, o.equipamento, o.conjunto, o.subconjunto].filter(Boolean).join(' › ') || '—')}</div></div>
-                    <div class="box"><div class="lbl">TAG / Prioridade / Linha</div><div class="val">${escapeHtml(o.tag || '—')} • ${escapeHtml(prioA4Txt)}${linhaA4Crit ? ` • Linha ${escapeHtml(linhaA4Crit)}` : ''}</div></div>
+                    <div class="box"><div class="lbl">TAG / Prioridade</div><div class="val">${escapeHtml(o.tag || '—')} • ${escapeHtml(prioA4Txt)}</div></div>
                     <div class="box"><div class="lbl">Periodicidade / Modo</div><div class="val">${escapeHtml(o.periodicidade || '—')} (${o.modoAgendamento === 'flutuante' ? 'Flutuante' : 'Fixo'})</div></div>
                     <div class="box"><div class="lbl">Data Programada</div><div class="val">S${wi.week} • ${formatPeriodoDatasOrdemBR(o)}${datasOrd.length > 1 ? ` (${formatDiasOrdemCompacto(datasOrd)})` : ''} ${escapeHtml(o.hora || '')}</div></div>
                     <div class="box"><div class="lbl">Conclusão Real</div><div class="val">${o.dataConclusao ? formatDateBR(o.dataConclusao) : 'Em aberto'}</div></div>
@@ -11755,7 +11732,7 @@
             const equipamento = String(docObj?.equipamento || "").trim();
             const conjunto = String(docObj?.conjunto || "").trim();
             const infoLinha = getClasseLinhaAtivo(setor, maquina);
-            const classe = infoLinha.classe || normalizarCriticidade(docObj?.criticidadeLinha || docObj?.criticidade_linha || docObj?.criticidade) || "";
+            const classe = infoLinha.classe || normalizarPrioridadePlano(docObj?.criticidadeLinha || docObj?.criticidade_linha || docObj?.prioridade || docObj?.criticidade) || "";
             const chaveMaquina = normKey(maquina) ? `${normKey(setor)}::${normKey(maquina)}` : (normKey(equipamento) ? `${normKey(setor)}::eq::${normKey(equipamento)}` : "");
             const rotuloMaquina = maquina || equipamento || docObj?.titulo || "Ativo";
             const grupoBase = extrairGrupoParaleloAtivo(maquina || equipamento);
@@ -11809,7 +11786,7 @@
                 const k = `${normKey(s)}::${normKey(m)}`;
                 if (!linhasMap.has(k)) {
                     const info = getClasseLinhaAtivo(s, m);
-                    const cls = info.classe || normalizarCriticidade(classeHint) || "";
+                    const cls = info.classe || normalizarPrioridadePlano(classeHint) || "";
                     linhasMap.set(k, {
                         chave: k,
                         setor: s,
@@ -11826,8 +11803,8 @@
                     });
                 } else if (classeHint) {
                     const entry = linhasMap.get(k);
-                    const rank = { A: 3, B: 2, C: 1, "": 0 };
-                    const cN = normalizarCriticidade(classeHint);
+                    const rank = { P1: 4, P2: 3, P3: 2, P4: 1, "": 0 };
+                    const cN = normalizarPrioridadePlano(classeHint);
                     if (rank[cN] > rank[entry.classe]) entry.classe = cN;
                 }
                 return linhasMap.get(k);
@@ -11870,7 +11847,7 @@
                     minPorDisc[disc] = (minPorDisc[disc] || 0) + (Number(o.duracaoEstimadaMin) || 60);
 
                     // Colisão Classe A: apenas máquinas DISTINTAS de Classe A com parada necessária
-                    if (idt.classe === "A" && idt.parada && idt.chaveMaquina) {
+                    if (idt.classe === "P1" && idt.parada && idt.chaveMaquina) {
                         if (!classeAPorMaq.has(idt.chaveMaquina)) {
                             classeAPorMaq.set(idt.chaveMaquina, {
                                 rotulo: idt.rotuloMaquina,
@@ -11960,12 +11937,12 @@
                     }
                     const g = gruposMap.get(entry.grupoKey);
                     g.unidades.push(entry.maquina);
-                    const rank = { A: 3, B: 2, C: 1, "": 0 };
+                    const rank = { P1: 4, P2: 3, P3: 2, P4: 1, "": 0 };
                     if (rank[entry.classe] > rank[g.classe]) g.classe = entry.classe;
                 }
 
                 // Cobertura da árvore: linhas Classe A ou B sem nenhuma ordem no ano
-                if ((entry.classe === "A" || entry.classe === "B") && entry.qtdOrdensAno === 0) {
+                if ((entry.classe === "P1" || entry.classe === "P2") && entry.qtdOrdensAno === 0) {
                     ativosCriticosDescobertos.push({
                         setor: entry.setor,
                         maquina: entry.maquina,
@@ -11976,7 +11953,7 @@
                 }
 
                 // Sinergia de Parada (OEE): MESMA máquina Classe A/B parando em semanas consecutivas (w e w+1) por planos/conjuntos diferentes!
-                if ((entry.classe === "A" || entry.classe === "B") && semsParadaOrd.length >= 2) {
+                if ((entry.classe === "P1" || entry.classe === "P2") && semsParadaOrd.length >= 2) {
                     for (let i = 0; i < semsParadaOrd.length - 1; i++) {
                         const w1 = semsParadaOrd[i];
                         const w2 = semsParadaOrd[i + 1];
@@ -12003,13 +11980,13 @@
 
             const paresIrmaosCriticos = [...gruposMap.values()]
                 .filter(g => g.unidades.length >= 2)
-                .sort((a, b) => ({ A: 3, B: 2, C: 1, "": 0 }[b.classe] || 0) - ({ A: 3, B: 2, C: 1, "": 0 }[a.classe] || 0));
+                .sort((a, b) => ({ P1: 4, P2: 3, P3: 2, P4: 1, "": 0 }[b.classe] || 0) - ({ P1: 4, P2: 3, P3: 2, P4: 1, "": 0 }[a.classe] || 0));
 
             const arvoreCompacta = [...setoresArvoreMap.entries()]
                 .sort((a, b) => a[0].localeCompare(b[0]))
                 .map(([setor, linhas]) => ({
                     setor,
-                    linhas: linhas.sort((a, b) => ({ A: 3, B: 2, C: 1, "—": 0 }[b.classe] || 0) - ({ A: 3, B: 2, C: 1, "—": 0 }[a.classe] || 0) || a.maquina.localeCompare(b.maquina))
+                    linhas: linhas.sort((a, b) => ({ P1: 4, P2: 3, P3: 2, P4: 1, "—": 0 }[b.classe] || 0) - ({ P1: 4, P2: 3, P3: 2, P4: 1, "—": 0 }[a.classe] || 0) || a.maquina.localeCompare(b.maquina))
                 }));
 
             // 3. Espaçamento irregular e excesso de periodicidade / duplicidades no ano
@@ -12088,7 +12065,7 @@
                 semanasColisaoSet,
                 excessoPeriodicidade: excessoPeriodicidade.sort((a, b) => b.excedente - a.excedente || a.cod.localeCompare(b.cod)),
                 oportunidadesAgrupamentoOee: oportunidadesAgrupamentoOee.slice(0, 15),
-                ativosCriticosDescobertos: ativosCriticosDescobertos.sort((a, b) => (a.classe === "A" ? 0 : 1) - (b.classe === "A" ? 0 : 1)).slice(0, 25),
+                ativosCriticosDescobertos: ativosCriticosDescobertos.sort((a, b) => (a.classe === "P1" ? 0 : 1) - (b.classe === "P1" ? 0 : 1)).slice(0, 25),
                 espacamentoIrregular: espacamentoIrregular.slice(0, 15),
                 gargalosHhDisc: gargalosHhDisc.slice(0, 15)
             };
@@ -13147,7 +13124,7 @@
                     semAgendaPorSetor[stNome] = (semAgendaPorSetor[stNome] || 0) + 1;
                     semAgendaPorPrio[prio] = (semAgendaPorPrio[prio] || 0) + 1;
                     semAgendaPorDisc[disc] = (semAgendaPorDisc[disc] || 0) + 1;
-                    if (prio === "P1" || prio === "P2" || idt.classe === "A") {
+                    if (prio === "P1" || prio === "P2" || idt.classe === "P1") {
                         criticosSemAgenda.push({ cod: item.cod, tit: item.tit, setor: item.setor, maq: item.maq, prio, critL: idt.classe, per: item.per });
                     }
                     planosSemAgendaList.push({ ...item, fam });
@@ -13389,7 +13366,7 @@
             addArrCheck(bloco.familias, arr => matchTextoFlexSolver(fam, arr) || arr.some(t => textoFull.includes(t.endsWith("s") && t.length > 4 ? t.slice(0, -1) : t)));
             addArrCheck(bloco.disciplinas, arr => matchTextoFlexSolver(disc, arr));
             addArrCheck(bloco.prioridades, arr => arr.includes(normKey(prio)));
-            addArrCheck(bloco.classesLinha, arr => arr.includes(normKey(idt.classe)));
+            addArrCheck(bloco.classesLinha, arr => arr.map(x => normKey(normalizarPrioridadePlano(x) || x)).includes(normKey(idt.classe)));
             addArrCheck(bloco.periodicidades, arr => matchTextoFlexSolver(per, arr));
             addArrCheck(bloco.termos, arr => arr.some(t => {
                 const sing = t.endsWith("s") && t.length > 4 ? t.slice(0, -1) : t;
@@ -13468,7 +13445,7 @@
                 if (idt.chaveMaquina) {
                     const mm = maquinasMap[w - 1];
                     mm.set(idt.chaveMaquina, (mm.get(idt.chaveMaquina) || 0) + 1);
-                    if (idt.classe === "A" && idt.parada) {
+                    if (idt.classe === "P1" && idt.parada) {
                         const ca = classAMap[w - 1];
                         ca.set(idt.chaveMaquina, (ca.get(idt.chaveMaquina) || 0) + 1);
                     }
@@ -13482,7 +13459,7 @@
                 minCarga[i] += Number(durMin) || 60;
                 if (idt?.chaveMaquina) {
                     maquinasMap[i].set(idt.chaveMaquina, (maquinasMap[i].get(idt.chaveMaquina) || 0) + 1);
-                    if (idt.classe === "A" && idt.parada) {
+                    if (idt.classe === "P1" && idt.parada) {
                         classAMap[i].set(idt.chaveMaquina, (classAMap[i].get(idt.chaveMaquina) || 0) + 1);
                     }
                 }
@@ -13496,7 +13473,7 @@
                     const curM = (maquinasMap[i].get(idt.chaveMaquina) || 0) - 1;
                     if (curM <= 0) maquinasMap[i].delete(idt.chaveMaquina);
                     else maquinasMap[i].set(idt.chaveMaquina, curM);
-                    if (idt.classe === "A" && idt.parada) {
+                    if (idt.classe === "P1" && idt.parada) {
                         const curA = (classAMap[i].get(idt.chaveMaquina) || 0) - 1;
                         if (curA <= 0) classAMap[i].delete(idt.chaveMaquina);
                         else classAMap[i].set(idt.chaveMaquina, curA);
@@ -13525,7 +13502,7 @@
                 semanaProibida = -1,
                 semanasExistentesIgnorar = null
             }) => {
-                const ehClasseAParada = Boolean(idt && idt.classe === "A" && idt.parada && idt.chaveMaquina);
+                const ehClasseAParada = Boolean(idt && idt.classe === "P1" && idt.parada && idt.chaveMaquina);
                 const semsDoPlano = getSemanasAtivasPlano(pid).filter(sw => sw !== semanasExistentesIgnorar);
 
                 const avaliar = (capLimite, permitirRelaxarCap) => {
@@ -13676,7 +13653,7 @@
                         const porMaq = new Map();
                         ordensVivas.forEach(e => {
                             if (e.excluida || e.semanaAtual !== w) return;
-                            if (e.idt.classe === "A" && e.idt.parada && e.idt.chaveMaquina) {
+                            if (e.idt.classe === "P1" && e.idt.parada && e.idt.chaveMaquina) {
                                 if (!porMaq.has(e.idt.chaveMaquina)) porMaq.set(e.idt.chaveMaquina, []);
                                 porMaq.get(e.idt.chaveMaquina).push(e);
                             }
@@ -13789,7 +13766,7 @@
                             // Evita juntar duas execuções do MESMO plano na mesma semana!
                             const semsMesmoPlano = getSemanasAtivasPlano(e.pid).filter(sw => sw !== e.semanaAtual);
                             if (semsMesmoPlano.includes(semAncora)) continue;
-                            if (separarClasseA && e.idt.classe === "A" && e.idt.parada) {
+                            if (separarClasseA && e.idt.classe === "P1" && e.idt.parada) {
                                 const ca = classAMap[semAncora - 1];
                                 if (ca.size > 0 && !ca.has(e.idt.chaveMaquina)) continue;
                             }
@@ -13823,7 +13800,7 @@
                     const candidatas = ordensVivas
                         .filter(e => !e.excluida && !e.lock && !e.reagendada && planoOuOrdemCasaFiltroSolver(e.ord, filtro, e.semanaAtual, ano))
                         .filter(e => !permSet.has(e.semanaAtual) || Boolean(restr.diaSemana || qtdDiasPedida || restr.forcarRedistribuicao))
-                        .sort((a, b) => (a.idt.classe === "A" ? 0 : 1) - (b.idt.classe === "A" ? 0 : 1) || a.semanaAtual - b.semanaAtual);
+                        .sort((a, b) => (a.idt.classe === "P1" ? 0 : 1) - (b.idt.classe === "P1" ? 0 : 1) || a.semanaAtual - b.semanaAtual);
 
                     for (const e of candidatas) {
                         if (movidas >= limite) break;
@@ -13882,7 +13859,7 @@
                         .sort((a, b) => {
                             const ia = getIdentidadeAtivoCeperaPlan(a);
                             const ib = getIdentidadeAtivoCeperaPlan(b);
-                            const rA = { A: 0, B: 1, C: 2, "": 3 };
+                            const rA = { P1: 0, P2: 1, P3: 2, P4: 3, "": 4 };
                             if (rA[ia.classe] !== rA[ib.classe]) return rA[ia.classe] - rA[ib.classe];
                             const pa = PRIORIDADES_PLANO[getPrioridadePlanoDoc(a, "P3")]?.order || 3;
                             const pb = PRIORIDADES_PLANO[getPrioridadePlanoDoc(b, "P3")]?.order || 3;
@@ -14013,7 +13990,7 @@
                     const mapM = new Map();
                     b.ordens.forEach(o => {
                         const idt = getIdentidadeAtivoCeperaPlan(o);
-                        if (idt.classe === "A" && idt.parada && idt.chaveMaquina) {
+                        if (idt.classe === "P1" && idt.parada && idt.chaveMaquina) {
                             mapM.set(idt.chaveMaquina, (mapM.get(idt.chaveMaquina) || 0) + 1);
                         }
                     });
@@ -14330,7 +14307,7 @@
                         stOrig.carga[idxOrig] = Math.max(0, stOrig.carga[idxOrig] - 1);
                         const ordObj = mapOrdemId.get(ac.ordemId);
                         const idt = ordObj ? getIdentidadeAtivoCeperaPlan(ordObj) : null;
-                        if (idt && idt.classe === "A" && idt.parada && idt.chaveMaquina) {
+                        if (idt && idt.classe === "P1" && idt.parada && idt.chaveMaquina) {
                             const mW = stOrig.classAMap[idxOrig];
                             const novoC = (mW.get(idt.chaveMaquina) || 0) - 1;
                             if (novoC <= 0) mW.delete(idt.chaveMaquina);
@@ -14351,7 +14328,7 @@
                 const st = getEstadoAno(ac.anoDestino);
                 const srcObj = ac.tipo === "REAGENDAR" ? mapOrdemId.get(ac.ordemId) : mapPlanoId.get(ac.planoId);
                 const idt = srcObj ? getIdentidadeAtivoCeperaPlan(srcObj) : null;
-                const ehClasseAParada = Boolean(idt && idt.classe === "A" && idt.parada && idt.chaveMaquina);
+                const ehClasseAParada = Boolean(idt && idt.classe === "P1" && idt.parada && idt.chaveMaquina);
 
                 const semAtual = Math.max(1, Math.min(st.diag.totalWeeks, Number(ac.semanaDestino) || 1));
                 const maqsAtual = st.classAMap[semAtual - 1];
@@ -14469,7 +14446,7 @@
             diagAntes.semanas.forEach((b, idx) => {
                 b.ordens.forEach(o => {
                     const idt = getIdentidadeAtivoCeperaPlan(o);
-                    if (idt.classe === "A" && idt.parada && idt.chaveMaquina) {
+                    if (idt.classe === "P1" && idt.parada && idt.chaveMaquina) {
                         const cur = classAPorSemana[idx].get(idt.chaveMaquina) || { rotulo: idt.rotuloMaquina, count: 0 };
                         cur.count++;
                         classAPorSemana[idx].set(idt.chaveMaquina, cur);
@@ -14483,7 +14460,7 @@
 
                 if ((ac.tipo === "REAGENDAR" || ac.tipo === "EXCLUIR") && ac.anoOrigem === ano && ac.semanaOrigem >= 1 && ac.semanaOrigem <= counts.length) {
                     counts[ac.semanaOrigem - 1] = Math.max(0, counts[ac.semanaOrigem - 1] - 1);
-                    if (idt && idt.classe === "A" && idt.parada && idt.chaveMaquina) {
+                    if (idt && idt.classe === "P1" && idt.parada && idt.chaveMaquina) {
                         const mapW = classAPorSemana[ac.semanaOrigem - 1];
                         const cur = mapW.get(idt.chaveMaquina);
                         if (cur) {
@@ -14494,7 +14471,7 @@
                 }
                 if (ac.tipo !== "EXCLUIR" && ac.anoDestino === ano && ac.semanaDestino >= 1 && ac.semanaDestino <= counts.length) {
                     counts[ac.semanaDestino - 1]++;
-                    if (idt && idt.classe === "A" && idt.parada && idt.chaveMaquina) {
+                    if (idt && idt.classe === "P1" && idt.parada && idt.chaveMaquina) {
                         const mapW = classAPorSemana[ac.semanaDestino - 1];
                         const cur = mapW.get(idt.chaveMaquina) || { rotulo: idt.rotuloMaquina, count: 0 };
                         cur.count++;
@@ -14559,7 +14536,7 @@
                 const setM = new Set();
                 b.ordens.forEach(o => {
                     const idt = getIdentidadeAtivoCeperaPlan(o);
-                    if (idt.classe === "A" && idt.parada && idt.chaveMaquina) setM.add(idt.chaveMaquina);
+                    if (idt.classe === "P1" && idt.parada && idt.chaveMaquina) setM.add(idt.chaveMaquina);
                 });
                 return setM;
             });
@@ -14568,7 +14545,7 @@
             const escolherMelhorSemana = (minW = semInicioDisp, maxW = diag.totalWeeks, preferirVazia = true, idtAtivo = null, semProibida = -1) => {
                 let melhor = -1;
                 let melhorScore = Infinity;
-                const ehClasseAParada = Boolean(idtAtivo && idtAtivo.classe === "A" && idtAtivo.parada && idtAtivo.chaveMaquina);
+                const ehClasseAParada = Boolean(idtAtivo && idtAtivo.classe === "P1" && idtAtivo.parada && idtAtivo.chaveMaquina);
                 for (let w = Math.max(1, minW); w <= Math.min(diag.totalWeeks, maxW); w++) {
                     if (w === semProibida || bloq.has(w)) continue;
                     const c = carga[w - 1];
@@ -14692,7 +14669,7 @@
                     b.ordens.forEach(o => {
                         if (excluidasSet.has(o.id)) return;
                         const idt = getIdentidadeAtivoCeperaPlan(o);
-                        if (idt.classe === "A" && idt.parada && idt.chaveMaquina) setM.add(idt.chaveMaquina);
+                        if (idt.classe === "P1" && idt.parada && idt.chaveMaquina) setM.add(idt.chaveMaquina);
                     });
                     return setM;
                 });
@@ -14707,7 +14684,7 @@
                     b.ordens.forEach(o => {
                         if (excluidasSet.has(o.id)) return;
                         const idt = getIdentidadeAtivoCeperaPlan(o);
-                        if (idt.classe === "A" && idt.parada && idt.chaveMaquina) {
+                        if (idt.classe === "P1" && idt.parada && idt.chaveMaquina) {
                             if (!porMaq.has(idt.chaveMaquina)) porMaq.set(idt.chaveMaquina, { idt, ordens: [] });
                             porMaq.get(idt.chaveMaquina).ordens.push(o);
                         }
@@ -14855,7 +14832,7 @@
                     const semAlvo = escolherMelhorSemana(semInicioDisp, diag.totalWeeks, true, idt);
                     if (semAlvo < 1) return;
                     carga[semAlvo - 1]++;
-                    if (idt.classe === "A" && idt.parada && idt.chaveMaquina) classASem[semAlvo - 1].add(idt.chaveMaquina);
+                    if (idt.classe === "P1" && idt.parada && idt.chaveMaquina) classASem[semAlvo - 1].add(idt.chaveMaquina);
                     acoes.push({
                         tipo: "AGENDAR",
                         planoId: p.id,
@@ -14894,7 +14871,7 @@
                         for (let w = semInicioDisp; w <= diag.totalWeeks; w++) {
                             if (w === b.semana || bloq.has(w)) continue;
                             if (carga[w - 1] >= diag.metaMax) continue;
-                            if (idt.classe === "A" && idt.parada && idt.chaveMaquina) {
+                            if (idt.classe === "P1" && idt.parada && idt.chaveMaquina) {
                                 const maqsA = classASem[w - 1];
                                 if (maqsA.size > 0 && !maqsA.has(idt.chaveMaquina)) continue;
                             }
@@ -14904,7 +14881,7 @@
                         if (melhor < 1) break;
                         carga[b.semana - 1]--;
                         carga[melhor - 1]++;
-                        if (idt.classe === "A" && idt.parada && idt.chaveMaquina) classASem[melhor - 1].add(idt.chaveMaquina);
+                        if (idt.classe === "P1" && idt.parada && idt.chaveMaquina) classASem[melhor - 1].add(idt.chaveMaquina);
                         excesso--;
                         acoes.push({
                             tipo: "REAGENDAR",
@@ -15100,7 +15077,7 @@ ESQUEMA EXATO DE CADA ITEM EM "operacoes_estrategicas":
       "familias": ["..."],
       "disciplinas": ["..."],
       "prioridades": ["P1", "P2"],
-      "classesLinha": ["A"],
+      "classesLinha": ["P1"],
       "periodicidades": ["Anual", "Semestral"],
       "codigos": ["PM-001"],
       "termos": ["serac"]
@@ -15555,7 +15532,7 @@ ${textoUsuario}`;
                         planoRevisao: p.revisao || "Rev. 01",
                         prioridade: getPrioridadePlanoDoc(p, "P3"),
                         criticidade: getPrioridadePlanoDoc(p, "P3"),
-                        criticidadeLinha: getClasseLinhaAtivo(p.setor, p.maquina).classe || normalizarCriticidade(p.criticidadeLinha),
+                        criticidadeLinha: getClasseLinhaAtivo(p.setor, p.maquina).classe || normalizarPrioridadePlano(p.criticidadeLinha),
                         periodicidade: p.periodicidade || "Mensal",
                         modoAgendamento: p.modoAgendamento || "fixo",
                         paradaNecessaria: p.paradaNecessaria || "sim",
@@ -15953,7 +15930,7 @@ ${textoUsuario}`;
                 titulo: "3. Máquinas/Linhas que NÃO podem parar juntas",
                 pergunta: "Existem linhas ou máquinas críticas que nunca podem ter preventiva agendada na mesma semana para não travar o faturamento?",
                 presets: [
-                    "Não agendar duas linhas de Criticidade A (L-A) na mesma semana",
+                    "Não agendar duas linhas P1 (críticas) na mesma semana",
                     "Envasadoras principais nunca podem parar na mesma semana",
                     "Separar preventivas de Utilidades (Caldeira/Compressor) das linhas de envase"
                 ],
