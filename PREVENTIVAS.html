@@ -2446,9 +2446,10 @@
                     </svg>
                 </div>
                 <div class="min-w-0">
-                    <div class="flex items-center gap-1.5">
+                    <div class="flex items-center gap-1.5 flex-wrap">
                         <h2 class="text-sm font-extrabold tracking-tight truncate">CEPERA PLAN</h2>
-                        <button type="button" id="ceperaPlanModelBadge" onclick="setCeperaPlanTab('config')" title="Modelo IA ativo (Clique para alterar em Config & IA)" class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/30 truncate max-w-[155px] cursor-pointer transition-colors">Gemini 4</button>
+                        <button type="button" id="ceperaPlanModelBadge" onclick="setCeperaPlanTab('config')" title="Modelo IA ativo (Clique para alterar em Config & IA)" class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/30 truncate max-w-[140px] cursor-pointer transition-colors">Eco Auto</button>
+                        <button type="button" id="ceperaPlanCostBadge" onclick="setCeperaPlanTab('config')" title="Custo estimado da API Gemini hoje (Clique para gerenciar em Config & IA)" class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-white/10 hover:bg-white/20 text-teal-100 border border-white/20 cursor-pointer transition-colors">Hoje: R$ 0,00</button>
                     </div>
                     <p id="ceperaPlanHeaderSub" class="text-[10px] font-semibold text-teal-200/90 truncate">Planejador Estratégico 52 Semanas • Admin Master</p>
                 </div>
@@ -11462,19 +11463,34 @@
         const refGeminiCofrePrev = doc(db, "pcm_config", "maestri_gemini_cofre");
         const refCeperaPlanCloud = doc(db, "pcm_config", "cepera_plan_memoria");
         const CEPERA_PLAN_MODELOS_FALLBACK = [
-            "gemini-4-hydrogen",
-            "gemini-4-neon",
+            "gemini-3.5-flash-lite",
             "gemini-3.8-flash",
-            "gemini-3.6-flash",
+            "gemini-3.1-flash-lite",
+            "gemini-4-hydrogen",
             "gemini-2.5-flash"
         ];
         const CEPERA_PLAN_MODELOS_OPCOES = [
-            { id: "auto", label: "Auto Inteligente (Gemini 4 Hydrogen → Neon → 3.8 Flash)" },
-            { id: "gemini-4-carbon", label: "Gemini 4 Carbon (Máxima Profundidade • Conta Paga)" },
-            { id: "gemini-4-neon", label: "Gemini 4 Neon (Frontier Rápido • Conta Paga)" },
-            { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen (Inteligente + Free Tier)" },
-            { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Thinking High)" }
+            { id: "auto", label: "Auto Econômico (3.5 Flash-Lite → 3.8 Flash • ~R$ 0,01/msg)" },
+            { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Mais Barato • $0.30/$2.50)" },
+            { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Equilibrado • $0.75/$3.75)" },
+            { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen (Avançado • $1.50/$7.50)" },
+            { id: "gemini-4-neon", label: "Gemini 4 Neon (⚠️ Alto Custo • $3.00/$15.00)" },
+            { id: "gemini-4-carbon", label: "Gemini 4 Carbon (⚠️ Muito Caro • $4.00/$20.00)" }
         ];
+        const CEPERA_PLAN_PRECOS_USD_1M = {
+            "gemini-2.5-flash-lite": { in: 0.10, out: 0.40 },
+            "gemini-3.1-flash-lite": { in: 0.25, out: 1.50 },
+            "gemini-3.5-flash-lite": { in: 0.30, out: 2.50 },
+            "gemini-2.5-flash": { in: 0.30, out: 2.50 },
+            "gemini-3.8-flash": { in: 0.75, out: 3.75 },
+            "gemini-3.6-flash": { in: 0.75, out: 3.75 },
+            "gemini-4-hydrogen": { in: 1.50, out: 7.50 },
+            "gemini-3.1-pro": { in: 2.00, out: 12.00 },
+            "gemini-4-neon": { in: 3.00, out: 15.00 },
+            "gemini-4-carbon": { in: 4.00, out: 20.00 },
+            "gemini-4-argon": { in: 4.00, out: 20.00 }
+        };
+        const CEPERA_PLAN_USD_TO_BRL = 5.80;
 
         let ceperaPlanGeminiNuvem = "";
         let ceperaPlanUltimoModeloOk = safeStorage.get("cepera_plan_gemini_modelo_ok") || "";
@@ -11505,8 +11521,9 @@
                 horaPadrao: "08:00",
                 semanasBloqueadas: [],
                 priorizarP1Auto: true,
+                modoEconomico: true,
                 modeloPreferido: "auto",
-                thinkingLevel: "high"
+                thinkingLevel: "low"
             },
             memorias: [],
             entrevista: {
@@ -11549,11 +11566,68 @@
             return ceperaPlanState.config.priorizarP1Auto !== false;
         }
 
+        function isCeperaPlanModoEconomico() {
+            return ceperaPlanState.config.modoEconomico !== false;
+        }
+
         function getDiaPadraoCeperaPlan() {
             const raw = ceperaPlanState.config.diaPadrao;
             if (raw === 0 || raw === "0" || raw === null || raw === false) return 0;
             const n = Number(raw);
             return (Number.isFinite(n) && n >= 1 && n <= 7) ? n : 6;
+        }
+
+        function calcularCustoGeminiCeperaPlan(modelo, usageMeta = null) {
+            if (!usageMeta) return null;
+            const inTok = Number(usageMeta.promptTokenCount || 0);
+            const candTok = Number(usageMeta.candidatesTokenCount || 0);
+            const thinkTok = Number(usageMeta.thoughtsTokenCount || 0);
+            const outTok = candTok + thinkTok;
+            const mKey = String(modelo || "").toLowerCase();
+            let preco = CEPERA_PLAN_PRECOS_USD_1M[mKey];
+            if (!preco) {
+                const matchK = Object.keys(CEPERA_PLAN_PRECOS_USD_1M).find(k => mKey.includes(k));
+                preco = matchK ? CEPERA_PLAN_PRECOS_USD_1M[matchK] : { in: 0.75, out: 3.75 };
+            }
+            const usd = ((inTok * preco.in) + (outTok * preco.out)) / 1000000;
+            const brl = usd * CEPERA_PLAN_USD_TO_BRL;
+            return { inTok, candTok, thinkTok, outTok, usd, brl };
+        }
+
+        function getUsoDiarioCeperaPlan() {
+            const hoje = getHojeStr();
+            try {
+                const raw = safeStorage.get("cepera_plan_uso_diario");
+                if (raw) {
+                    const obj = JSON.parse(raw);
+                    if (obj && obj.data === hoje) return obj;
+                }
+            } catch (_) {}
+            return { data: hoje, msgs: 0, inTok: 0, outTok: 0, usd: 0, brl: 0 };
+        }
+
+        function registrarUsoDiarioCeperaPlan(custoInfo) {
+            if (!custoInfo) return getUsoDiarioCeperaPlan();
+            const cur = getUsoDiarioCeperaPlan();
+            cur.msgs = (cur.msgs || 0) + 1;
+            cur.inTok = (cur.inTok || 0) + (custoInfo.inTok || 0);
+            cur.outTok = (cur.outTok || 0) + (custoInfo.outTok || 0);
+            cur.usd = (cur.usd || 0) + (custoInfo.usd || 0);
+            cur.brl = (cur.brl || 0) + (custoInfo.brl || 0);
+            try { safeStorage.set("cepera_plan_uso_diario", JSON.stringify(cur)); } catch (_) {}
+            return cur;
+        }
+
+        function formatarBrlCurtoCeperaPlan(v) {
+            const n = Number(v) || 0;
+            if (n > 0 && n < 0.01) return "R$ <0,01";
+            return `R$ ${n.toFixed(2).replace(".", ",")}`;
+        }
+
+        function formatarTokCurtoCeperaPlan(n) {
+            const v = Number(n) || 0;
+            if (v >= 1000) return `${(v / 1000).toFixed(1).replace(".", ",")}k`;
+            return String(v);
         }
 
         function calcularDiagnostico52Semanas(anoBase, opts = {}) {
@@ -12432,11 +12506,26 @@
             const mBadge = document.getElementById("ceperaPlanModelBadge");
             if (mBadge) {
                 const pref = String(ceperaPlanState.config?.modeloPreferido || "auto");
-                const lblModelo = ceperaPlanUltimoModeloOk || (pref !== "auto" ? pref : "Gemini 4 Auto");
-                mBadge.innerText = temChave ? lblModelo : "Motor Local";
-                mBadge.className = temChave
-                    ? "px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/30 truncate max-w-[155px] cursor-pointer transition-colors"
-                    : "px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 border border-amber-400/40 truncate max-w-[155px] cursor-pointer transition-colors";
+                const isEco = isCeperaPlanModoEconomico();
+                const isCaro = /carbon|neon/i.test(pref);
+                const lblModelo = pref !== "auto"
+                    ? pref
+                    : (ceperaPlanUltimoModeloOk || (isEco ? "Eco Auto" : "Flash Auto"));
+                mBadge.innerText = temChave ? (isEco && !isCaro ? `Eco • ${lblModelo}` : lblModelo) : "Motor Local";
+                mBadge.className = !temChave
+                    ? "px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 border border-amber-400/40 truncate max-w-[155px] cursor-pointer transition-colors"
+                    : (isCaro
+                        ? "px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-rose-500/30 hover:bg-rose-500/45 text-rose-100 border border-rose-300/50 truncate max-w-[155px] cursor-pointer transition-colors"
+                        : "px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/30 truncate max-w-[155px] cursor-pointer transition-colors");
+            }
+            const cBadge = document.getElementById("ceperaPlanCostBadge");
+            if (cBadge) {
+                const uso = getUsoDiarioCeperaPlan();
+                cBadge.innerText = `Hoje: ${formatarBrlCurtoCeperaPlan(uso.brl)}`;
+                cBadge.title = `Uso hoje (${uso.msgs} chamada(s)): ${formatarTokCurtoCeperaPlan(uso.inTok)} in / ${formatarTokCurtoCeperaPlan(uso.outTok)} out • ~US$ ${uso.usd.toFixed(3)} • Clique para gerenciar`;
+                cBadge.className = uso.brl >= 5
+                    ? "px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-500/30 hover:bg-amber-500/45 text-amber-100 border border-amber-300/50 cursor-pointer transition-colors"
+                    : "px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-white/10 hover:bg-white/20 text-teal-100 border border-white/20 cursor-pointer transition-colors";
             }
 
             // Balão proativo inteligente (prioriza risco produtivo de Colisão Classe A!)
@@ -12935,7 +13024,7 @@
 
         function modeloUsaApiGeminiNova(modelo) {
             const m = String(modelo || "").toLowerCase();
-            return /^gemini-(?:4|3\.[6-9]|3\.\d{2})/.test(m);
+            return /^gemini-(?:4|3\.\d+)/.test(m);
         }
 
         function montarCandidatosModeloCeperaPlan() {
@@ -12943,8 +13032,6 @@
             if (pref && pref !== "auto") {
                 return [...new Set([pref, ...CEPERA_PLAN_MODELOS_FALLBACK])];
             }
-            // No modo Auto, tenta sempre na ordem de maior inteligência (Gemini 4 -> 3.8 Flash -> 3.6 -> 2.5)
-            // para NUNCA ficar preso em um fallback fraco de uma queda temporária anterior!
             return [...CEPERA_PLAN_MODELOS_FALLBACK];
         }
 
@@ -12955,15 +13042,23 @@
             let ultimoErro = "Falha ao consultar Gemini.";
             let tentouDesc = false;
 
-            const thinkingPref = String(opts.thinkingLevel || ceperaPlanState.config?.thinkingLevel || "high").toLowerCase();
-            const thinkingValido = ["low", "medium", "high"].includes(thinkingPref) ? thinkingPref : "high";
+            const isEco = isCeperaPlanModoEconomico();
+            let thinkingPref = String(opts.thinkingLevel || ceperaPlanState.config?.thinkingLevel || "low").toLowerCase();
+            if (isEco && !opts.thinkingLevel && (thinkingPref === "high" || thinkingPref === "medium")) {
+                thinkingPref = "low";
+            }
+            const thinkingValido = ["minimal", "low", "medium", "high"].includes(thinkingPref) ? thinkingPref : "low";
 
             for (let idx = 0; idx < candidatos.length; idx++) {
                 const modelo = candidatos[idx];
                 const isNovaApi = modeloUsaApiGeminiNova(modelo);
                 const isCarbon = /gemini-4-carbon/i.test(modelo);
-                let maxTokAtual = opts.maxOutputTokens ? Number(opts.maxOutputTokens) : 32768;
+                const isFlashLite = /flash-lite/i.test(modelo);
+                let maxTokAtual = opts.maxOutputTokens ? Number(opts.maxOutputTokens) : (isEco ? 4096 : 16384);
                 let usarThinking = isNovaApi;
+                let lvlAtual = (thinkingValido === "minimal" && !isFlashLite)
+                    ? "low"
+                    : ((isCarbon && thinkingValido === "high" && !opts.thinkingLevel) ? "medium" : thinkingValido);
                 let usarMime = opts.jsonMode !== false;
 
                 for (let tentativa = 0; tentativa < 4; tentativa++) {
@@ -12973,8 +13068,7 @@
                         genCfg.temperature = typeof opts.temperature === "number" ? opts.temperature : 0.2;
                     }
                     if (usarThinking) {
-                        const lvl = (isCarbon && thinkingValido === "high" && !opts.thinkingLevel) ? "medium" : thinkingValido;
-                        genCfg.thinkingConfig = { thinkingLevel: lvl };
+                        genCfg.thinkingConfig = { thinkingLevel: lvlAtual };
                     }
                     if (maxTokAtual) genCfg.maxOutputTokens = maxTokAtual;
                     if (usarMime) genCfg.responseMimeType = "application/json";
@@ -13009,9 +13103,13 @@
                             || (cand?.content?.parts || []).map(p => p?.text || "").join("");
                         const finishReason = String(cand?.finishReason || "");
                         if (outTxt) {
+                            const usage = calcularCustoGeminiCeperaPlan(modelo, payload?.usageMetadata);
+                            if (usage && !opts.ignorarContagemUso) {
+                                registrarUsoDiarioCeperaPlan(usage);
+                            }
                             ceperaPlanUltimoModeloOk = modelo;
                             safeStorage.set("cepera_plan_gemini_modelo_ok", modelo);
-                            return { ok: true, model: modelo, text: outTxt, finishReason };
+                            return { ok: true, model: modelo, text: outTxt, finishReason, usage };
                         }
                         ultimoErro = `[${modelo}] Resposta vazia.`;
                         break;
@@ -13027,11 +13125,15 @@
                         break;
                     }
                     if (resp.status === 400 && usarThinking && /thinking/i.test(apiMsg)) {
-                        usarThinking = false;
+                        if (lvlAtual === "minimal") {
+                            lvlAtual = "low";
+                        } else {
+                            usarThinking = false;
+                        }
                         continue;
                     }
-                    if (resp.status === 400 && maxTokAtual > 8192 && /max[_\s]?output[_\s]?tokens|token|limit|exceed/i.test(apiMsg)) {
-                        maxTokAtual = 8192;
+                    if (resp.status === 400 && maxTokAtual > 4096 && /max[_\s]?output[_\s]?tokens|token|limit|exceed/i.test(apiMsg)) {
+                        maxTokAtual = 4096;
                         continue;
                     }
                     if (resp.status === 400 && usarMime && /mime|json|schema/i.test(apiMsg)) {
@@ -13041,8 +13143,7 @@
                     if (resp.status === 404 && !tentouDesc && idx >= candidatos.length - 2) {
                         tentouDesc = true;
                         const ativos = await descobrirModelosGeminiPrev(apiKey);
-                        // Prioriza modelos gemini-4 / gemini-3 / pro / flash descobertos (evita lite/embedding/tts/image)
-                        const bons = ativos.filter(m => /gemini-(?:4|3|2\.5)/i.test(m) && !/lite|embedding|tts|image|audio|transcribe|vision/i.test(m));
+                        const bons = ativos.filter(m => /gemini-(?:3\.5-flash-lite|3\.8-flash|3\.1-flash-lite|4-hydrogen|2\.5-flash)/i.test(m) && !/embedding|tts|image|audio|transcribe|vision/i.test(m));
                         bons.filter(m => !candidatos.includes(m)).forEach(m => candidatos.push(m));
                     }
                     ultimoErro = `[${modelo} • HTTP ${resp.status}] ${apiMsg}`;
@@ -13071,7 +13172,7 @@
             return p.maquina ? `Outro (${p.maquina})` : "Outros Equipamentos";
         }
 
-        function montarContextoCalendarioCeperaPlan(ano) {
+        function montarContextoCalendarioCeperaPlan(ano, textoUsuario = "") {
             const diag = calcularDiagnostico52Semanas(ano);
             const auditSenior = auditarArvoreERiscosSeniorPCM(ano, diag);
             const curIso = getIsoWeekInfo(new Date());
@@ -13105,6 +13206,7 @@
             const semAgendaPorDisc = {};
             const criticosSemAgenda = [];
             const ciclosIncompletos = [];
+            const resumoMaquinasMap = new Map();
 
             const ciclosEsperadosAno = {
                 "Semestral": 2,
@@ -13134,7 +13236,20 @@
                     durMin: Number(p.duracaoEstimadaMin) || 60
                 };
 
+                const mkKey = `${item.setor || "—"}||${item.maq || item.eq || "Geral"}`;
+                if (!resumoMaquinasMap.has(mkKey)) {
+                    resumoMaquinasMap.set(mkKey, {
+                        m: item.maq || item.eq || "Geral",
+                        s: item.setor || "",
+                        c: idt.classe || "",
+                        sa: 0,
+                        ag: 0,
+                        wSet: new Set()
+                    });
+                }
+                const rm = resumoMaquinasMap.get(mkKey);
                 if (!ords.length) {
+                    rm.sa++;
                     const fam = classificarFamiliaEquipamentoCeperaPlan(p);
                     semAgendaPorFamilia[fam] = (semAgendaPorFamilia[fam] || 0) + 1;
                     const stNome = p.setor || "Sem Setor";
@@ -13146,6 +13261,8 @@
                     }
                     planosSemAgendaList.push({ ...item, fam });
                 } else {
+                    rm.ag++;
+                    ords.forEach(o => rm.wSet.add(o.s));
                     const esperado = ciclosEsperadosAno[item.per] || 0;
                     if (esperado >= 2 && ords.length < esperado) {
                         ciclosIncompletos.push({
@@ -13196,7 +13313,6 @@
             const s1Pct = Math.round((diag.porSemestre.s1.ordens / totalSem) * 100);
             const s2Pct = 100 - s1Pct;
 
-            const avulsas = (ordensPorPlano.get("__avulsa__") || []).slice(0, 60);
             const { grupos: gruposMesesIso } = agruparSemanasPorMes52(ano, Array.from({ length: diag.totalWeeks }, (_, i) => i + 1));
             const mapaMesesIso = gruposMesesIso.map(g => ({
                 mes: g.mes,
@@ -13211,6 +13327,107 @@
                 periodicidades: [...new Set(planosTodos.map(p => String(p.periodicidade || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"))
             };
 
+            const isEco = isCeperaPlanModoEconomico();
+            if (isEco) {
+                // MODO ULTRA-ECONÔMICO (-95% tokens de entrada): envia resumo estruturado + catálogo de filtros para o Solver
+                // e injeta cirurgicamente apenas planos/ordens citados explicitamente na mensagem do gestor!
+                const resumoMaquinas = [...resumoMaquinasMap.values()]
+                    .map(r => ({
+                        m: r.m,
+                        s: r.s || undefined,
+                        c: r.c || undefined,
+                        sa: r.sa || undefined,
+                        ag: r.ag || undefined,
+                        w: r.wSet.size ? [...r.wSet].sort((a, b) => a - b) : undefined
+                    }))
+                    .sort((a, b) => ((b.sa || 0) + (b.ag || 0)) - ((a.sa || 0) + (a.ag || 0)))
+                    .slice(0, 140);
+
+                // Injeção cirúrgica sob demanda: detecta códigos de plano ou 1–3 máquinas citadas explicitamente
+                const txtNorm = normKey(textoUsuario || "");
+                const codigosCitados = [...new Set((String(textoUsuario || "").match(/\b[A-Za-z]{2,5}[-_ ]?\d{1,5}\b/g) || []).map(c => normKey(c)))];
+                const maqsCitadas = txtNorm
+                    ? catalogoFiltros.maquinas.filter(mq => mq.length >= 3 && txtNorm.includes(normKey(mq))).slice(0, 3)
+                    : [];
+                const alvosCitados = [];
+                if (codigosCitados.length || maqsCitadas.length) {
+                    const todosPlanosCtx = [...planosSemAgendaList, ...planosAgendadosList];
+                    for (const it of todosPlanosCtx) {
+                        if (alvosCitados.length >= 25) break;
+                        const cNorm = normKey(it.cod || "");
+                        const bateCod = codigosCitados.length && cNorm && codigosCitados.some(cc => cNorm === cc || cNorm.includes(cc));
+                        const bateMaq = maqsCitadas.length && maqsCitadas.some(mq => normKey(it.maq) === normKey(mq));
+                        if (bateCod || bateMaq) {
+                            alvosCitados.push({
+                                id: it.id,
+                                cod: it.cod,
+                                tit: it.tit.slice(0, 65),
+                                maq: it.maq,
+                                per: it.per,
+                                prio: it.prio,
+                                ords: (it.ordens || []).map(o => ({ oid: o.oid, s: o.s, lock: o.lock || undefined }))
+                            });
+                        }
+                    }
+                }
+
+                return {
+                    ano,
+                    hoje: hojeStr,
+                    semana_atual: curIso.isoYear === ano ? curIso.week : 1,
+                    total_semanas: diag.totalWeeks,
+                    config: {
+                        usarMetasSemanais: isCeperaPlanMetasAtivas(),
+                        metaMinSemanal: ceperaPlanState.config.metaMinSemanal,
+                        metaMaxSemanal: ceperaPlanState.config.metaMaxSemanal,
+                        diaPadrao: getDiaPadraoCeperaPlan(),
+                        priorizarP1Auto: isCeperaPlanPriorizarP1Ativo(),
+                        semanasBloqueadas: ceperaPlanState.config.semanasBloqueadas || []
+                    },
+                    mapa_meses_iso: mapaMesesIso,
+                    catalogo_filtros: catalogoFiltros,
+                    metricas: {
+                        equilibrio_pct: diag.indiceEquilibrio,
+                        colisoes_p1: auditSenior.colisoesClasseA.length,
+                        planos_excesso_duplicata: (auditSenior.excessoPeriodicidade || []).length,
+                        total_planos_ativos: planosTodos.length,
+                        planos_com_agenda: planosAgendadosList.length,
+                        planos_sem_agenda: planosSemAgendaList.length,
+                        total_ordens_ano: diag.totalOrdensAno,
+                        total_horas_ano: diag.totalHorasAno,
+                        media_semanal: diag.mediaSemanal,
+                        pico_semanal: diag.picoSemanal,
+                        s1: { ordens: diag.porSemestre.s1.ordens, pct: s1Pct, vazias: diag.porSemestre.s1.vazias },
+                        s2: { ordens: diag.porSemestre.s2.ordens, pct: s2Pct, vazias: diag.porSemestre.s2.vazias }
+                    },
+                    pares_irmaos_criticos: auditSenior.paresIrmaosCriticos.slice(0, 15),
+                    auditoria_senior_pcm: {
+                        colisoes_parada_p1: auditSenior.colisoesClasseA.slice(0, 12).map(c => ({ s: c.semana, maqs: c.maquinasClasseA })),
+                        excesso_duplicatas: (auditSenior.excessoPeriodicidade || []).slice(0, 12).map(x => ({ cod: x.codigo, maq: x.maquina, per: x.per, qtd: x.qtd, max: x.maxAno })),
+                        oee_agrupar: auditSenior.oportunidadesAgrupamentoOee.slice(0, 10)
+                    },
+                    sem_agenda_analise: {
+                        total: planosSemAgendaList.length,
+                        por_familia: Object.entries(semAgendaPorFamilia).sort((a, b) => b[1] - a[1]).map(([f, q]) => ({ f, q })),
+                        por_setor: Object.entries(semAgendaPorSetor).sort((a, b) => b[1] - a[1]).map(([s, q]) => ({ s, q })),
+                        por_prioridade: semAgendaPorPrio,
+                        por_disciplina: semAgendaPorDisc
+                    },
+                    semanas_vazias: diag.semanasVazias.map(w => w.semana),
+                    semanas_sobrecarga: diag.semanasSobrecarga.map(w => ({ s: w.semana, q: w.qtd })),
+                    mapa_semanas: diag.semanas.map(w => {
+                        const o = { s: w.semana, q: w.qtd, h: w.horas };
+                        if (auditSenior.semanasColisaoSet.has(w.semana)) o.cA = 1;
+                        if (w.bloqueada) o.bl = 1;
+                        return o;
+                    }),
+                    resumo_maquinas: resumoMaquinas,
+                    memorias_permanentes: ceperaPlanState.memorias.filter(m => m.ativo !== false).map(m => `[${m.categoria}] ${m.texto}`),
+                    ...(alvosCitados.length ? { alvos_citados: alvosCitados } : {})
+                };
+            }
+
+            const avulsas = (ordensPorPlano.get("__avulsa__") || []).slice(0, 30);
             return {
                 ano,
                 hoje: hojeStr,
@@ -13237,7 +13454,7 @@
                 pares_irmaos_criticos: auditSenior.paresIrmaosCriticos,
                 auditoria_senior_pcm: {
                     colisoes_parada_classe_a: auditSenior.colisoesClasseA,
-                    excesso_periodicidade_e_duplicatas: (auditSenior.excessoPeriodicidade || []).slice(0, 60),
+                    excesso_periodicidade_e_duplicatas: (auditSenior.excessoPeriodicidade || []).slice(0, 30),
                     oportunidades_agrupamento_parada_oee: auditSenior.oportunidadesAgrupamentoOee,
                     ativos_criticos_arvore_descobertos: auditSenior.ativosCriticosDescobertos,
                     espacamento_irregular_ciclos: auditSenior.espacamentoIrregular,
@@ -13249,12 +13466,12 @@
                     por_setor: Object.entries(semAgendaPorSetor).sort((a, b) => b[1] - a[1]).map(([setor, qtd]) => ({ setor, qtd })),
                     por_prioridade: semAgendaPorPrio,
                     por_disciplina: semAgendaPorDisc,
-                    criticos_p1_p2_ou_classe_a: criticosSemAgenda.slice(0, 25)
+                    criticos_p1_p2_ou_classe_a: criticosSemAgenda.slice(0, 20)
                 },
                 achados_proativos_calendario: {
                     blocos_vazios_consecutivos: blocosVazios.slice(0, 10),
-                    concentracoes_setor_ou_disciplina: concentracoes.slice(0, 12),
-                    ciclos_periodicos_incompletos: ciclosIncompletos.slice(0, 20),
+                    concentracoes_setor_ou_disciplina: concentracoes.slice(0, 10),
+                    ciclos_periodicos_incompletos: ciclosIncompletos.slice(0, 15),
                     semanas_sobrecarga: diag.semanasSobrecarga.map(w => ({ s: w.semana, qtd: w.qtd, h: w.horas }))
                 },
                 semanas_vazias: diag.semanasVazias.map(w => w.semana),
@@ -13265,12 +13482,11 @@
                     qtd: w.qtd,
                     h: w.horas,
                     colA: auditSenior.semanasColisaoSet.has(w.semana) || undefined,
-                    bloq: w.bloqueada || undefined,
-                    disc: w.porDisciplina
+                    bloq: w.bloqueada || undefined
                 })),
                 memorias_permanentes: ceperaPlanState.memorias.filter(m => m.ativo !== false).map(m => `[${m.categoria}] ${m.texto}`),
-                planos_sem_agenda: planosSemAgendaList.slice(0, 250),
-                planos_agendados: planosAgendadosList.slice(0, 400),
+                planos_sem_agenda: planosSemAgendaList.slice(0, 120),
+                planos_agendados: planosAgendadosList.slice(0, 180),
                 ordens_avulsas: avulsas
             };
         }
@@ -14996,10 +15212,15 @@
             const ano = ceperaPlanAno || sem52Ano;
             const metasAtivas = isCeperaPlanMetasAtivas();
             const prioP1 = isCeperaPlanPriorizarP1Ativo();
+            const isEco = isCeperaPlanModoEconomico();
+            if (isEco && (tipo === "colisoes_a" || tipo === "preencher_lacunas" || tipo === "aliviar_picos")) {
+                executarFallbackLocalCeperaPlan(tipo);
+                return;
+            }
             if (tipo === "consultoria" || tipo === "diagnostico") {
                 enviarMensagemCeperaPlan(`Atue como Planejador Sênior de Confiabilidade e PCM e faça uma auditoria profunda em ${ano} cruzando a Árvore de Ativos completa: aponte colisões de parada entre ativos P1 e linhas irmãs (ex.: máquinas paralelas na mesma semana), planos com datas duplicadas ou acima da periodicidade, oportunidades de agrupar paradas na mesma máquina para ganhar OEE, ativos sem cobertura, e recomende os 3 movimentos estratégicos de maior impacto.`);
             } else if (tipo === "colisoes_a") {
-                enviarMensagemCeperaPlan(`Audite na Árvore de Ativos todas as colisões P1 de ${ano} (auditoria_senior_pcm.colisoes_parada_classe_a) e monte um plano EXCLUSIVO DE REAGENDAMENTO usando SOMENTE ações tipo "R" com os oid REAIS das ordens já agendadas (PROIBIDO criar novas ordens tipo "A"!) para separar as máquinas conflitantes em semanas limpas sem alterar ordens concluídas ou em andamento.`, { fallbackLocal: "colisoes_a", somenteReagendar: true });
+                enviarMensagemCeperaPlan(`Audite na Árvore de Ativos todas as colisões P1 de ${ano} (auditoria_senior_pcm.colisoes_parada_p1) e monte um plano EXCLUSIVO DE REAGENDAMENTO usando SEPARAR_COLISOES_A para separar as máquinas conflitantes em semanas limpas sem alterar ordens concluídas ou em andamento.`, { fallbackLocal: "colisoes_a", somenteReagendar: true });
             } else if (tipo === "o_que_falta") {
                 enviarMensagemCeperaPlan(`Me mostra com números exatos o que ainda está sem agenda em ${ano}, separado por família/equipamento, setor e prioridade da linha (P1/P2/P3/P4) — e me diz o que um Planejador Sênior atacaria primeiro.`);
             } else if (tipo === "preencher_lacunas") {
@@ -15007,9 +15228,9 @@
                 if (prioP1) trechos.push("a separação de linhas P1/irmãs");
                 trechos.push("a cota anual de cada periodicidade", "a memória permanente");
                 if (metasAtivas) trechos.push(`a meta de ${ceperaPlanState.config.metaMinSemanal} a ${ceperaPlanState.config.metaMaxSemanal} preventivas por semana`);
-                enviarMensagemCeperaPlan(`Monte uma proposta distribuindo SOMENTE os planos de planos_sem_agenda elegíveis nas semanas vazias e ociosas de ${ano}, respeitando ${trechos.join(", ")}.`, { fallbackLocal: "preencher_lacunas" });
+                enviarMensagemCeperaPlan(`Monte uma proposta distribuindo SOMENTE os planos sem agenda elegíveis nas semanas vazias e ociosas de ${ano}, respeitando ${trechos.join(", ")}.`, { fallbackLocal: "preencher_lacunas" });
             } else if (tipo === "aliviar_picos") {
-                enviarMensagemCeperaPlan(`Alivie todas as semanas sobrecarregadas de ${ano} (acima de ${ceperaPlanState.config.metaMaxSemanal} preventivas/semana), usando EXCLUSIVAMENTE REAGENDAMENTO ("R" com oid real — sem criar ordens novas) para mover ordens programadas para semanas próximas com folga${prioP1 ? " sem gerar colisão de ativos P1" : ""} e sem mexer em concluídas ou em andamento.`, { fallbackLocal: "aliviar_picos", somenteReagendar: true });
+                enviarMensagemCeperaPlan(`Alivie todas as semanas sobrecarregadas de ${ano} (acima de ${ceperaPlanState.config.metaMaxSemanal} preventivas/semana), usando EXCLUSIVAMENTE REAGENDAMENTO (ALIVIAR_PICOS — sem criar ordens novas) para mover ordens programadas para semanas próximas com folga${prioP1 ? " sem gerar colisão de ativos P1" : ""} e sem mexer em concluídas ou em andamento.`, { fallbackLocal: "aliviar_picos", somenteReagendar: true });
             }
         };
 
@@ -15020,6 +15241,7 @@
                 id: `m_${Date.now()}_ai`,
                 role: "assistant",
                 texto: res.resposta,
+                modelo: "Motor Local (R$ 0,00)",
                 ts: new Date().toISOString(),
                 sugestoes: res.sugestoes || [],
                 proposta: res.proposta || null,
@@ -15076,6 +15298,7 @@
                     id: `m_${Date.now()}_ai`,
                     role: "assistant",
                     texto: `Para conversas consultivas e comandos personalizados como esse, conecte sua **Chave API Gemini** na aba **Config & IA** (é a mesma chave do MAESTRI-PCM — ao salvar em um, sincroniza automaticamente nos dois!).\n\nEnquanto isso, já posso rodar otimizações pelo **Motor Local** com 1 clique ou mostrar seu diagnóstico atual:\n\n${diagRes.resposta}`,
+                    modelo: "Motor Local (R$ 0,00)",
                     ts: new Date().toISOString(),
                     sugestoes: ["Abrir Config & IA"],
                     fallbackButtons: [
@@ -15100,15 +15323,18 @@
             if (sendBtn) sendBtn.disabled = true;
 
             try {
-                const contexto = montarContextoCalendarioCeperaPlan(ano);
+                const isEco = isCeperaPlanModoEconomico();
+                const contexto = montarContextoCalendarioCeperaPlan(ano, textoUsuario);
                 const ehPergunta = mensagemParecePerguntaOuConsulta(textoUsuario);
                 const somenteReagendar = intencaoSomenteReagendarCeperaPlan(textoUsuario, opts);
                 const metasAtivasPrompt = isCeperaPlanMetasAtivas();
                 const prioP1AtivaPrompt = isCeperaPlanPriorizarP1Ativo();
                 const diaPadraoPrompt = getDiaPadraoCeperaPlan();
-                const ultimasMsgs = ceperaPlanState.historico.slice(-13, -1).map(m => {
+                const maxHist = isEco ? 7 : 13;
+                const maxCharsMsg = isEco ? 280 : 600;
+                const ultimasMsgs = ceperaPlanState.historico.slice(-maxHist, -1).map(m => {
                     const extraProp = m.proposta ? ` [Proposta "${m.proposta.titulo}": ${m.proposta.acoes?.length || 0} ações — ${m.proposta.aplicada ? "APLICADA" : "não aplicada"}]` : "";
-                    return `${m.role === "user" ? "GESTOR" : "CEPERA PLAN"}: ${String(m.texto || "").slice(0, 720)}${extraProp}`;
+                    return `${m.role === "user" ? "GESTOR" : "CEPERA PLAN"}: ${String(m.texto || "").slice(0, maxCharsMsg)}${extraProp}`;
                 }).join("\n");
 
                 const blocoParametrosAtivos = [
@@ -15218,10 +15444,11 @@ ${JSON.stringify(contexto)}
 MENSAGEM DO GESTOR AGORA${ehPergunta ? " (PERGUNTA/CONSULTA — responda com precisão exata sem gerar operacoes_estrategicas nem plano_acao!)" : ""}${somenteReagendar ? " (MODO REAGENDAMENTO/FAXINA — use REAGENDAR_FILTRO / SEPARAR_COLISOES_A / ALIVIAR_PICOS / AGRUPAR_MAQUINA / LIMPAR_DUPLICATAS / EXCLUIR_FILTRO; NÃO crie novas ordens AGENDAR!)" : ""}:
 ${textoUsuario}`;
 
-                const { text, model, finishReason } = await chamarGeminiCeperaPlan(apiKey, promptSistema, {
+                const { text, model, finishReason, usage } = await chamarGeminiCeperaPlan(apiKey, promptSistema, {
                     temperature: 0.15,
                     jsonMode: true,
-                    maxOutputTokens: 32768
+                    maxOutputTokens: isEco ? 4096 : 16384,
+                    ...(isEco && ehPergunta ? { thinkingLevel: "minimal" } : {})
                 });
 
                 const parsed = extrairJsonObjetoCeperaPlan(text);
@@ -15352,6 +15579,7 @@ ${textoUsuario}`;
                     role: "assistant",
                     texto: respostaTxt,
                     modelo: model,
+                    usage: usage ? { inTok: usage.inTok, outTok: usage.outTok, brl: Number((usage.brl || 0).toFixed(4)) } : null,
                     ts: new Date().toISOString(),
                     sugestoes,
                     fallbackButtons,
@@ -15944,7 +16172,7 @@ ${textoUsuario}`;
                         <div class="stria-msg-ai px-3.5 py-2.5 max-w-[95%] w-full text-[11.5px] font-medium leading-relaxed">
                             <div class="flex items-center justify-between gap-2 mb-1">
                                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">CEPERA PLAN</span>
-                                ${m.modelo ? `<span class="text-[9px] font-bold text-slate-400">${escapeHtml(m.modelo)}</span>` : ""}
+                                <span class="text-[9px] font-bold text-slate-400 truncate">${escapeHtml(m.modelo || "")}${m.usage ? ` • ${formatarTokCurtoCeperaPlan(m.usage.inTok)}/${formatarTokCurtoCeperaPlan(m.usage.outTok)} tok • ~${formatarBrlCurtoCeperaPlan(m.usage.brl)}` : ""}</span>
                             </div>
                             ${raciocinioHtml}
                             <div>${formatarTextoMarkdownCeperaPlan(m.texto)}</div>
@@ -16237,7 +16465,10 @@ ${textoUsuario}`;
             const chave = getChaveGeminiAtivaCeperaPlan();
             const bloqTxt = (cfg.semanasBloqueadas || []).join(", ");
             const modPref = String(cfg.modeloPreferido || "auto");
-            const thinkPref = String(cfg.thinkingLevel || "high");
+            const thinkPref = String(cfg.thinkingLevel || "low");
+            const isEco = isCeperaPlanModoEconomico();
+            const isModeloCaro = /carbon|neon/i.test(modPref);
+            const usoHoje = getUsoDiarioCeperaPlan();
             const usarMetas = isCeperaPlanMetasAtivas();
             const prioP1 = isCeperaPlanPriorizarP1Ativo();
             const diaCfg = getDiaPadraoCeperaPlan();
@@ -16245,11 +16476,35 @@ ${textoUsuario}`;
 
             box.innerHTML = `
                 <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
-                    <div>
-                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">Cérebro IA • Gemini 4 + Solver Matemático</div>
-                        <div class="text-xs font-extrabold text-slate-900 mt-0.5">${chave ? `Conectada (${chave.slice(0, 6)}...${chave.slice(-3)}) • Modelo atual: ${escapeHtml(ceperaPlanUltimoModeloOk || "Gemini 4 Auto")}` : "Chave Gemini não configurada"}</div>
-                        <p class="text-[10.5px] font-semibold text-slate-500 mt-0.5">Compartilhada via cofre nuvem (pcm_config/maestri_gemini_cofre), mas com seleção de modelo independente do MAESTRI-PCM.</p>
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">Cérebro IA • Economia & Solver Matemático</div>
+                            <div class="text-xs font-extrabold text-slate-900 mt-0.5">${chave ? `Conectada (${chave.slice(0, 6)}...${chave.slice(-3)}) • Modelo: ${escapeHtml(ceperaPlanUltimoModeloOk || (modPref === "auto" ? "Auto Econômico" : modPref))}` : "Chave Gemini não configurada"}</div>
+                            <p class="text-[10.5px] font-semibold text-slate-500 mt-0.5">O Solver Matemático faz os cálculos localmente (R$ 0,00). A IA só traduz seu comando.</p>
+                        </div>
                     </div>
+
+                    <div class="p-2.5 rounded-xl bg-emerald-50/75 border border-emerald-200 space-y-2">
+                        <label class="flex items-start justify-between gap-3 cursor-pointer">
+                            <div>
+                                <div class="text-[11px] font-extrabold text-emerald-950">Modo Ultra-Econômico (-95% custo de API)</div>
+                                <div class="text-[10px] font-semibold text-emerald-800/90 mt-0.5">Contexto compacto (~3k tok vs 75k), thinking baixo e botões rápidos no Motor Local (R$ 0,00).</div>
+                            </div>
+                            <input type="checkbox" id="cpCfgModoEco" ${isEco ? "checked" : ""} onchange="alternarModoEconomicoCeperaPlan()" class="w-4 h-4 mt-0.5 accent-emerald-700 rounded cursor-pointer shrink-0">
+                        </label>
+                        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-emerald-200/80 text-[10px] font-bold text-emerald-900">
+                            <span>Hoje: <strong>${formatarBrlCurtoCeperaPlan(usoHoje.brl)}</strong> (${usoHoje.msgs} chamada${usoHoje.msgs === 1 ? "" : "s"} • ${formatarTokCurtoCeperaPlan(usoHoje.inTok)} in / ${formatarTokCurtoCeperaPlan(usoHoje.outTok)} out)</span>
+                            ${usoHoje.msgs > 0 ? `<button type="button" onclick="zerarUsoDiarioCeperaPlan()" class="px-2 py-0.5 rounded bg-white hover:bg-emerald-100 border border-emerald-300 text-[9.5px] font-extrabold text-emerald-800">Zerar</button>` : ""}
+                        </div>
+                    </div>
+
+                    ${isModeloCaro ? `
+                        <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-2 flex-wrap">
+                            <div class="text-[10.5px] font-bold text-rose-800">⚠️ Você está usando <strong>${escapeHtml(modPref)}</strong> (modelo caro). Troque para Flash-Lite para economizar até 13x!</div>
+                            <button type="button" onclick="aplicarPresetEconomicoCeperaPlan()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-extrabold shrink-0">Usar Auto Econômico</button>
+                        </div>
+                    ` : ""}
+
                     <input type="password" id="cpGeminiKeyInput" value="${escapeHtml(chave)}" autocomplete="off" placeholder="Cole sua chave AIza... do Google AI Studio" class="input-clean py-2 px-3 text-xs font-mono w-full">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
@@ -16261,9 +16516,10 @@ ${textoUsuario}`;
                         <div>
                             <label class="block text-[10px] font-extrabold text-slate-500 mb-1">Profundidade de Raciocínio</label>
                             <select id="cpCfgThinking" onchange="salvarPreferenciaModeloCeperaPlan()" class="input-clean py-2 text-xs font-bold w-full">
-                                <option value="high" ${thinkPref === "high" ? "selected" : ""}>Alto — Máxima Precisão (Recomendado)</option>
-                                <option value="medium" ${thinkPref === "medium" ? "selected" : ""}>Médio — Equilibrado</option>
-                                <option value="low" ${thinkPref === "low" ? "selected" : ""}>Baixo — Mais Rápido</option>
+                                <option value="minimal" ${thinkPref === "minimal" ? "selected" : ""}>Mínimo — Ultra Barato</option>
+                                <option value="low" ${thinkPref === "low" ? "selected" : ""}>Baixo — Econômico (Recomendado)</option>
+                                <option value="medium" ${thinkPref === "medium" ? "selected" : ""}>Médio — Mais Custo</option>
+                                <option value="high" ${thinkPref === "high" ? "selected" : ""}>Alto — ⚠️ Alto Custo</option>
                             </select>
                         </div>
                     </div>
@@ -16328,6 +16584,37 @@ ${textoUsuario}`;
                 </form>`;
         }
 
+        window.alternarModoEconomicoCeperaPlan = async () => {
+            const ativo = Boolean(document.getElementById("cpCfgModoEco")?.checked);
+            ceperaPlanState.config.modoEconomico = ativo;
+            if (ativo && (ceperaPlanState.config.thinkingLevel === "high" || ceperaPlanState.config.thinkingLevel === "medium")) {
+                ceperaPlanState.config.thinkingLevel = "low";
+            }
+            renderCeperaPlanConfig();
+            await salvarEstadoCeperaPlanNuvem();
+            atualizarIndicadoresVivosCeperaPlan();
+            showToast(ativo ? "Modo Ultra-Econômico ativado (-95% tokens)!" : "Modo Completo ativado (mais tokens por consulta).", "success");
+        };
+
+        window.aplicarPresetEconomicoCeperaPlan = async () => {
+            ceperaPlanState.config.modeloPreferido = "auto";
+            ceperaPlanState.config.thinkingLevel = "low";
+            ceperaPlanState.config.modoEconomico = true;
+            ceperaPlanUltimoModeloOk = "";
+            safeStorage.set("cepera_plan_gemini_modelo_ok", "");
+            renderCeperaPlanConfig();
+            await salvarEstadoCeperaPlanNuvem();
+            atualizarIndicadoresVivosCeperaPlan();
+            showToast("Preset Auto Econômico ativado (3.5 Flash-Lite + contexto compacto)!", "success");
+        };
+
+        window.zerarUsoDiarioCeperaPlan = () => {
+            safeStorage.set("cepera_plan_uso_diario", JSON.stringify({ data: getHojeStr(), msgs: 0, inTok: 0, outTok: 0, usd: 0, brl: 0 }));
+            renderCeperaPlanConfig();
+            atualizarIndicadoresVivosCeperaPlan();
+            showToast("Contador de gasto estimado do dia zerado.", "success");
+        };
+
         window.atualizarEstadoInputsConfigCeperaPlan = () => {
             const ativo = Boolean(document.getElementById("cpCfgUsarMetas")?.checked);
             const wrap = document.getElementById("cpCfgMetasWrap");
@@ -16358,31 +16645,33 @@ ${textoUsuario}`;
 
         window.salvarPreferenciaModeloCeperaPlan = async () => {
             const mod = document.getElementById("cpCfgModelo")?.value || "auto";
-            const think = document.getElementById("cpCfgThinking")?.value || "high";
+            const think = document.getElementById("cpCfgThinking")?.value || "low";
             ceperaPlanState.config.modeloPreferido = mod;
             ceperaPlanState.config.thinkingLevel = think;
             ceperaPlanUltimoModeloOk = mod !== "auto" ? mod : "";
             safeStorage.set("cepera_plan_gemini_modelo_ok", ceperaPlanUltimoModeloOk);
+            renderCeperaPlanConfig();
             await salvarEstadoCeperaPlanNuvem();
             atualizarIndicadoresVivosCeperaPlan();
-            showToast(`Modelo atualizado: ${mod === "auto" ? "Gemini 4 Auto" : mod} (raciocínio ${think}).`, "success");
+            showToast(`Modelo atualizado: ${mod === "auto" ? "Auto Econômico" : mod} (raciocínio ${think}).`, "success");
         };
 
         window.salvarETestarGeminiCeperaPlan = async () => {
             if (!isAdminMasterAtivo()) return;
             const k = limparChaveGeminiPrev(document.getElementById("cpGeminiKeyInput")?.value || "");
             const mod = document.getElementById("cpCfgModelo")?.value || "auto";
-            const think = document.getElementById("cpCfgThinking")?.value || "high";
+            const think = document.getElementById("cpCfgThinking")?.value || "low";
             const st = document.getElementById("cpGeminiTestStatus");
             if (!k) { showToast("Cole uma chave Gemini válida.", "error"); return; }
             ceperaPlanState.config.modeloPreferido = mod;
             ceperaPlanState.config.thinkingLevel = think;
-            if (st) st.innerText = "Testando conexão com Google Gemini 4 API...";
+            if (st) st.innerText = "Testando conexão com Google Gemini API...";
             try {
                 const { model } = await chamarGeminiCeperaPlan(k, 'Responda apenas {"ok":true}', {
                     jsonMode: true,
                     maxOutputTokens: 120,
-                    thinkingLevel: "low"
+                    thinkingLevel: "minimal",
+                    ignorarContagemUso: true
                 });
                 safeStorage.set("cepera_maestri_gemini_key_local", k);
                 await setDoc(refGeminiCofrePrev, {
