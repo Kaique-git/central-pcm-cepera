@@ -6,6 +6,7 @@
     <title>Auditoria de OMs &amp; Confiabilidade AQF — PCM Cepêra</title>
     <link rel="icon" href="CEPERA_LOGO.png" type="image/png">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -518,12 +519,16 @@
                     </button>
 
                     <div class="px-2 pt-2.5 pb-0.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Engenharia &amp; Ação (Etapas 7–9)</div>
+                    <button type="button" id="nav-pulso" onclick="switchView('pulso')" class="nav-item">
+                        <span class="truncate">5. Pulso da Fábrica &amp; Paretos</span>
+                        <span id="badgePulsoAlertasNav" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">0</span>
+                    </button>
                     <button type="button" id="nav-confiabilidade" onclick="switchView('confiabilidade')" class="nav-item">
-                        <span>5. Confiabilidade &amp; Radares</span>
+                        <span>6. Confiabilidade &amp; Radares</span>
                         <span id="badgeQuebrasNav" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800">0</span>
                     </button>
                     <button type="button" id="nav-cacador" onclick="switchView('cacador')" class="nav-item">
-                        <span>6. Estudos AQF &amp; Aprovações</span>
+                        <span>7. Estudos AQF &amp; Aprovações</span>
                         <span class="inline-flex items-center gap-1">
                             <span id="badgeEstudosPendNav" hidden class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-500 text-white" title="Estudos aguardando aprovação">0</span>
                             <span id="badgeEstudosNav" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-100 text-sky-800">0</span>
@@ -533,7 +538,7 @@
                     <button type="button" id="nav-master-maestri" onclick="switchView('master-maestri')" hidden class="nav-item hidden !text-rose-700 border border-rose-200 bg-rose-50/60 mt-2">
                         <span class="inline-flex items-center gap-1.5">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                            <span>7. Admin Master &amp; Cofre</span>
+                            <span>8. Admin Master &amp; Cofre</span>
                         </span>
                         <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-rose-600 text-white">MASTER</span>
                     </button>
@@ -1274,6 +1279,172 @@
                     </div>
                 </section>
 
+                <!-- ==================== VIEW PULSO: PULSO DA FÁBRICA, GRÁFICOS, 2 PARETOS, RADAR PRÉ-QUEBRA & BOLETIM DE SEXTA ==================== -->
+                <section id="view-pulso" hidden class="hidden space-y-5">
+                    <!-- Barra de Filtros + Boletim Semanal de Sexta -->
+                    <div class="glass-card p-4 rounded-3xl border border-slate-200 bg-white space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="space-y-0.5">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-extrabold uppercase tracking-wider">Monitoramento Fabril • R$ 0,00</span>
+                                    <span id="pulsoPeriodoResumoBadge" class="px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-extrabold">Carregando base...</span>
+                                </div>
+                                <h3 class="text-base sm:text-lg font-extrabold text-slate-900">Pulso da Fábrica — Tendências, 2 Paretos de Quebras &amp; Radar Pré-Quebra</h3>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="abrirModalBoletimSemanalFabrica()" class="btn-pill-dark !bg-indigo-600 hover:!bg-indigo-700 text-xs py-2 px-4 shadow-sm">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                                    <span>Boletim Semanal (Sexta)</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5 pt-2 border-t border-slate-100 items-end">
+                            <div>
+                                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Período</label>
+                                <select id="pulsoFiltroPeriodo" onchange="renderPulsoFabricaView()" class="input-clean py-1.5 text-xs font-extrabold bg-white">
+                                    <option value="7d">Últimos 7 dias (Semana)</option>
+                                    <option value="14d">Últimos 14 dias</option>
+                                    <option value="30d" selected>Últimos 30 dias</option>
+                                    <option value="90d">Últimos 90 dias</option>
+                                    <option value="all">Todo o Histórico</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Mês Específico</label>
+                                <select id="pulsoFiltroMes" onchange="onPulsoMesSelecionado()" class="input-clean py-1.5 text-xs font-extrabold bg-white">
+                                    <option value="">Usar janela acima</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Equipe</label>
+                                <select id="pulsoFiltroEquipe" onchange="renderPulsoFabricaView()" class="input-clean py-1.5 text-xs font-extrabold bg-white">
+                                    <option value="">Todas as equipes</option>
+                                    <option value="MECANICA">Mecânica</option>
+                                    <option value="ELETRICA">Elétrica</option>
+                                    <option value="MONTAGEM">Montagem</option>
+                                    <option value="PREDIAL">Predial</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Setor</label>
+                                <select id="pulsoFiltroSetor" onchange="renderPulsoFabricaView()" class="input-clean py-1.5 text-xs font-extrabold bg-white">
+                                    <option value="">Todos os setores</option>
+                                </select>
+                            </div>
+                            <label class="col-span-2 sm:col-span-4 lg:col-span-1 flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer text-[11px] font-extrabold text-slate-700">
+                                <input type="checkbox" id="pulsoApenasIndustriais" checked onchange="renderPulsoFabricaView()" class="w-4 h-4 accent-sky-600 rounded">
+                                <span class="truncate">Só Ativos Industriais</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 6 KPIs Executivos com Tendência vs Período Anterior -->
+                    <div id="pulsoKpisGrid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3"></div>
+
+                    <!-- LINHA 1 DE GRÁFICOS: 2 GRÁFICOS DE LINHA (EVOLUÇÃO SEMANAL) -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <div class="glass-card p-4 sm:p-5 rounded-3xl border border-slate-200 bg-white space-y-2.5">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <div>
+                                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-sky-700">Gráfico de Linha • Evolução Semanal</div>
+                                    <h4 class="text-sm font-extrabold text-slate-900">Quebras × Ajustes (Pré-Quebra) × Programadas</h4>
+                                </div>
+                                <span class="text-[10px] font-bold text-slate-400">Últimas semanas ISO</span>
+                            </div>
+                            <div class="relative h-[260px] w-full"><canvas id="chartPulsoLinhaEvolucao"></canvas></div>
+                        </div>
+                        <div class="glass-card p-4 sm:p-5 rounded-3xl border border-slate-200 bg-white space-y-2.5">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <div>
+                                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700">Gráfico de Linha • Impacto Produtivo</div>
+                                    <h4 class="text-sm font-extrabold text-slate-900">Tendência Semanal: Horas Paradas (h) &amp; MTTR (min)</h4>
+                                </div>
+                                <span class="text-[10px] font-bold text-slate-400">Eixo duplo</span>
+                            </div>
+                            <div class="relative h-[260px] w-full"><canvas id="chartPulsoLinhaHorasMttr"></canvas></div>
+                        </div>
+                    </div>
+
+                    <!-- LINHA 2 DE GRÁFICOS: OS 2 PARETOS DE QUEBRAS (QUANTIDADE × HORAS PARADAS) -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <div class="glass-card p-4 sm:p-5 rounded-3xl border border-indigo-200 bg-white space-y-2.5">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <div>
+                                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700">Pareto #1 • Frequência (80/20)</div>
+                                    <h4 class="text-sm font-extrabold text-slate-900">Top 10 Máquinas por Quantidade de Quebras</h4>
+                                </div>
+                                <span class="text-[10px] font-bold text-slate-400">Clique na barra p/ Raio-X</span>
+                            </div>
+                            <div class="relative h-[290px] w-full"><canvas id="chartPulsoParetoQtd"></canvas></div>
+                        </div>
+                        <div class="glass-card p-4 sm:p-5 rounded-3xl border border-rose-200 bg-white space-y-2.5">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <div>
+                                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700">Pareto #2 • Severidade / OEE (80/20)</div>
+                                    <h4 class="text-sm font-extrabold text-slate-900">Top 10 Máquinas por Horas Paradas em Quebra</h4>
+                                </div>
+                                <span class="text-[10px] font-bold text-slate-400">Clique na barra p/ Raio-X</span>
+                            </div>
+                            <div class="relative h-[290px] w-full"><canvas id="chartPulsoParetoHoras"></canvas></div>
+                        </div>
+                    </div>
+
+                    <!-- LINHA 3 DE GRÁFICOS: 3 GRÁFICOS DE PIZZA / DONUT -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="glass-card p-4 sm:p-5 rounded-3xl border border-slate-200 bg-white space-y-2.5">
+                            <div>
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">Pizza #1 • Perfil da Fábrica</div>
+                                <h4 class="text-sm font-extrabold text-slate-900">Mix de Categorias das OMs</h4>
+                            </div>
+                            <div class="relative h-[240px] w-full"><canvas id="chartPulsoPizzaMix"></canvas></div>
+                        </div>
+                        <div class="glass-card p-4 sm:p-5 rounded-3xl border border-slate-200 bg-white space-y-2.5">
+                            <div>
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Pizza #2 • Gravidade EN 13306</div>
+                                <h4 class="text-sm font-extrabold text-slate-900">Severidade das Quebras</h4>
+                            </div>
+                            <div class="relative h-[240px] w-full"><canvas id="chartPulsoPizzaSev"></canvas></div>
+                        </div>
+                        <div class="glass-card p-4 sm:p-5 rounded-3xl border border-slate-200 bg-white space-y-2.5">
+                            <div>
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-violet-700">Pizza #3 • Carga por Disciplina</div>
+                                <h4 class="text-sm font-extrabold text-slate-900">OMs &amp; Demanda por Equipe</h4>
+                            </div>
+                            <div class="relative h-[240px] w-full"><canvas id="chartPulsoPizzaEquipe"></canvas></div>
+                        </div>
+                    </div>
+
+                    <!-- RADAR PRÉ-QUEBRA & TENDÊNCIAS (ANTES DE QUEBRAR!) -->
+                    <div class="glass-card p-4 sm:p-5 rounded-3xl border border-amber-200 bg-white space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Radar Pré-Quebra &amp; Sinais Fracos (Detecção Automática R$ 0,00)</div>
+                                <h4 class="text-sm sm:text-base font-extrabold text-slate-900">Máquinas &amp; Componentes dando sinais antes de quebrar</h4>
+                                <p class="text-[11px] font-semibold text-slate-500">Cruza Ajustes, Acompanhamentos, Falhas Operacionais e Quebras para alertar reincidência no mesmo componente (ex.: rolamento, selo, estator, sensor).</p>
+                            </div>
+                            <span id="pulsoRadarCountBadge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900">0 alerta(s)</span>
+                        </div>
+                        <div id="pulsoRadarPreQuebraLista" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+                    </div>
+
+                    <!-- SEMÁFORO VISUAL DAS LINHAS (FEELING INSTANTÂNEO DA FÁBRICA) -->
+                    <div class="glass-card p-4 sm:p-5 rounded-3xl border border-slate-200 bg-white space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Acompanhamento de Linhas • Semáforo Operacional</div>
+                                <h4 class="text-sm sm:text-base font-extrabold text-slate-900">Saúde das Máquinas &amp; Linhas (Clique para ver OMs)</h4>
+                            </div>
+                            <div class="flex items-center gap-2 text-[10.5px] font-extrabold">
+                                <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">● Crítica</span>
+                                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">● Atenção / Pré-Quebra</span>
+                                <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">● Estável</span>
+                            </div>
+                        </div>
+                        <div id="pulsoSemaforoLinhasGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5"></div>
+                    </div>
+                </section>
+
                 <!-- ==================== VIEW 5: NÓ 7 — CONFIABILIDADE, MTBF/MTTR, QUEBRA EVITÁVEL & OBSOLESCÊNCIA ==================== -->
                 <section id="view-confiabilidade" hidden class="hidden space-y-5">
                     <div class="glass-card p-3.5 sm:p-4 rounded-2xl border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
@@ -1839,10 +2010,69 @@
             <button type="button" id="mtab-auditoria" onclick="switchView('auditoria')" class="mobile-tab"><span>OMs</span></button>
             <button type="button" id="mtab-conferente" onclick="switchView('conferente')" class="mobile-tab"><span>Conferir</span></button>
             <button type="button" id="mtab-bibliotecario" onclick="switchView('bibliotecario')" class="mobile-tab"><span>Memória</span></button>
+            <button type="button" id="mtab-pulso" onclick="switchView('pulso')" class="mobile-tab"><span>Pulso</span></button>
             <button type="button" id="mtab-confiabilidade" onclick="switchView('confiabilidade')" class="mobile-tab"><span>MTBF</span></button>
             <button type="button" id="mtab-cacador" onclick="switchView('cacador')" class="mobile-tab"><span>Caçador</span></button>
             <button type="button" id="mtab-master-maestri" onclick="switchView('master-maestri')" hidden class="mobile-tab hidden !text-rose-700"><span>Master</span></button>
         </nav>
+    </div>
+
+    <!-- ==================== MODAL: RAIO-X DA LINHA / MÁQUINA (CLIQUE NO PARETO / RADAR / SEMÁFORO) ==================== -->
+    <div id="modalRaioXLinhaPulso" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/60 z-[74] flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+        <div class="bg-white w-full sm:max-w-3xl sm:rounded-3xl rounded-t-3xl p-5 sm:p-6 my-auto shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col gap-3 overflow-hidden">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 shrink-0">
+                <div class="min-w-0">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-700">Raio-X Operacional • Pulso da Fábrica</span>
+                    <h2 id="raioXPulsoTitulo" class="text-base sm:text-lg font-extrabold text-slate-900 truncate">Máquina</h2>
+                    <div id="raioXPulsoSub" class="text-[11px] font-bold text-slate-500 mt-0.5"></div>
+                </div>
+                <button type="button" onclick="fecharModal('modalRaioXLinhaPulso')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600 shrink-0">✕</button>
+            </div>
+            <div id="raioXPulsoKpis" class="grid grid-cols-2 sm:grid-cols-4 gap-2 shrink-0"></div>
+            <div id="raioXPulsoLista" class="space-y-2 overflow-y-auto pr-1 flex-1"></div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: BOLETIM SEMANAL DE SEXTA-FEIRA (POWER AUTOMATE + A4) ==================== -->
+    <div id="modalBoletimSemanalFabrica" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/65 z-[75] flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+        <div class="bg-white w-full sm:max-w-3xl sm:rounded-3xl rounded-t-3xl p-5 sm:p-6 my-auto shadow-2xl border border-indigo-200 max-h-[92vh] flex flex-col gap-3.5 overflow-hidden">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 shrink-0">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700">Relatório Executivo • Fechamento Semanal de Sexta</span>
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Boletim Semanal do Pulso da Fábrica</h2>
+                </div>
+                <button type="button" onclick="fecharModal('modalBoletimSemanalFabrica')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600 shrink-0">✕</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 shrink-0">
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Semana de Referência</label>
+                    <select id="boletimSemanaSelect" onchange="atualizarPreviaBoletimSemanal()" class="input-clean py-1.5 text-xs font-extrabold bg-white"></select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Destinatários (separados por ; )</label>
+                    <input type="text" id="boletimEmailsInput" placeholder="gestor@cepera.com.br; pcp@cepera.com.br" class="input-clean py-1.5 text-xs font-bold">
+                </div>
+            </div>
+            <div class="shrink-0">
+                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Observação Executiva do PCM (opcional)</label>
+                <input type="text" id="boletimNotaPcmInput" oninput="atualizarPreviaBoletimSemanal()" placeholder="Ex.: Foco na semana que vem em rolamentos da Serac 2 e bombas da Cozinha." class="input-clean py-1.5 text-xs font-semibold">
+            </div>
+
+            <div class="flex-1 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                <div id="boletimPreviaHtml" class="bg-white rounded-xl p-4 shadow-xs border border-slate-200 text-xs"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 shrink-0">
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="copiarResumoBoletimSemanal()" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs py-2 px-3">Copiar (Teams / WhatsApp)</button>
+                    <button type="button" onclick="imprimirBoletimSemanalA4()" class="btn-touch bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs py-2 px-3">Imprimir / PDF A4</button>
+                </div>
+                <button type="button" id="btnEnviarBoletimSemanal" onclick="enviarBoletimSemanalPowerAutomate()" class="btn-pill-dark !bg-indigo-600 hover:!bg-indigo-700 text-xs py-2 px-4">
+                    <span>Enviar Boletim de Sexta</span>
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- ==================== MODAL 1: CORRIGIR OM (CONFERENTE NÓ 5 → BIBLIOTECÁRIO NÓ 6) ==================== -->
@@ -2990,6 +3220,7 @@
         const refManuaisSpCfg = doc(db, "config", "maestri_manuais_sharepoint");
         const refGeminiCofreCloud = doc(db, "pcm_config", "maestri_gemini_cofre");
         const refBiblioDistintosCloud = doc(db, "pcm_config", "maestri_biblio_distintos");
+        const refBoletimSemanalCloud = doc(db, "pcm_config", "maestri_boletim_semanal");
         let chaveGeminiNuvem = "";
         let geminiCloudShareAtivo = true;
 
@@ -3067,6 +3298,7 @@
             auditoria: { title: "Auditoria de OMs, Matriz B×C (EN 13306) & Qualidade de Apontamento", sub: "Inspeção completa das ordens classificadas, origem da decisão e score de preenchimento técnico por equipe" },
             conferente: { title: "Nó 5 — Mesa de Conferência Rápida dos Supervisores (2 Toques)", sub: "Valide ou corrija apenas os ~15%-20% de casos limítrofes/graves da sua equipe para ensinar o Bibliotecário" },
             bibliotecario: { title: "Nó 6 — Bibliotecário, Memória R$ 0,00 & Detector de Divergência", sub: "Curadoria de regras aprendidas (correcoes.jsonl) e arbitragem automática de critérios divergentes entre supervisores" },
+            pulso: { title: "Pulso da Fábrica — Gráficos, 2 Paretos, Radar Pré-Quebra & Boletim de Sexta", sub: "Visão visual ao vivo da planta: tendências semanais, Paretos 80/20 (Quantidade e Horas Paradas), Pizzas e sinais fracos pré-quebra" },
             confiabilidade: { title: "Nó 7 — Engenharia de Confiabilidade, Quebra Evitável & Obsolescência", sub: "MTBF, MTTR, Pareto de Top Ofensores cruzado com Inspeção de Rota (ir_anomalias) e Obsolescência (ob_equipamentos)" },
             cacador: { title: "Nó 8 & Nó 9 — Análise AQF + Biblioteca Técnica + Planejador 1-Clique", sub: "Estudo RAE + Ishikawa 6M + 5 Porquês + 5W2H integrado aos manuais vigentes (DOCS-ATIVOS) com geração de ação em 1 clique" },
             "master-maestri": { title: "Central Admin Master & Cofre Local de IA", sub: "Cofre seguro da chave Gemini API, configuração de lote de 20 OMs e gestão direta de registros" }
@@ -11199,6 +11431,12 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             if (bBib) bBib.innerText = String(ativasBib);
             if (bQb) bQb.innerText = String(quebrasCnt);
             if (bEst) bEst.innerText = String(estudosAqf.length);
+            const bPulso = document.getElementById("badgePulsoAlertasNav");
+            if (bPulso && typeof contarAlertasPreQuebraRapido === "function") {
+                const nAlertas = contarAlertasPreQuebraRapido();
+                bPulso.innerText = String(nAlertas);
+                bPulso.className = `px-2 py-0.5 rounded-full text-[10px] font-extrabold ${nAlertas > 0 ? "bg-amber-500 text-white" : "bg-emerald-100 text-emerald-800"}`;
+            }
             if (bEstPend) {
                 bEstPend.innerText = `${estPendTotal} pend.`;
                 bEstPend.title = restritoSup ? "Estudos aguardando sua assinatura" : "Estudos AQF pendentes de aprovação";
@@ -11220,6 +11458,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             else if (currentView === "auditoria") renderAuditoriaView();
             else if (currentView === "conferente") renderConferenteView();
             else if (currentView === "bibliotecario") renderBibliotecarioView();
+            else if (currentView === "pulso") renderPulsoFabricaView();
             else if (currentView === "confiabilidade") renderConfiabilidadeView();
             else if (currentView === "cacador") renderCacadorView();
             else if (currentView === "master-maestri") renderMasterMaestriView();
@@ -11231,11 +11470,11 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 view = "pipeline";
             }
             if ((view === "auditoria" || view === "bibliotecario") && isModoRestritoSupervisor()) {
-                showToast("Aba exclusiva do PCM / Administração. Seu perfil tem acesso à Orquestração (observação), Mesa do Conferente, Confiabilidade e Estudos AQF.", "info");
+                showToast("Aba exclusiva do PCM / Administração. Seu perfil tem acesso à Orquestração (observação), Mesa do Conferente, Pulso da Fábrica, Confiabilidade e Estudos AQF.", "info");
                 return;
             }
             currentView = view;
-            ["pipeline", "auditoria", "conferente", "bibliotecario", "confiabilidade", "cacador", "master-maestri"].forEach(v => {
+            ["pipeline", "auditoria", "conferente", "bibliotecario", "pulso", "confiabilidade", "cacador", "master-maestri"].forEach(v => {
                 const sec = document.getElementById(`view-${v}`);
                 const nav = document.getElementById(`nav-${v}`);
                 const mtab = document.getElementById(`mtab-${v}`);
@@ -13820,6 +14059,984 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 }
             } catch (_) {
                 showToast("Falha de rede ao acionar Power Automate. Use Copiar ou Abrir no Outlook.", "error");
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        };
+
+        // =========================================================================
+        // VIEW PULSO: PULSO DA FÁBRICA — 7 GRÁFICOS (LINHA, PIZZA, 2 PARETOS),
+        // RADAR PRÉ-QUEBRA, SEMÁFORO DE LINHAS & BOLETIM SEMANAL DE SEXTA
+        // =========================================================================
+        const pulsoCharts = {};
+        let pulsoUltimoDataset = null;
+        let boletimSemanalEmailsCloud = safeStorage.get("cepera_maestri_boletim_emails") || "";
+
+        const COMPONENTES_RADAR_PULSO = [
+            { nome: "Rolamento / Mancal", rx: /\b(?:rolament\w*|mancal|mancais|travad\w*\s+eixo)\b/ },
+            { nome: "Estator / Rotor / Bomba", rx: /\b(?:estator|rotor|bomba\s+de|bomba\s+dosad|bomba\s+molho|bomba\s+positiv|helice|impelidor)\b/ },
+            { nome: "Selo Mecânico / Vazamento", rx: /\b(?:selo\s+mecan\w*|vazament\w*|vazand\w*|gotej\w*)\b/ },
+            { nome: "Correia / Polia / Corrente", rx: /\b(?:correi\w*|polia\w*|corrent\w*|esticador|tensionador)\b/ },
+            { nome: "Motor / Inversor / Elétrica", rx: /\b(?:inversor|contator|disjuntor|rele\b|motor\s+eletr|sobrecarg|curto|fusive|cabo\s+eletr|soft\s*starter)\b/ },
+            { nome: "Sensor / Fotocélula / Encoder", rx: /\b(?:sensor\w*|fotocelul\w*|encoder|fim\s+de\s+curso|indutiv\w*|capacitiv\w*|clp|ihm)\b/ },
+            { nome: "Válvula / Pneumática / Cilindro", rx: /\b(?:valvul\w*|pneumatic\w*|cilindr\w*|pistao|solenoid\w*|mangueir\w*\s+ar|ar\s+comprimid)\b/ },
+            { nome: "Redutor / Engrenagem / Eixo", rx: /\b(?:redutor\w*|engrenag\w*|eixo\b|pinhao|coroa|chavet\w*)\b/ },
+            { nome: "Bico / Dosador / Envase", rx: /\b(?:bico\w*|dosador\w*|envas\w*|enchiment\w*|pesag\w*|peso\s+fora)\b/ },
+            { nome: "Esteira / Talisca / Guia", rx: /\b(?:esteir\w*|talisc\w*|guia\s+de|rolet\w*|trilh\w*|transportador)\b/ },
+            { nome: "Temperatura / Resistência / Termopar", rx: /\b(?:temperatur\w*|resistenci\w*|termopar|pt100|aquec\w*|superaquec\w*|caldeira|vapor)\b/ },
+            { nome: "Vibração / Ruído / Folga", rx: /\b(?:vibrac\w*|ruid\w*|barulh\w*|folga\b|desalinh\w*|batend\w*)\b/ },
+            { nome: "Vedação / Gaxeta / O-ring", rx: /\b(?:vedac\w*|gaxet\w*|oring|o-ring|borrach\w*|retentor\w*|junta\b)\b/ },
+            { nome: "Filtro / Entupimento", rx: /\b(?:filtr\w*|entup\w*|obstru\w*|sujeir\w*)\b/ },
+            { nome: "Acoplamento / Bucha", rx: /\b(?:acoplament\w*|bucha\w*|elastomer\w*)\b/ },
+            { nome: "Rotulagem / Datador / Selagem", rx: /\b(?:rotul\w*|datador|selag\w*|mordent\w*|faca\s+de\s+corte|ribbon|tampad\w*)\b/ }
+        ];
+
+        function extrairComponenteOmPulso(om) {
+            const txt = normKey(`${om?.problema || ""} ${om?.servico || ""}`);
+            for (const c of COMPONENTES_RADAR_PULSO) {
+                if (c.rx.test(txt)) return c.nome;
+            }
+            return "";
+        }
+
+        function getIsoWeekInfoPulso(dateObj) {
+            const d = new Date(Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()));
+            const dayNum = d.getUTCDay() || 7;
+            d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+            const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+            const week = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+            const year = d.getUTCFullYear();
+            return {
+                year,
+                week,
+                key: `${year}-W${String(week).padStart(2, "0")}`,
+                label: `S${String(week).padStart(2, "0")}`,
+                sortKey: year * 100 + week
+            };
+        }
+
+        function formatarHorasMinPulso(minTotal) {
+            const m = Math.max(0, Math.round(Number(minTotal) || 0));
+            const h = Math.floor(m / 60);
+            const r = m % 60;
+            if (h <= 0) return `${r}m`;
+            return r > 0 ? `${h}h ${r}m` : `${h}h`;
+        }
+
+        function formatarDataBrPulso(d) {
+            if (!d || Number.isNaN(d.getTime())) return "—";
+            return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+        }
+
+        function destruirChartPulso(id) {
+            if (pulsoCharts[id]) {
+                try { pulsoCharts[id].destroy(); } catch (_) {}
+                delete pulsoCharts[id];
+            }
+        }
+
+        function detectarAlertasPreQuebraPulso(omsPeriodo, omsAnterior = []) {
+            const alertas = [];
+            const porMaqComp = new Map();
+            const porMaqAtual = new Map();
+            const porMaqAnt = new Map();
+
+            omsAnterior.forEach(o => {
+                const mk = o.maquina || o.ativo || "Sem Máquina";
+                porMaqAnt.set(mk, (porMaqAnt.get(mk) || 0) + 1);
+            });
+
+            omsPeriodo.forEach(o => {
+                const mk = o.maquina || o.ativo || "Sem Máquina";
+                if (!porMaqAtual.has(mk)) porMaqAtual.set(mk, []);
+                porMaqAtual.get(mk).push(o);
+
+                const comp = extrairComponenteOmPulso(o);
+                if (!comp) return;
+                // Monitora sinais pré-quebra (Ajustes, Acompanhamento, Programada, Falha Op., Quebra)
+                if (o.categoria === "PREVENTIVA" || o.categoria === "INSPECAO DE ROTAS") return;
+                const k = `${mk}||${comp}`;
+                if (!porMaqComp.has(k)) {
+                    porMaqComp.set(k, {
+                        maquina: mk,
+                        setor: o.setor || "Produção",
+                        criticidade: o.criticidade_linha || "P2",
+                        componente: comp,
+                        oms: []
+                    });
+                }
+                porMaqComp.get(k).oms.push(o);
+            });
+
+            porMaqComp.forEach(g => {
+                const ordenadas = [...g.oms].sort((a, b) => (b._dt?.getTime() || 0) - (a._dt?.getTime() || 0));
+                const qtd = ordenadas.length;
+                if (qtd < 2) return;
+                const dtMaisRec = ordenadas[0]._dt;
+                const dtMaisAnt = ordenadas[ordenadas.length - 1]._dt;
+                const spanDias = (dtMaisRec && dtMaisAnt) ? Math.max(1, Math.round((dtMaisRec - dtMaisAnt) / 86400000)) : 30;
+                const qtdQuebras = ordenadas.filter(x => x.categoria === "QUEBRA").length;
+                const qtdAjustes = ordenadas.filter(x => x.categoria === "AJUSTE" || x.categoria === "ACOMPANHAMENTO" || x.categoria === "AJUSTE POS SETUP").length;
+                const critAlta = ["P1", "A"].includes(String(g.criticidade || "").toUpperCase());
+
+                let nivel = "";
+                let titulo = "";
+                let acao = "";
+                if (qtd >= 3 || (qtd >= 2 && spanDias <= 14 && (critAlta || qtdQuebras >= 1))) {
+                    nivel = "ALTO";
+                    titulo = `${qtd} ocorrências em ${spanDias}d (${qtdAjustes} ajuste(s), ${qtdQuebras} quebra(s))`;
+                    acao = qtdQuebras === 0
+                        ? `Sinal pré-quebra forte em ${g.componente}: programar inspeção/troca antes de parar a linha!`
+                        : `Reincidência ativa em ${g.componente}: revisar causa raiz e abrir ação definitiva.`;
+                } else if (qtd >= 2 && spanDias <= 21) {
+                    nivel = "ATENCAO";
+                    titulo = `${qtd} intervenções no mesmo componente em ${spanDias}d`;
+                    acao = `Monitorar ${g.componente} na próxima rota ou janela programada.`;
+                }
+                if (nivel) {
+                    alertas.push({
+                        tipo: "COMPONENTE",
+                        nivel,
+                        score: (nivel === "ALTO" ? 100 : 50) + qtd * 12 + (critAlta ? 15 : 0) - Math.min(spanDias, 30),
+                        maquina: g.maquina,
+                        setor: g.setor,
+                        criticidade: g.criticidade,
+                        componente: g.componente,
+                        qtd,
+                        spanDias,
+                        qtdQuebras,
+                        qtdAjustes,
+                        titulo,
+                        acao,
+                        oms: ordenadas
+                    });
+                }
+            });
+
+            // Detecta aceleração abrupta de OMs na máquina (período atual >= 1.8x período anterior e >= 4 OMs)
+            porMaqAtual.forEach((arr, mk) => {
+                const ant = porMaqAnt.get(mk) || 0;
+                if (arr.length >= 4 && ant > 0 && arr.length >= Math.ceil(ant * 1.8)) {
+                    const jaTemAlto = alertas.some(a => a.maquina === mk && a.nivel === "ALTO");
+                    if (!jaTemAlto) {
+                        const pctSubida = Math.round(((arr.length - ant) / ant) * 100);
+                        const compFreq = {};
+                        arr.forEach(o => { const c = extrairComponenteOmPulso(o); if (c) compFreq[c] = (compFreq[c] || 0) + 1; });
+                        const topComp = Object.entries(compFreq).sort((a, b) => b[1] - a[1])[0]?.[0] || "Múltiplos sintomas";
+                        alertas.push({
+                            tipo: "TENDENCIA",
+                            nivel: "ATENCAO",
+                            score: 65 + Math.min(pctSubida, 150) * 0.2 + arr.length * 4,
+                            maquina: mk,
+                            setor: arr[0]?.setor || "Produção",
+                            criticidade: arr[0]?.criticidade_linha || "P2",
+                            componente: topComp,
+                            qtd: arr.length,
+                            spanDias: 0,
+                            qtdQuebras: arr.filter(x => x.categoria === "QUEBRA").length,
+                            qtdAjustes: arr.filter(x => x.categoria === "AJUSTE").length,
+                            titulo: `Aceleração +${pctSubida}% (${ant} → ${arr.length} OMs vs. período anterior)`,
+                            acao: `Volume anormal de intervenções na linha. Sintoma líder: ${topComp}.`,
+                            oms: [...arr].sort((a, b) => (b._dt?.getTime() || 0) - (a._dt?.getTime() || 0))
+                        });
+                    }
+                }
+            });
+
+            return alertas.sort((a, b) => b.score - a.score);
+        }
+
+        function contarAlertasPreQuebraRapido() {
+            const pool = obterPoolOmsConfiabilidade().filter(o => o.tipo_ativo !== "NAO_ATIVO" && !o.fora_estudos_aqf);
+            if (!pool.length) return 0;
+            const comData = pool.map(o => ({ ...o, _dt: parseDataOmParaDate(o.data) })).filter(o => o._dt);
+            if (!comData.length) return 0;
+            const maxT = Math.max(...comData.map(o => o._dt.getTime()));
+            const lim30 = maxT - 30 * 86400000;
+            const lim60 = maxT - 60 * 86400000;
+            const cur = comData.filter(o => o._dt.getTime() >= lim30);
+            const prev = comData.filter(o => o._dt.getTime() >= lim60 && o._dt.getTime() < lim30);
+            return detectarAlertasPreQuebraPulso(cur, prev).length;
+        }
+
+        function computarDatasetPulsoFabrica(opts = {}) {
+            const poolRaw = obterPoolOmsConfiabilidade();
+            const apenasInd = opts.apenasIndustriais !== undefined ? opts.apenasIndustriais : Boolean(document.getElementById("pulsoApenasIndustriais")?.checked ?? true);
+            const fEquipe = opts.equipe !== undefined ? opts.equipe : (document.getElementById("pulsoFiltroEquipe")?.value || "");
+            const fSetor = opts.setor !== undefined ? opts.setor : (document.getElementById("pulsoFiltroSetor")?.value || "");
+            const fMes = opts.mes !== undefined ? opts.mes : (document.getElementById("pulsoFiltroMes")?.value || "");
+            const fPer = opts.periodo !== undefined ? opts.periodo : (document.getElementById("pulsoFiltroPeriodo")?.value || "30d");
+            const fSemanaKey = opts.semanaKey || "";
+
+            const baseFiltrada = poolRaw
+                .filter(o => !apenasInd || (o.tipo_ativo !== "NAO_ATIVO" && !o.fora_estudos_aqf))
+                .filter(o => !fEquipe || String(o.equipe || "").toUpperCase() === fEquipe)
+                .filter(o => !fSetor || String(o.setor || "") === fSetor)
+                .map(o => ({ ...o, _dt: parseDataOmParaDate(o.data) }));
+
+            const datasValidas = baseFiltrada.filter(o => o._dt).map(o => o._dt.getTime());
+            const maxTs = datasValidas.length ? Math.max(...datasValidas) : Date.now();
+            const maxDate = new Date(maxTs);
+
+            let atual = [];
+            let anterior = [];
+            let labelPeriodo = "Todo o Histórico";
+
+            if (fSemanaKey) {
+                const porSem = new Map();
+                baseFiltrada.forEach(o => {
+                    if (!o._dt) return;
+                    const wi = getIsoWeekInfoPulso(o._dt);
+                    if (!porSem.has(wi.key)) porSem.set(wi.key, { wi, oms: [] });
+                    porSem.get(wi.key).oms.push(o);
+                });
+                const chavesOrd = [...porSem.values()].sort((a, b) => a.wi.sortKey - b.wi.sortKey);
+                const idx = chavesOrd.findIndex(x => x.wi.key === fSemanaKey);
+                atual = idx >= 0 ? chavesOrd[idx].oms : [];
+                anterior = idx > 0 ? chavesOrd[idx - 1].oms : [];
+                labelPeriodo = idx >= 0 ? `Semana ${chavesOrd[idx].wi.label}/${chavesOrd[idx].wi.year}` : fSemanaKey;
+            } else if (fMes) {
+                atual = baseFiltrada.filter(o => extrairChaveMesOm(o) === fMes);
+                const [yy, mm] = fMes.split("-").map(Number);
+                const dtAnt = new Date(yy, (mm || 1) - 2, 1);
+                const mesAnt = `${dtAnt.getFullYear()}-${String(dtAnt.getMonth() + 1).padStart(2, "0")}`;
+                anterior = baseFiltrada.filter(o => extrairChaveMesOm(o) === mesAnt);
+                labelPeriodo = formatarLabelMesConf(fMes);
+            } else if (fPer === "all") {
+                atual = baseFiltrada;
+                anterior = [];
+                labelPeriodo = "Todo o Histórico";
+            } else {
+                const dias = fPer === "7d" ? 7 : fPer === "14d" ? 14 : fPer === "90d" ? 90 : 30;
+                const iniTs = maxTs - (dias * 86400000);
+                const prevIniTs = iniTs - (dias * 86400000);
+                atual = baseFiltrada.filter(o => !o._dt || o._dt.getTime() >= iniTs);
+                anterior = baseFiltrada.filter(o => o._dt && o._dt.getTime() >= prevIniTs && o._dt.getTime() < iniTs);
+                labelPeriodo = `${formatarDataBrPulso(new Date(iniTs))} a ${formatarDataBrPulso(maxDate)} (${dias}d)`;
+            }
+
+            const resumo = (arr) => {
+                const total = arr.length;
+                const quebras = arr.filter(o => o.categoria === "QUEBRA");
+                const graves = quebras.filter(o => o.severidade === "GRAVE").length;
+                const moderadas = quebras.filter(o => o.severidade === "MODERADA").length;
+                const leves = quebras.filter(o => o.severidade === "LEVE" || !["GRAVE", "MODERADA"].includes(o.severidade)).length;
+                const minQuebra = quebras.reduce((s, o) => s + (Number(o.tempo_min) || 0), 0);
+                const mttr = quebras.length ? Math.round(minQuebra / quebras.length) : 0;
+                const proativas = arr.filter(o => ["MANUTENCAO PROGRAMADA", "PREVENTIVA", "INSPECAO DE ROTAS", "MELHORIAS"].includes(o.categoria)).length;
+                const ajustes = arr.filter(o => ["AJUSTE", "AJUSTE POS SETUP", "ACOMPANHAMENTO"].includes(o.categoria)).length;
+                const pctProativo = total ? Math.round((proativas / total) * 100) : 0;
+                return { total, quebras, qtdQuebras: quebras.length, graves, moderadas, leves, minQuebra, horasQuebra: +(minQuebra / 60).toFixed(1), mttr, proativas, ajustes, pctProativo };
+            };
+
+            const kpiAtual = resumo(atual);
+            const kpiAnt = resumo(anterior);
+
+            // Séries semanais (sempre últimas até 12 semanas da baseFiltrada para gráfico de tendência rico!)
+            const semMap = new Map();
+            baseFiltrada.forEach(o => {
+                if (!o._dt) return;
+                const wi = getIsoWeekInfoPulso(o._dt);
+                if (!semMap.has(wi.key)) {
+                    semMap.set(wi.key, { wi, quebras: 0, ajustes: 0, programadas: 0, minQuebra: 0, total: 0 });
+                }
+                const b = semMap.get(wi.key);
+                b.total++;
+                if (o.categoria === "QUEBRA") {
+                    b.quebras++;
+                    b.minQuebra += Number(o.tempo_min) || 0;
+                } else if (["AJUSTE", "AJUSTE POS SETUP", "ACOMPANHAMENTO"].includes(o.categoria)) {
+                    b.ajustes++;
+                } else if (["MANUTENCAO PROGRAMADA", "PREVENTIVA", "INSPECAO DE ROTAS"].includes(o.categoria)) {
+                    b.programadas++;
+                }
+            });
+            const seriesSemanais = [...semMap.values()]
+                .sort((a, b) => a.wi.sortKey - b.wi.sortKey)
+                .slice(-12)
+                .map(b => ({
+                    key: b.wi.key,
+                    label: `${b.wi.label}`,
+                    quebras: b.quebras,
+                    ajustes: b.ajustes,
+                    programadas: b.programadas,
+                    horasQuebra: +(b.minQuebra / 60).toFixed(1),
+                    mttr: b.quebras ? Math.round(b.minQuebra / b.quebras) : 0
+                }));
+
+            // 2 Paretos de Quebras por Máquina/Ativo
+            const qPorMaq = new Map();
+            kpiAtual.quebras.forEach(o => {
+                const mk = o.maquina || o.ativo || "Sem Máquina";
+                if (!qPorMaq.has(mk)) qPorMaq.set(mk, { maquina: mk, qtd: 0, min: 0, graves: 0, setor: o.setor || "" });
+                const it = qPorMaq.get(mk);
+                it.qtd++;
+                it.min += Number(o.tempo_min) || 0;
+                if (o.severidade === "GRAVE") it.graves++;
+            });
+
+            const montarPareto = (lista, campo) => {
+                const ord = [...lista].sort((a, b) => b[campo] - a[campo] || b.qtd - a.qtd);
+                const top = ord.slice(0, 10);
+                const somaTotal = ord.reduce((s, x) => s + x[campo], 0) || 1;
+                let acum = 0;
+                return top.map(x => {
+                    acum += x[campo];
+                    return { ...x, valor: campo === "min" ? +(x.min / 60).toFixed(1) : x.qtd, pctAcum: Math.min(100, Math.round((acum / somaTotal) * 100)) };
+                });
+            };
+            const paretoQtd = montarPareto([...qPorMaq.values()], "qtd");
+            const paretoHoras = montarPareto([...qPorMaq.values()], "min");
+
+            // Pizzas (Mix de Categorias & Equipes)
+            const mixCat = {};
+            const porEquipe = {};
+            atual.forEach(o => {
+                const c = o.categoria || "OUTROS";
+                mixCat[c] = (mixCat[c] || 0) + 1;
+                const eq = o.equipe || "MECANICA";
+                porEquipe[eq] = (porEquipe[eq] || 0) + 1;
+            });
+
+            // Radar Pré-Quebra
+            const alertas = detectarAlertasPreQuebraPulso(atual, anterior);
+
+            // Semáforo das Linhas
+            const linhasMap = new Map();
+            atual.forEach(o => {
+                const mk = o.maquina || o.ativo || "Sem Máquina";
+                if (!linhasMap.has(mk)) {
+                    linhasMap.set(mk, { maquina: mk, setor: o.setor || "Produção", criticidade: o.criticidade_linha || "P2", total: 0, quebras: 0, minQuebra: 0, ajustes: 0, comps: {}, oms: [] });
+                }
+                const l = linhasMap.get(mk);
+                l.total++;
+                l.oms.push(o);
+                if (o.categoria === "QUEBRA") { l.quebras++; l.minQuebra += Number(o.tempo_min) || 0; }
+                if (["AJUSTE", "AJUSTE POS SETUP", "ACOMPANHAMENTO"].includes(o.categoria)) l.ajustes++;
+                const cp = extrairComponenteOmPulso(o);
+                if (cp) l.comps[cp] = (l.comps[cp] || 0) + 1;
+            });
+            const antPorMaq = new Map();
+            anterior.forEach(o => {
+                const mk = o.maquina || o.ativo || "Sem Máquina";
+                antPorMaq.set(mk, (antPorMaq.get(mk) || 0) + 1);
+            });
+            const alertasPorMaq = new Map();
+            alertas.forEach(a => {
+                if (!alertasPorMaq.has(a.maquina)) alertasPorMaq.set(a.maquina, a);
+            });
+            const semaforoLinhas = [...linhasMap.values()].map(l => {
+                const al = alertasPorMaq.get(l.maquina);
+                const antQtd = antPorMaq.get(l.maquina) || 0;
+                const tendencia = antQtd === 0 ? "ESTAVEL" : (l.total >= Math.ceil(antQtd * 1.25) ? "PIOROU" : (l.total <= Math.floor(antQtd * 0.75) ? "MELHOROU" : "ESTAVEL"));
+                const status = (l.quebras >= 2 || l.minQuebra >= 120 || (l.quebras >= 1 && al?.nivel === "ALTO"))
+                    ? "CRITICA"
+                    : ((l.quebras >= 1 || al) ? "ATENCAO" : "ESTAVEL");
+                const topComp = Object.entries(l.comps).sort((a, b) => b[1] - a[1])[0]?.[0] || "—";
+                return { ...l, status, tendencia, alerta: al || null, topComp };
+            }).sort((a, b) => {
+                const r = { CRITICA: 0, ATENCAO: 1, ESTAVEL: 2 };
+                return (r[a.status] - r[b.status]) || (b.minQuebra - a.minQuebra) || (b.quebras - a.quebras) || (b.total - a.total);
+            });
+
+            return {
+                labelPeriodo,
+                atual,
+                anterior,
+                kpiAtual,
+                kpiAnt,
+                seriesSemanais,
+                paretoQtd,
+                paretoHoras,
+                mixCat,
+                porEquipe,
+                alertas,
+                semaforoLinhas,
+                baseFiltrada
+            };
+        }
+
+        window.onPulsoMesSelecionado = () => {
+            renderPulsoFabricaView();
+        };
+
+        function popularFiltrosPulsoFabrica() {
+            const pool = obterPoolOmsConfiabilidade();
+            const selMes = document.getElementById("pulsoFiltroMes");
+            if (selMes) {
+                const curV = selMes.value;
+                const meses = [...new Set(pool.map(o => extrairChaveMesOm(o)).filter(Boolean))].sort().reverse();
+                selMes.innerHTML = `<option value="">Usar janela acima</option>` + meses.map(m => `<option value="${escapeHtml(m)}" ${curV === m ? "selected" : ""}>${escapeHtml(formatarLabelMesConf(m))}</option>`).join("");
+            }
+            const selSetor = document.getElementById("pulsoFiltroSetor");
+            if (selSetor) {
+                const curS = selSetor.value;
+                const setores = [...new Set(pool.map(o => String(o.setor || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+                selSetor.innerHTML = `<option value="">Todos os setores</option>` + setores.map(s => `<option value="${escapeHtml(s)}" ${curS === s ? "selected" : ""}>${escapeHtml(s)}</option>`).join("");
+            }
+        }
+
+        function badgeDeltaPulso(atual, ant, menorEhMelhor = true) {
+            if (!ant) return `<span class="text-[10px] font-bold text-slate-400">base inicial</span>`;
+            const pct = Math.round(((atual - ant) / ant) * 100);
+            if (pct === 0) return `<span class="text-[10px] font-extrabold text-slate-500">→ 0%</span>`;
+            const bom = menorEhMelhor ? pct < 0 : pct > 0;
+            const cls = bom ? "text-emerald-700 bg-emerald-50 border-emerald-200" : "text-rose-700 bg-rose-50 border-rose-200";
+            return `<span class="px-1.5 py-0.5 rounded-full border text-[9.5px] font-extrabold ${cls}">${pct > 0 ? "↑ +" : "↓ "}${pct}%</span>`;
+        }
+
+        window.renderPulsoFabricaView = () => {
+            popularFiltrosPulsoFabrica();
+            const ds = computarDatasetPulsoFabrica();
+            pulsoUltimoDataset = ds;
+
+            const badgePer = document.getElementById("pulsoPeriodoResumoBadge");
+            if (badgePer) badgePer.innerText = `${ds.labelPeriodo} • ${ds.atual.length} OM(s)`;
+
+            const badgeNav = document.getElementById("badgePulsoAlertasNav");
+            if (badgeNav) {
+                badgeNav.innerText = String(ds.alertas.length);
+                badgeNav.className = `px-2 py-0.5 rounded-full text-[10px] font-extrabold ${ds.alertas.length > 0 ? "bg-amber-500 text-white" : "bg-emerald-100 text-emerald-800"}`;
+            }
+
+            // 1. 6 KPIs Executivos
+            const kpisEl = document.getElementById("pulsoKpisGrid");
+            if (kpisEl) {
+                const ka = ds.kpiAtual;
+                const kp = ds.kpiAnt;
+                const cards = [
+                    { t: "OMs no Período", v: String(ka.total), sub: badgeDeltaPulso(ka.total, kp.total, true), cor: "border-slate-200 bg-white", vCor: "text-slate-900" },
+                    { t: "Quebras (Graves)", v: `${ka.qtdQuebras} (${ka.graves}G)`, sub: badgeDeltaPulso(ka.qtdQuebras, kp.qtdQuebras, true), cor: "border-rose-200 bg-rose-50/40", vCor: "text-rose-700" },
+                    { t: "Horas Paradas", v: formatarHorasMinPulso(ka.minQuebra), sub: badgeDeltaPulso(ka.minQuebra, kp.minQuebra, true), cor: "border-rose-200 bg-white", vCor: "text-rose-800" },
+                    { t: "MTTR Médio", v: `${ka.mttr} min`, sub: badgeDeltaPulso(ka.mttr, kp.mttr, true), cor: "border-indigo-200 bg-white", vCor: "text-indigo-800" },
+                    { t: "Índice Proativo", v: `${ka.pctProativo}%`, sub: badgeDeltaPulso(ka.pctProativo, kp.pctProativo, false), cor: "border-emerald-200 bg-emerald-50/40", vCor: "text-emerald-700" },
+                    { t: "Alertas Pré-Quebra", v: String(ds.alertas.length), sub: `<span class="text-[10px] font-bold text-amber-700">${ds.alertas.filter(a => a.nivel === "ALTO").length} alto risco</span>`, cor: "border-amber-200 bg-amber-50/50", vCor: "text-amber-800" }
+                ];
+                kpisEl.innerHTML = cards.map(c => `
+                    <div class="p-3.5 rounded-2xl border ${c.cor} shadow-xs space-y-1">
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">${c.t}</div>
+                        <div class="text-xl font-extrabold ${c.vCor} font-mono">${c.v}</div>
+                        <div>${c.sub}</div>
+                    </div>`).join("");
+            }
+
+            // 2. Renderizar os 7 Gráficos Chart.js
+            renderGraficosPulsoFabrica(ds);
+
+            // 3. Radar Pré-Quebra
+            const radBadge = document.getElementById("pulsoRadarCountBadge");
+            if (radBadge) {
+                radBadge.innerText = `${ds.alertas.length} alerta(s)`;
+                radBadge.className = `px-3 py-1 rounded-full text-xs font-extrabold ${ds.alertas.length ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-800"}`;
+            }
+            const radEl = document.getElementById("pulsoRadarPreQuebraLista");
+            if (radEl) {
+                if (!ds.alertas.length) {
+                    radEl.innerHTML = `<div class="col-span-full p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900">✓ Nenhum padrão repetitivo pré-quebra detectado na janela atual!</div>`;
+                } else {
+                    radEl.innerHTML = ds.alertas.slice(0, 12).map(a => `
+                        <div class="p-3.5 rounded-2xl border ${a.nivel === "ALTO" ? "bg-rose-50/60 border-rose-200" : "bg-amber-50/60 border-amber-200"} flex flex-col justify-between gap-2 text-xs">
+                            <div class="space-y-1">
+                                <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                                    <span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase ${a.nivel === "ALTO" ? "bg-rose-600 text-white" : "bg-amber-500 text-white"}">${a.nivel === "ALTO" ? "Risco Alto Pré-Quebra" : "Tendência / Atenção"}</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[9.5px] font-extrabold text-slate-700">${escapeHtml(a.componente)}</span>
+                                </div>
+                                <div class="font-extrabold text-slate-900 text-[12.5px] leading-snug">${escapeHtml(a.maquina)}</div>
+                                <div class="text-[11px] font-bold text-slate-700">${escapeHtml(a.titulo)}</div>
+                                <div class="text-[10.5px] font-semibold text-slate-600">${escapeHtml(a.acao)}</div>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+                                <span class="text-[10px] font-bold text-slate-500">${escapeHtml(a.setor)} • ${escapeHtml(a.criticidade)}</span>
+                                <button type="button" onclick="abrirRaioXLinhaPulso('${escapeHtml(a.maquina).replace(/'/g, "\\'")}', '${escapeHtml(a.componente).replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-extrabold">Ver ${a.qtd} OMs →</button>
+                            </div>
+                        </div>`).join("");
+                }
+            }
+
+            // 4. Semáforo das Linhas
+            const semEl = document.getElementById("pulsoSemaforoLinhasGrid");
+            if (semEl) {
+                if (!ds.semaforoLinhas.length) {
+                    semEl.innerHTML = `<div class="col-span-full p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-500">Nenhuma OM encontrada para os filtros selecionados.</div>`;
+                } else {
+                    semEl.innerHTML = ds.semaforoLinhas.slice(0, 32).map(l => {
+                        const dotCls = l.status === "CRITICA" ? "bg-rose-500" : (l.status === "ATENCAO" ? "bg-amber-400" : "bg-emerald-500");
+                        const borderCls = l.status === "CRITICA" ? "border-rose-200 bg-rose-50/30 hover:border-rose-400" : (l.status === "ATENCAO" ? "border-amber-200 bg-amber-50/30 hover:border-amber-400" : "border-slate-200 bg-white hover:border-sky-300");
+                        const tendTxt = l.tendencia === "PIOROU" ? `<span class="text-rose-600 font-extrabold">↑ piorou</span>` : (l.tendencia === "MELHOROU" ? `<span class="text-emerald-600 font-extrabold">↓ melhorou</span>` : `<span class="text-slate-400 font-bold">→ estável</span>`);
+                        return `
+                            <button type="button" onclick="abrirRaioXLinhaPulso('${escapeHtml(l.maquina).replace(/'/g, "\\'")}')" class="text-left p-3 rounded-2xl border ${borderCls} transition-all space-y-1.5 shadow-2xs">
+                                <div class="flex items-center justify-between gap-1.5">
+                                    <span class="inline-flex items-center gap-1.5 min-w-0">
+                                        <span class="w-2.5 h-2.5 rounded-full ${dotCls} shrink-0"></span>
+                                        <span class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(l.maquina)}</span>
+                                    </span>
+                                    <span class="text-[10px] shrink-0">${tendTxt}</span>
+                                </div>
+                                <div class="flex items-center gap-2 text-[10.5px] font-bold text-slate-600 flex-wrap">
+                                    <span class="${l.quebras ? "text-rose-700 font-extrabold" : ""}">${l.quebras} quebra(s)</span>
+                                    <span>•</span>
+                                    <span>${formatarHorasMinPulso(l.minQuebra)}</span>
+                                    <span>•</span>
+                                    <span>${l.ajustes} aj.</span>
+                                </div>
+                                <div class="text-[10px] font-semibold text-slate-500 truncate">Sintoma: <strong class="text-slate-700">${escapeHtml(l.topComp)}</strong></div>
+                            </button>`;
+                    }).join("");
+                }
+            }
+        };
+
+        function renderGraficosPulsoFabrica(ds) {
+            if (typeof Chart === "undefined") {
+                setTimeout(() => { if (currentView === "pulso" && typeof Chart !== "undefined") renderGraficosPulsoFabrica(ds); }, 400);
+                return;
+            }
+            const fontePadrao = { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: "600" };
+
+            // 1) LINHA #1: Evolução Semanal (Quebras × Ajustes × Programadas)
+            destruirChartPulso("evolucao");
+            const c1 = document.getElementById("chartPulsoLinhaEvolucao");
+            if (c1) {
+                pulsoCharts.evolucao = new Chart(c1.getContext("2d"), {
+                    type: "line",
+                    data: {
+                        labels: ds.seriesSemanais.map(s => s.label),
+                        datasets: [
+                            { label: "Quebras", data: ds.seriesSemanais.map(s => s.quebras), borderColor: "#e11d48", backgroundColor: "rgba(225,29,72,0.12)", fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 4 },
+                            { label: "Ajustes (Pré-Quebra)", data: ds.seriesSemanais.map(s => s.ajustes), borderColor: "#d97706", backgroundColor: "rgba(217,119,6,0.08)", fill: true, tension: 0.35, borderWidth: 2, pointRadius: 3 },
+                            { label: "Programada / Prev.", data: ds.seriesSemanais.map(s => s.programadas), borderColor: "#059669", backgroundColor: "rgba(5,150,105,0.08)", fill: false, tension: 0.35, borderWidth: 2, pointRadius: 3 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: "index", intersect: false },
+                        plugins: { legend: { position: "bottom", labels: { font: fontePadrao, boxWidth: 12 } } },
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: "rgba(15,23,42,0.06)" }, ticks: { font: fontePadrao } },
+                            x: { grid: { display: false }, ticks: { font: fontePadrao } }
+                        }
+                    }
+                });
+            }
+
+            // 2) LINHA #2: Horas Paradas (h) & MTTR (min)
+            destruirChartPulso("horasMttr");
+            const c2 = document.getElementById("chartPulsoLinhaHorasMttr");
+            if (c2) {
+                pulsoCharts.horasMttr = new Chart(c2.getContext("2d"), {
+                    type: "line",
+                    data: {
+                        labels: ds.seriesSemanais.map(s => s.label),
+                        datasets: [
+                            { label: "Horas Paradas (h)", data: ds.seriesSemanais.map(s => s.horasQuebra), yAxisID: "y", borderColor: "#be123c", backgroundColor: "rgba(190,18,60,0.14)", fill: true, tension: 0.35, borderWidth: 2.5, pointRadius: 4 },
+                            { label: "MTTR (min)", data: ds.seriesSemanais.map(s => s.mttr), yAxisID: "y1", borderColor: "#4f46e5", backgroundColor: "transparent", borderDash: [5, 4], tension: 0.35, borderWidth: 2, pointRadius: 3 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: "index", intersect: false },
+                        plugins: { legend: { position: "bottom", labels: { font: fontePadrao, boxWidth: 12 } } },
+                        scales: {
+                            y: { type: "linear", position: "left", beginAtZero: true, title: { display: true, text: "Horas (h)", font: fontePadrao }, grid: { color: "rgba(15,23,42,0.06)" }, ticks: { font: fontePadrao } },
+                            y1: { type: "linear", position: "right", beginAtZero: true, title: { display: true, text: "MTTR (min)", font: fontePadrao }, grid: { drawOnChartArea: false }, ticks: { font: fontePadrao } },
+                            x: { grid: { display: false }, ticks: { font: fontePadrao } }
+                        }
+                    }
+                });
+            }
+
+            // 3) PARETO #1: Quantidade de Quebras (80/20)
+            destruirChartPulso("paretoQtd");
+            const c3 = document.getElementById("chartPulsoParetoQtd");
+            if (c3) {
+                const labelsQ = ds.paretoQtd.map(x => x.maquina.length > 18 ? x.maquina.slice(0, 17) + "…" : x.maquina);
+                pulsoCharts.paretoQtd = new Chart(c3.getContext("2d"), {
+                    data: {
+                        labels: labelsQ,
+                        datasets: [
+                            { type: "bar", label: "Qtd. Quebras", data: ds.paretoQtd.map(x => x.valor), yAxisID: "y", backgroundColor: "#4f46e5", borderRadius: 6, maxBarThickness: 34 },
+                            { type: "line", label: "% Acumulado", data: ds.paretoQtd.map(x => x.pctAcum), yAxisID: "y1", borderColor: "#f59e0b", backgroundColor: "#f59e0b", tension: 0.25, borderWidth: 2.5, pointRadius: 4 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: (_, els) => {
+                            if (els && els.length && ds.paretoQtd[els[0].index]) {
+                                abrirRaioXLinhaPulso(ds.paretoQtd[els[0].index].maquina);
+                            }
+                        },
+                        plugins: { legend: { position: "bottom", labels: { font: fontePadrao, boxWidth: 12 } } },
+                        scales: {
+                            y: { beginAtZero: true, title: { display: true, text: "Quebras", font: fontePadrao }, ticks: { precision: 0, font: fontePadrao } },
+                            y1: { position: "right", min: 0, max: 100, grid: { drawOnChartArea: false }, ticks: { callback: v => `${v}%`, font: fontePadrao } },
+                            x: { grid: { display: false }, ticks: { font: { ...fontePadrao, size: 10 }, maxRotation: 35, minRotation: 15 } }
+                        }
+                    }
+                });
+            }
+
+            // 4) PARETO #2: Horas Paradas em Quebra (80/20)
+            destruirChartPulso("paretoHoras");
+            const c4 = document.getElementById("chartPulsoParetoHoras");
+            if (c4) {
+                const labelsH = ds.paretoHoras.map(x => x.maquina.length > 18 ? x.maquina.slice(0, 17) + "…" : x.maquina);
+                pulsoCharts.paretoHoras = new Chart(c4.getContext("2d"), {
+                    data: {
+                        labels: labelsH,
+                        datasets: [
+                            { type: "bar", label: "Horas Paradas (h)", data: ds.paretoHoras.map(x => x.valor), yAxisID: "y", backgroundColor: "#e11d48", borderRadius: 6, maxBarThickness: 34 },
+                            { type: "line", label: "% Acumulado", data: ds.paretoHoras.map(x => x.pctAcum), yAxisID: "y1", borderColor: "#0f172a", backgroundColor: "#0f172a", tension: 0.25, borderWidth: 2.5, pointRadius: 4 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: (_, els) => {
+                            if (els && els.length && ds.paretoHoras[els[0].index]) {
+                                abrirRaioXLinhaPulso(ds.paretoHoras[els[0].index].maquina);
+                            }
+                        },
+                        plugins: { legend: { position: "bottom", labels: { font: fontePadrao, boxWidth: 12 } } },
+                        scales: {
+                            y: { beginAtZero: true, title: { display: true, text: "Horas (h)", font: fontePadrao }, ticks: { font: fontePadrao } },
+                            y1: { position: "right", min: 0, max: 100, grid: { drawOnChartArea: false }, ticks: { callback: v => `${v}%`, font: fontePadrao } },
+                            x: { grid: { display: false }, ticks: { font: { ...fontePadrao, size: 10 }, maxRotation: 35, minRotation: 15 } }
+                        }
+                    }
+                });
+            }
+
+            // 5) PIZZA #1: Mix de Categorias
+            destruirChartPulso("pizzaMix");
+            const c5 = document.getElementById("chartPulsoPizzaMix");
+            if (c5) {
+                const entries = Object.entries(ds.mixCat).sort((a, b) => b[1] - a[1]);
+                const top6 = entries.slice(0, 6);
+                const outros = entries.slice(6).reduce((s, [, v]) => s + v, 0);
+                if (outros > 0) top6.push(["OUTRAS", outros]);
+                const coresMix = ["#0284c7", "#e11d48", "#059669", "#f59e0b", "#7c3aed", "#0d9488", "#94a3b8"];
+                pulsoCharts.pizzaMix = new Chart(c5.getContext("2d"), {
+                    type: "doughnut",
+                    data: {
+                        labels: top6.map(([k]) => k),
+                        datasets: [{ data: top6.map(([, v]) => v), backgroundColor: coresMix, borderWidth: 2, borderColor: "#ffffff" }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: "54%",
+                        plugins: {
+                            legend: { position: "bottom", labels: { font: { ...fontePadrao, size: 10 }, boxWidth: 10, padding: 8 } }
+                        }
+                    }
+                });
+            }
+
+            // 6) PIZZA #2: Severidade das Quebras (EN 13306)
+            destruirChartPulso("pizzaSev");
+            const c6 = document.getElementById("chartPulsoPizzaSev");
+            if (c6) {
+                pulsoCharts.pizzaSev = new Chart(c6.getContext("2d"), {
+                    type: "pie",
+                    data: {
+                        labels: ["Grave", "Moderada", "Leve"],
+                        datasets: [{
+                            data: [ds.kpiAtual.graves, ds.kpiAtual.moderadas, ds.kpiAtual.leves],
+                            backgroundColor: ["#e11d48", "#f59e0b", "#0ea5e9"],
+                            borderWidth: 2,
+                            borderColor: "#ffffff"
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: "bottom", labels: { font: fontePadrao, boxWidth: 12, padding: 10 } }
+                        }
+                    }
+                });
+            }
+
+            // 7) PIZZA #3: Distribuição por Equipe
+            destruirChartPulso("pizzaEquipe");
+            const c7 = document.getElementById("chartPulsoPizzaEquipe");
+            if (c7) {
+                const eqEntries = Object.entries(ds.porEquipe).sort((a, b) => b[1] - a[1]);
+                const coresEq = { MECANICA: "#0284c7", ELETRICA: "#f59e0b", MONTAGEM: "#7c3aed", PREDIAL: "#64748b" };
+                pulsoCharts.pizzaEquipe = new Chart(c7.getContext("2d"), {
+                    type: "doughnut",
+                    data: {
+                        labels: eqEntries.map(([k]) => k),
+                        datasets: [{
+                            data: eqEntries.map(([, v]) => v),
+                            backgroundColor: eqEntries.map(([k]) => coresEq[k] || "#14b8a6"),
+                            borderWidth: 2,
+                            borderColor: "#ffffff"
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: "54%",
+                        plugins: {
+                            legend: { position: "bottom", labels: { font: fontePadrao, boxWidth: 12, padding: 10 } }
+                        }
+                    }
+                });
+            }
+        }
+
+        window.abrirRaioXLinhaPulso = (maquinaNome, filtroComp = "") => {
+            if (!pulsoUltimoDataset) return;
+            const oms = pulsoUltimoDataset.atual
+                .filter(o => (o.maquina || o.ativo || "Sem Máquina") === maquinaNome)
+                .filter(o => !filtroComp || extrairComponenteOmPulso(o) === filtroComp)
+                .sort((a, b) => (b._dt?.getTime() || 0) - (a._dt?.getTime() || 0));
+
+            const tit = document.getElementById("raioXPulsoTitulo");
+            const sub = document.getElementById("raioXPulsoSub");
+            const kpis = document.getElementById("raioXPulsoKpis");
+            const lista = document.getElementById("raioXPulsoLista");
+            if (tit) tit.innerText = filtroComp ? `${maquinaNome} — ${filtroComp}` : maquinaNome;
+            if (sub) sub.innerText = `${pulsoUltimoDataset.labelPeriodo} • ${oms.length} OM(s) listadas`;
+
+            const qbs = oms.filter(o => o.categoria === "QUEBRA");
+            const minQ = qbs.reduce((s, o) => s + (Number(o.tempo_min) || 0), 0);
+            const aj = oms.filter(o => ["AJUSTE", "AJUSTE POS SETUP", "ACOMPANHAMENTO"].includes(o.categoria)).length;
+            if (kpis) {
+                kpis.innerHTML = `
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[9.5px] font-extrabold text-slate-500 uppercase">Total OMs</div><div class="text-base font-extrabold text-slate-900 font-mono">${oms.length}</div></div>
+                    <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200"><div class="text-[9.5px] font-extrabold text-rose-600 uppercase">Quebras</div><div class="text-base font-extrabold text-rose-700 font-mono">${qbs.length}</div></div>
+                    <div class="p-2.5 rounded-xl bg-rose-50/50 border border-rose-200"><div class="text-[9.5px] font-extrabold text-rose-600 uppercase">Horas Paradas</div><div class="text-base font-extrabold text-rose-800 font-mono">${formatarHorasMinPulso(minQ)}</div></div>
+                    <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200"><div class="text-[9.5px] font-extrabold text-amber-700 uppercase">Ajustes / Sinais</div><div class="text-base font-extrabold text-amber-800 font-mono">${aj}</div></div>`;
+            }
+            if (lista) {
+                lista.innerHTML = oms.length ? oms.map(o => `
+                    <div class="p-3 rounded-2xl border ${o.categoria === "QUEBRA" ? "border-rose-200 bg-rose-50/35" : "border-slate-200 bg-white"} text-xs space-y-1">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded bg-slate-900 text-white font-mono text-[10px] font-extrabold">OM #${escapeHtml(o.om)}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${o.categoria === "QUEBRA" ? "bg-rose-100 text-rose-800" : "bg-sky-100 text-sky-800"}">${escapeHtml(o.categoria)}</span>
+                                ${o.severidade && o.severidade !== "NA" ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">${escapeHtml(o.severidade)}</span>` : ""}
+                                <span class="text-[10px] font-bold text-slate-500">${escapeHtml(o.equipe || "")} • ${escapeHtml(o.data || "")}</span>
+                            </div>
+                            <span class="font-mono text-[11px] font-extrabold text-slate-700">${Number(o.tempo_min || 0)} min</span>
+                        </div>
+                        <div class="font-bold text-slate-800">${escapeHtml(o.problema || "—")}</div>
+                        <div class="text-[11px] text-slate-600"><strong>Serviço:</strong> ${escapeHtml(o.servico || "—")}</div>
+                    </div>`).join("") : `<div class="p-4 text-center text-xs font-bold text-slate-500">Sem OMs nesse filtro.</div>`;
+            }
+            abrirModal("modalRaioXLinhaPulso");
+        };
+
+        // ==================== BOLETIM SEMANAL DE SEXTA-FEIRA ====================
+        function gerarConteudoBoletimSemanal(ds, notaPcm = "") {
+            const ka = ds.kpiAtual;
+            const kp = ds.kpiAnt;
+            const deltaTxt = (a, b) => !b ? "—" : `${a >= b ? "+" : ""}${Math.round(((a - b) / b) * 100)}% vs sem. ant.`;
+            const topQtd = ds.paretoQtd.slice(0, 5);
+            const topHrs = ds.paretoHoras.slice(0, 5);
+            const topAlertas = ds.alertas.slice(0, 6);
+            const estudosAbertos = estudosAqf.filter(e => calcularStatusAprovacaoEstudo(e).status !== "APROVADO").length;
+
+            const assunto = `Boletim Semanal PCM • Pulso da Fábrica (${ds.labelPeriodo})`;
+            const linhasTxt = [
+                `BOLETIM SEMANAL PCM — PULSO DA FÁBRICA (${ds.labelPeriodo})`,
+                `============================================================`,
+                `• OMs Concluídas: ${ka.total} (${deltaTxt(ka.total, kp.total)})`,
+                `• Quebras: ${ka.qtdQuebras} (${ka.graves} Graves) | Horas Paradas: ${formatarHorasMinPulso(ka.minQuebra)} | MTTR: ${ka.mttr} min`,
+                `• Índice Proativo (Programada + Preventiva + Rota): ${ka.pctProativo}%`,
+                `• Estudos AQF em andamento: ${estudosAbertos}`,
+                ``,
+                `TOP 5 PARETO — QUANTIDADE DE QUEBRAS:`,
+                ...(topQtd.length ? topQtd.map((x, i) => `  ${i + 1}. ${x.maquina}: ${x.qtd} quebra(s) (${x.pctAcum}% acum.)`) : ["  Nenhuma quebra registrada."]),
+                ``,
+                `TOP 5 PARETO — HORAS PARADAS EM QUEBRA:`,
+                ...(topHrs.length ? topHrs.map((x, i) => `  ${i + 1}. ${x.maquina}: ${formatarHorasMinPulso(x.min)} (${x.pctAcum}% acum.)`) : ["  Nenhuma parada por quebra registrada."]),
+                ``,
+                `RADAR PRÉ-QUEBRA (TENDÊNCIAS PARA A PRÓXIMA SEMANA):`,
+                ...(topAlertas.length ? topAlertas.map((a, i) => `  ${i + 1}. [${a.nivel}] ${a.maquina} (${a.componente}): ${a.titulo} — ${a.acao}`) : ["  Nenhum alerta pré-quebra crítico nesta semana."]),
+                ...(notaPcm ? ["", `OBSERVAÇÃO DO PCM: ${notaPcm}`] : [])
+            ];
+
+            const html = `
+                <div style="font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;max-width:720px;margin:0 auto;">
+                    <div style="background:#0f172a;color:#ffffff;padding:18px 22px;border-radius:14px 14px 0 0;">
+                        <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#38bdf8;">PCM Cepêra Alimentos • Fechamento Semanal</div>
+                        <div style="font-size:18px;font-weight:800;margin-top:4px;">Pulso da Fábrica — ${escapeHtml(ds.labelPeriodo)}</div>
+                    </div>
+                    <div style="border:1px solid #e2e8f0;border-top:none;border-radius:0 0 14px 14px;padding:18px 22px;background:#ffffff;">
+                        <table style="width:100%;border-collapse:separate;border-spacing:8px 0;margin:0 -8px 16px;">
+                            <tr>
+                                <td style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;text-align:center;">
+                                    <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;">OMs</div>
+                                    <div style="font-size:18px;font-weight:800;color:#0f172a;">${ka.total}</div>
+                                </td>
+                                <td style="background:#fff1f2;border:1px solid #fecdd3;border-radius:10px;padding:10px;text-align:center;">
+                                    <div style="font-size:10px;font-weight:700;color:#be123c;text-transform:uppercase;">Quebras</div>
+                                    <div style="font-size:18px;font-weight:800;color:#be123c;">${ka.qtdQuebras} (${ka.graves}G)</div>
+                                </td>
+                                <td style="background:#fff1f2;border:1px solid #fecdd3;border-radius:10px;padding:10px;text-align:center;">
+                                    <div style="font-size:10px;font-weight:700;color:#be123c;text-transform:uppercase;">Horas Paradas</div>
+                                    <div style="font-size:18px;font-weight:800;color:#9f1239;">${formatarHorasMinPulso(ka.minQuebra)}</div>
+                                </td>
+                                <td style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px;text-align:center;">
+                                    <div style="font-size:10px;font-weight:700;color:#047857;text-transform:uppercase;">Proativo</div>
+                                    <div style="font-size:18px;font-weight:800;color:#047857;">${ka.pctProativo}%</div>
+                                </td>
+                            </tr>
+                        </table>
+
+                        ${notaPcm ? `<div style="background:#eef2ff;border-left:4px solid #4f46e5;padding:10px 14px;border-radius:8px;margin-bottom:16px;font-size:12px;"><strong>Nota do PCM:</strong> ${escapeHtml(notaPcm)}</div>` : ""}
+
+                        <h3 style="font-size:13px;font-weight:800;color:#1e293b;margin:14px 0 6px;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">Pareto #1 — Top 5 Quantidade de Quebras</h3>
+                        <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px;">
+                            <thead><tr style="background:#f8fafc;color:#475569;"><th style="text-align:left;padding:6px 8px;">Máquina</th><th style="text-align:center;padding:6px 8px;">Quebras</th><th style="text-align:right;padding:6px 8px;">% Acum.</th></tr></thead>
+                            <tbody>
+                                ${topQtd.length ? topQtd.map(x => `<tr style="border-top:1px solid #f1f5f9;"><td style="padding:6px 8px;font-weight:700;">${escapeHtml(x.maquina)}</td><td style="padding:6px 8px;text-align:center;font-weight:800;color:#4338ca;">${x.qtd}</td><td style="padding:6px 8px;text-align:right;">${x.pctAcum}%</td></tr>`).join("") : `<tr><td colspan="3" style="padding:8px;color:#64748b;">Nenhuma quebra no período.</td></tr>`}
+                            </tbody>
+                        </table>
+
+                        <h3 style="font-size:13px;font-weight:800;color:#1e293b;margin:14px 0 6px;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">Pareto #2 — Top 5 Horas Paradas em Quebra</h3>
+                        <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px;">
+                            <thead><tr style="background:#f8fafc;color:#475569;"><th style="text-align:left;padding:6px 8px;">Máquina</th><th style="text-align:center;padding:6px 8px;">Tempo Parado</th><th style="text-align:right;padding:6px 8px;">% Acum.</th></tr></thead>
+                            <tbody>
+                                ${topHrs.length ? topHrs.map(x => `<tr style="border-top:1px solid #f1f5f9;"><td style="padding:6px 8px;font-weight:700;">${escapeHtml(x.maquina)}</td><td style="padding:6px 8px;text-align:center;font-weight:800;color:#be123c;">${formatarHorasMinPulso(x.min)}</td><td style="padding:6px 8px;text-align:right;">${x.pctAcum}%</td></tr>`).join("") : `<tr><td colspan="3" style="padding:8px;color:#64748b;">Nenhuma hora parada por quebra no período.</td></tr>`}
+                            </tbody>
+                        </table>
+
+                        <h3 style="font-size:13px;font-weight:800;color:#92400e;margin:14px 0 6px;border-bottom:1px solid #fde68a;padding-bottom:4px;">Radar Pré-Quebra — Pontos de Atenção para Próxima Semana</h3>
+                        ${topAlertas.length ? topAlertas.map(a => `
+                            <div style="background:${a.nivel === "ALTO" ? "#fff1f2" : "#fffbeb"};border:1px solid ${a.nivel === "ALTO" ? "#fecdd3" : "#fde68a"};border-radius:10px;padding:9px 12px;margin-bottom:8px;font-size:12px;">
+                                <div style="font-weight:800;color:${a.nivel === "ALTO" ? "#9f1239" : "#92400e"};">[${a.nivel}] ${escapeHtml(a.maquina)} — ${escapeHtml(a.componente)}</div>
+                                <div style="color:#334155;margin-top:2px;">${escapeHtml(a.titulo)} • ${escapeHtml(a.acao)}</div>
+                            </div>`).join("") : `<div style="padding:8px;color:#047857;font-weight:700;">Nenhum alerta pré-quebra crítico nesta semana.</div>`}
+
+                        <div style="margin-top:14px;padding-top:10px;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;">
+                            MTTR Médio: <strong>${ka.mttr} min</strong> • Estudos AQF em andamento: <strong>${estudosAbertos}</strong> • Gerado pela Central PCM Cepêra.
+                        </div>
+                    </div>
+                </div>`;
+
+            return { assunto, corpoTexto: linhasTxt.join("\n"), corpoHtml: html };
+        }
+
+        window.abrirModalBoletimSemanalFabrica = () => {
+            const sel = document.getElementById("boletimSemanaSelect");
+            if (sel) {
+                const pool = obterPoolOmsConfiabilidade().filter(o => o.tipo_ativo !== "NAO_ATIVO" && !o.fora_estudos_aqf);
+                const semMap = new Map();
+                pool.forEach(o => {
+                    const dt = parseDataOmParaDate(o.data);
+                    if (!dt) return;
+                    const wi = getIsoWeekInfoPulso(dt);
+                    if (!semMap.has(wi.key)) semMap.set(wi.key, wi);
+                });
+                const semanas = [...semMap.values()].sort((a, b) => b.sortKey - a.sortKey).slice(0, 12);
+                sel.innerHTML = `<option value="7d">Últimos 7 dias (Fechamento de Sexta)</option>`
+                    + semanas.map(w => `<option value="W:${w.key}">Semana ${w.label}/${w.year}</option>`).join("");
+            }
+            const inpEmail = document.getElementById("boletimEmailsInput");
+            if (inpEmail && !inpEmail.value && boletimSemanalEmailsCloud) {
+                inpEmail.value = boletimSemanalEmailsCloud;
+            }
+            atualizarPreviaBoletimSemanal();
+            abrirModal("modalBoletimSemanalFabrica");
+        };
+
+        function obterDatasetBoletimSelecionado() {
+            const val = document.getElementById("boletimSemanaSelect")?.value || "7d";
+            if (val.startsWith("W:")) {
+                return computarDatasetPulsoFabrica({ semanaKey: val.slice(2), equipe: "", setor: "", mes: "", apenasIndustriais: true });
+            }
+            return computarDatasetPulsoFabrica({ periodo: "7d", equipe: "", setor: "", mes: "", apenasIndustriais: true });
+        }
+
+        window.atualizarPreviaBoletimSemanal = () => {
+            const ds = obterDatasetBoletimSelecionado();
+            const nota = document.getElementById("boletimNotaPcmInput")?.value || "";
+            const { corpoHtml } = gerarConteudoBoletimSemanal(ds, nota);
+            const prev = document.getElementById("boletimPreviaHtml");
+            if (prev) prev.innerHTML = corpoHtml;
+        };
+
+        window.copiarResumoBoletimSemanal = async () => {
+            const ds = obterDatasetBoletimSelecionado();
+            const nota = document.getElementById("boletimNotaPcmInput")?.value || "";
+            const { corpoTexto } = gerarConteudoBoletimSemanal(ds, nota);
+            try {
+                await navigator.clipboard.writeText(corpoTexto);
+                showToast("Boletim semanal copiado! Cole no Teams ou WhatsApp.", "success");
+            } catch (_) {
+                showToast("Não foi possível copiar automaticamente.", "error");
+            }
+        };
+
+        window.imprimirBoletimSemanalA4 = () => {
+            const ds = obterDatasetBoletimSelecionado();
+            const nota = document.getElementById("boletimNotaPcmInput")?.value || "";
+            const { assunto, corpoHtml } = gerarConteudoBoletimSemanal(ds, nota);
+            const w = window.open("", "_blank");
+            if (!w) { showToast("Permita pop-ups para imprimir o Boletim A4.", "error"); return; }
+            w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${escapeHtml(assunto)}</title><style>@page{size:A4 portrait;margin:12mm;}body{margin:0;padding:12px;background:#fff;}</style></head><body>${corpoHtml}</body></html>`);
+            w.document.close();
+            setTimeout(() => { w.focus(); w.print(); }, 250);
+        };
+
+        window.enviarBoletimSemanalPowerAutomate = async () => {
+            const rawEmails = String(document.getElementById("boletimEmailsInput")?.value || "").trim();
+            const emails = [...new Set(rawEmails.split(/[;,\s]+/).map(e => e.trim()).filter(e => e.includes("@")))];
+            if (!emails.length) {
+                showToast("Informe pelo menos 1 e-mail destinatário.", "error");
+                return;
+            }
+            const url = (notifAgendaCfg.webhookUrl || "").trim();
+            if (!url) {
+                showToast("Webhook Power Automate não configurado em Agenda/Preventivas. Use Copiar ou Imprimir PDF.", "error");
+                return;
+            }
+            if (!confirm(`Confirmar envio do Boletim Semanal de Sexta para ${emails.length} destinatário(s)?\n\n${emails.join("; ")}`)) return;
+
+            boletimSemanalEmailsCloud = emails.join("; ");
+            safeStorage.set("cepera_maestri_boletim_emails", boletimSemanalEmailsCloud);
+            try {
+                await setDoc(refBoletimSemanalCloud, {
+                    destinatarios: boletimSemanalEmailsCloud,
+                    atualizado_por: usuarioLogado?.nome || "PCM",
+                    atualizado_em: new Date().toISOString()
+                });
+            } catch (_) {}
+
+            const ds = obterDatasetBoletimSelecionado();
+            const nota = document.getElementById("boletimNotaPcmInput")?.value || "";
+            const { assunto, corpoTexto, corpoHtml } = gerarConteudoBoletimSemanal(ds, nota);
+            const btn = document.getElementById("btnEnviarBoletimSemanal");
+            if (btn) btn.disabled = true;
+            try {
+                const resp = await fetch(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        para: emails.join(";"),
+                        destinatarios: emails,
+                        assunto,
+                        corpoTexto,
+                        corpoHtml,
+                        titulo: assunto,
+                        origem: "maestri_boletim_semanal_sexta"
+                    })
+                });
+                if (resp.ok) {
+                    showToast(`Boletim Semanal enviado via Power Automate para ${emails.length} destinatário(s)!`, "success");
+                    fecharModal("modalBoletimSemanalFabrica");
+                } else {
+                    showToast(`Power Automate retornou HTTP ${resp.status}.`, "error");
+                }
+            } catch (_) {
+                showToast("Falha de rede ao acionar Power Automate. Use Copiar ou Imprimir PDF.", "error");
             } finally {
                 if (btn) btn.disabled = false;
             }
@@ -19241,6 +20458,18 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                             try { safeStorage.set("cepera_maestri_pares_distintos", JSON.stringify(paresDistintosBiblio)); } catch (_) {}
                             recalcularNosPosAuditoria();
                             if (document.getElementById("biblioDivergenciasLista")) renderBibliotecarioView();
+                        }
+                    }
+                }, () => {});
+            } catch (_) {}
+
+            try {
+                onSnapshot(refBoletimSemanalCloud, snap => {
+                    if (snap.exists()) {
+                        const data = snap.data() || {};
+                        if (typeof data.destinatarios === "string" && data.destinatarios.trim()) {
+                            boletimSemanalEmailsCloud = data.destinatarios.trim();
+                            try { safeStorage.set("cepera_maestri_boletim_emails", boletimSemanalEmailsCloud); } catch (_) {}
                         }
                     }
                 }, () => {});
