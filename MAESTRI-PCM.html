@@ -2989,6 +2989,7 @@
         const refAprovacaoAqfCfg = doc(db, "config", "maestri_aprovacao_aqf");
         const refManuaisSpCfg = doc(db, "config", "maestri_manuais_sharepoint");
         const refGeminiCofreCloud = doc(db, "pcm_config", "maestri_gemini_cofre");
+        const refBiblioDistintosCloud = doc(db, "pcm_config", "maestri_biblio_distintos");
         let chaveGeminiNuvem = "";
         let geminiCloudShareAtivo = true;
 
@@ -3043,9 +3044,9 @@
         window.isTreinoSetOutVisivel = () => Boolean(typeof isAdminMasterAtivo === "function" && isAdminMasterAtivo() && adminExibirTreinoSetOut);
 
         const PARADAS_BIB = new Set([
-            "para", "com", "sem", "dos", "das", "que", "foi", "pela", "pelo",
+            "para", "com", "dos", "das", "que", "foi", "pela", "pelo",
             "esta", "estava", "apos", "sobre", "mais", "menos", "muito",
-            "pouco", "tambem", "fazer", "feito", "realizado", "realizada",
+            "tambem", "fazer", "feito", "realizado", "realizada",
             "maquina", "equipamento", "servico", "ordem", "linha", "setor"
         ]);
 
@@ -3223,6 +3224,7 @@ service cloud.firestore {
         let omsAuditadas = [];
         let bibliotecaCorrecoes = [];
         let divergenciasSupervisores = [];
+        let paresDistintosBiblio = {};
         let qualidadeEquipes = {};
         let confiabilidadeData = {};
         let estudosAqf = [];
@@ -3717,13 +3719,52 @@ service cloud.firestore {
         };
 
         // ================= MOTOR DETERMINÍSTICO & REGRAS DOS 9 NÓS NO NAVEGADOR =================
+        const PALAVRAS_CRITICAS_3L = new Set(["sem", "nao", "mal", "uso"]);
+
+        function extrairSinaisContextoBiblio(problema, servico, justificativa = "") {
+            const txt = normKey(`${problema || ""} ${servico || ""} ${justificativa || ""}`);
+            const sinais = new Set();
+            if (/\b(?:trabalh\w*\s+sem|rod\w*\s+sem|rod\w*\s+a\s+seco|a\s+seco|sem\s+produt\w*|sem\s+agua|sem\s+lubrific\w*|falt\w*\s+de\s+produt\w*)\b/.test(txt)) {
+                sinais.add("CAUSA:SEM_PRODUTO");
+            }
+            if (/\b(?:operador|mal\s+uso|mau\s+uso|uso\s+indevid\w*|erro\s+operacional|esquec\w*|deixou\s+(?:ligad|abert|fechad))\b/.test(txt)) {
+                sinais.add("CAUSA:FALHA_OP");
+            }
+            if (/\b(?:pouco\s+produt\w*|mandando\s+pouco|baixa\s+vazao|pouca\s+vazao|perda\s+de\s+eficiencia|aumento\s+de\s+eficiencia|eficiencia|desgaste\s+natural)\b/.test(txt)) {
+                sinais.add("CAUSA:BAIXA_EFICIENCIA");
+            }
+            if (/\b(?:em\s+janela|janela\s+de|parada\s+programad\w*|manutencao\s+programad\w*|troca\s+programad\w*|planejad\w*)\b/.test(txt)) {
+                sinais.add("CAUSA:PROGRAMADA_JANELA");
+            }
+            return sinais;
+        }
+
+        function chaveParBiblio(omA, omB) {
+            const a = String(omA || "").trim();
+            const b = String(omB || "").trim();
+            if (!a || !b) return "";
+            return a <= b ? `${a}::${b}` : `${b}::${a}`;
+        }
+
+        function saoContextosOpostosBiblio(regA, regB) {
+            const sA = extrairSinaisContextoBiblio(regA?.problema, regA?.servico, regA?.justificativa_supervisor);
+            const sB = extrairSinaisContextoBiblio(regB?.problema, regB?.servico, regB?.justificativa_supervisor);
+            const ehOpA = sA.has("CAUSA:SEM_PRODUTO") || sA.has("CAUSA:FALHA_OP");
+            const ehOpB = sB.has("CAUSA:SEM_PRODUTO") || sB.has("CAUSA:FALHA_OP");
+            const ehProgA = sA.has("CAUSA:BAIXA_EFICIENCIA") || sA.has("CAUSA:PROGRAMADA_JANELA");
+            const ehProgB = sB.has("CAUSA:BAIXA_EFICIENCIA") || sB.has("CAUSA:PROGRAMADA_JANELA");
+            return (ehOpA && !ehOpB && ehProgB && !ehProgA) || (ehOpB && !ehOpA && ehProgA && !ehProgB);
+        }
+
         function assinaturaCaso(problema, servico) {
             const words = normKey(`${problema || ""} ${servico || ""}`).split(" ");
-            return new Set(
+            const base = new Set(
                 words
-                    .filter(w => w.length > 3 && !PARADAS_BIB.has(w))
-                    .map(w => w.replace(/s$/, "").slice(0, 5))
+                    .filter(w => (w.length > 3 || PALAVRAS_CRITICAS_3L.has(w)) && !PARADAS_BIB.has(w))
+                    .map(w => PALAVRAS_CRITICAS_3L.has(w) ? w : w.replace(/s$/, "").slice(0, 5))
             );
+            extrairSinaisContextoBiblio(problema, servico).forEach(s => base.add(s));
+            return base;
         }
 
         function jaccardSets(setA, setB) {
@@ -4179,10 +4220,12 @@ service cloud.firestore {
 
             // 2. Memória validada do Bibliotecário (Jaccard >= 0.65)
             const assAlvo = assinaturaCaso(p, s);
+            const omAlvoCtx = { problema: p, servico: s };
             let bestSim = 0;
             let bestRegra = null;
             for (const reg of bibliotecaCorrecoes) {
                 if (reg.status === "REVERTIDO" || !reg.categoria_supervisor) continue;
+                if (saoContextosOpostosBiblio(omAlvoCtx, reg)) continue;
                 const assReg = reg._assinaturaSet || assinaturaCaso(reg.problema, reg.servico);
                 const sim = jaccardSets(assAlvo, assReg);
                 if (sim > bestSim) { bestSim = sim; bestRegra = reg; }
@@ -4462,13 +4505,27 @@ service cloud.firestore {
             for (let i = 0; i < ativas.length; i++) {
                 for (let j = i + 1; j < ativas.length; j++) {
                     if (ativas[i].categoria_supervisor === ativas[j].categoria_supervisor) continue;
+                    const pairKey = chaveParBiblio(ativas[i].om, ativas[j].om);
+                    if (pairKey && paresDistintosBiblio[pairKey]) continue;
+                    if (saoContextosOpostosBiblio(ativas[i], ativas[j])) continue;
                     const sim = jaccardSets(ativas[i]._assinaturaSet, ativas[j]._assinaturaSet);
                     if (sim >= 0.35) {
+                        const setA = ativas[i]._assinaturaSet;
+                        const setB = ativas[j]._assinaturaSet;
+                        const comuns = [...setA].filter(x => setB.has(x) && !x.startsWith("CAUSA:")).slice(0, 6);
+                        const exclusivosA = [...setA].filter(x => !setB.has(x)).slice(0, 4);
+                        const exclusivosB = [...setB].filter(x => !setA.has(x)).slice(0, 4);
+                        const mesmoRevisor = Boolean(ativas[i].supervisor && ativas[j].supervisor && normKey(ativas[i].supervisor) === normKey(ativas[j].supervisor));
                         divs.push({
                             id: `div_${i}_${j}`,
+                            pairKey,
                             idxA: i,
                             idxB: j,
                             sim: Math.round(sim * 100),
+                            comuns,
+                            exclusivosA,
+                            exclusivosB,
+                            mesmoRevisor,
                             a: ativas[i],
                             b: ativas[j]
                         });
@@ -7632,6 +7689,7 @@ RETORNE EXCLUSIVAMENTE UM OBJETO JSON VÁLIDO (sem texto fora do JSON) COM A EST
                 safeStorage.set("cepera_maestri_om_revisoes", JSON.stringify(revisoesPorOm));
                 safeStorage.set("cepera_maestri_servicos_manuais", JSON.stringify(servicosManuaisPorOm));
                 safeStorage.set("cepera_maestri_biblioteca", JSON.stringify(bibliotecaCorrecoes.slice(0, 400)));
+                safeStorage.set("cepera_maestri_pares_distintos", JSON.stringify(paresDistintosBiblio || {}));
 
                 // Mantém últimos 5 lotes auditados com snapshot compacto para evitar reauditoria acidental
                 const keys = Object.keys(lotesAuditadosMap);
@@ -7691,6 +7749,14 @@ RETORNE EXCLUSIVAMENTE UM OBJETO JSON VÁLIDO (sem texto fora do JSON) COM A EST
                 if (rawBib) {
                     const arrBib = JSON.parse(rawBib);
                     if (Array.isArray(arrBib) && arrBib.length) bibliotecaCorrecoes = arrBib;
+                }
+            } catch (_) {}
+
+            try {
+                const rawDist = safeStorage.get("cepera_maestri_pares_distintos");
+                if (rawDist) {
+                    const parsedDist = JSON.parse(rawDist);
+                    if (parsedDist && typeof parsedDist === "object") paresDistintosBiblio = parsedDist;
                 }
             } catch (_) {}
 
@@ -12875,6 +12941,17 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
         };
 
         // VIEW 4: NÓ 6 — BIBLIOTECÁRIO & DETECTOR DE DIVERGÊNCIA
+        async function salvarParesDistintosBiblioNuvem() {
+            salvarEstadoPersistidoMaestri();
+            try {
+                await setDoc(refBiblioDistintosCloud, {
+                    pares: paresDistintosBiblio || {},
+                    atualizado_por: usuarioLogado?.nome || "PCM",
+                    atualizado_em: new Date().toISOString()
+                });
+            } catch (_) {}
+        }
+
         window.renderBibliotecarioView = () => {
             const badgeDiv = document.getElementById("biblioDivCountBadge");
             if (badgeDiv) {
@@ -12883,32 +12960,66 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             }
 
             const divBox = document.getElementById("biblioDivergenciasLista");
+            const paresList = Object.entries(paresDistintosBiblio || {});
+            const paresDistHtml = paresList.length ? `
+                <details class="mt-2 rounded-2xl bg-slate-50 border border-slate-200 overflow-hidden">
+                    <summary class="px-3.5 py-2 text-[11px] font-extrabold text-slate-600 cursor-pointer select-none flex items-center justify-between hover:bg-slate-100/70">
+                        <span>Pares validados como casos distintos (${paresList.length})</span>
+                        <span class="text-[10px] text-emerald-700">Ambas regras mantidas</span>
+                    </summary>
+                    <div class="px-3.5 pb-3 pt-1.5 space-y-1.5 border-t border-slate-200/80">
+                        ${paresList.map(([k, info]) => `
+                            <div class="p-2.5 rounded-xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                <div>
+                                    <span class="font-extrabold text-slate-800">OM #${escapeHtml(info.omA || k.split("::")[0])} (${escapeHtml(info.catA || "—")}) × OM #${escapeHtml(info.omB || k.split("::")[1])} (${escapeHtml(info.catB || "—")})</span>
+                                    ${info.motivo ? `<div class="text-[10.5px] text-slate-500 mt-0.5">${escapeHtml(info.motivo)}</div>` : ""}
+                                    <div class="text-[10px] text-slate-400">Validado por ${escapeHtml(info.por || "PCM")}</div>
+                                </div>
+                                <button type="button" onclick="reabrirParDistintoSupervisor('${escapeHtml(k)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 text-[10px] font-extrabold shrink-0">Reabrir</button>
+                            </div>
+                        `).join("")}
+                    </div>
+                </details>` : "";
+
             if (!divergenciasSupervisores.length) {
-                divBox.innerHTML = `<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900 flex items-center gap-2">${SVG_ICO.check} Consenso 100% entre supervisores! Nenhuma regra com assinatura similar e categorias conflitantes.</div>`;
+                divBox.innerHTML = `<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900 flex items-center gap-2">${SVG_ICO.check} Consenso 100% entre supervisores! Nenhuma regra com assinatura similar e categorias conflitantes.</div>${paresDistHtml}`;
             } else {
                 divBox.innerHTML = divergenciasSupervisores.map(d => `
-                    <div class="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-2 text-xs">
+                    <div class="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-2.5 text-xs">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="font-extrabold text-rose-900 inline-flex items-center gap-1.5">${SVG_ICO.alert} Divergência Detectada (Similaridade Jaccard: ${d.sim}%)</span>
-                            <div class="flex gap-1.5">
-                                <button type="button" onclick="arbitrarDivergenciaSupervisor(${d.idxA}, ${d.idxB})" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-extrabold">Manter ${escapeHtml(d.a.categoria_supervisor)}</button>
-                                <button type="button" onclick="arbitrarDivergenciaSupervisor(${d.idxB}, ${d.idxA})" class="px-2.5 py-1 rounded-lg bg-sky-700 text-white text-[10px] font-extrabold">Manter ${escapeHtml(d.b.categoria_supervisor)}</button>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="font-extrabold text-rose-900 inline-flex items-center gap-1.5">${SVG_ICO.alert} Divergência Detectada (Similaridade Jaccard: ${d.sim}%)</span>
+                                ${d.mesmoRevisor ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-extrabold">Mesmo revisor • verifique se são casos distintos</span>` : ""}
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" onclick="validarParDistintoSupervisor(${d.idxA}, ${d.idxB})" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold shadow-sm">✓ Ambas corretas (Casos distintos)</button>
+                                <button type="button" onclick="arbitrarDivergenciaSupervisor(${d.idxA}, ${d.idxB})" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-extrabold">Manter ${escapeHtml(d.a.categoria_supervisor)}</button>
+                                <button type="button" onclick="arbitrarDivergenciaSupervisor(${d.idxB}, ${d.idxA})" class="px-2.5 py-1 rounded-lg bg-sky-700 hover:bg-sky-800 text-white text-[10px] font-extrabold">Manter ${escapeHtml(d.b.categoria_supervisor)}</button>
                             </div>
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-                            <div class="p-2.5 rounded-xl bg-white border border-rose-200"><strong>OM #${escapeHtml(d.a.om)} (${escapeHtml(d.a.supervisor)} → ${escapeHtml(d.a.categoria_supervisor)}):</strong> ${escapeHtml(d.a.problema)} / ${escapeHtml(d.a.servico)}</div>
-                            <div class="p-2.5 rounded-xl bg-white border border-rose-200"><strong>OM #${escapeHtml(d.b.om)} (${escapeHtml(d.b.supervisor)} → ${escapeHtml(d.b.categoria_supervisor)}):</strong> ${escapeHtml(d.b.problema)} / ${escapeHtml(d.b.servico)}</div>
+                            <div class="p-2.5 rounded-xl bg-white border border-rose-200 space-y-1">
+                                <div><strong>OM #${escapeHtml(d.a.om)} (${escapeHtml(d.a.supervisor)} → ${escapeHtml(d.a.categoria_supervisor)}):</strong> ${escapeHtml(d.a.problema)} / ${escapeHtml(d.a.servico)}</div>
+                                ${d.a.justificativa_supervisor ? `<div class="text-[10.5px] text-slate-500"><strong>Motivo:</strong> ${escapeHtml(d.a.justificativa_supervisor)}</div>` : ""}
+                            </div>
+                            <div class="p-2.5 rounded-xl bg-white border border-rose-200 space-y-1">
+                                <div><strong>OM #${escapeHtml(d.b.om)} (${escapeHtml(d.b.supervisor)} → ${escapeHtml(d.b.categoria_supervisor)}):</strong> ${escapeHtml(d.b.problema)} / ${escapeHtml(d.b.servico)}</div>
+                                ${d.b.justificativa_supervisor ? `<div class="text-[10.5px] text-slate-500"><strong>Motivo:</strong> ${escapeHtml(d.b.justificativa_supervisor)}</div>` : ""}
+                            </div>
                         </div>
-                    </div>`).join("");
+                        ${(d.comuns && d.comuns.length) ? `<div class="text-[10px] font-semibold text-slate-500">Termos em comum que dispararam o alerta: <span class="font-mono text-slate-700">${escapeHtml(d.comuns.join(", "))}</span></div>` : ""}
+                    </div>`).join("") + paresDistHtml;
             }
 
             const busca = normKey(document.getElementById("biblioBusca")?.value || "");
-            const regras = bibliotecaCorrecoes.filter(r => {
-                if (!busca) return true;
-                return normKey(`${r.om} ${r.ativo} ${r.problema} ${r.servico} ${r.categoria_supervisor} ${r.sinal}`).includes(busca);
-            });
+            const regras = bibliotecaCorrecoes
+                .map((r, realIdx) => ({ r, realIdx }))
+                .filter(({ r }) => {
+                    if (!busca) return true;
+                    return normKey(`${r.om} ${r.ativo} ${r.problema} ${r.servico} ${r.categoria_supervisor} ${r.sinal}`).includes(busca);
+                });
 
-            document.getElementById("biblioRegrasLista").innerHTML = regras.map((r, idx) => `
+            document.getElementById("biblioRegrasLista").innerHTML = regras.map(({ r, realIdx }) => `
                 <div class="p-3.5 rounded-2xl border ${r.status === "REVERTIDO" ? "bg-slate-100 border-slate-200 opacity-60" : "bg-white border-slate-200"} flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                     <div class="space-y-1">
                         <div class="flex flex-wrap items-center gap-1.5">
@@ -12920,23 +13031,69 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                         <div class="font-bold text-slate-800">${escapeHtml(r.ativo)} — ${escapeHtml(r.problema)} → ${escapeHtml(r.servico)}</div>
                         <div class="text-[11px] text-slate-500">Motivo: ${escapeHtml(r.justificativa_supervisor)}</div>
                     </div>
-                    <button type="button" onclick="alternarStatusRegraBiblio(${idx})" class="px-3 py-1.5 rounded-xl border text-[11px] font-extrabold shrink-0 ${r.status === "REVERTIDO" ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"}">
+                    <button type="button" onclick="alternarStatusRegraBiblio(${realIdx})" class="px-3 py-1.5 rounded-xl border text-[11px] font-extrabold shrink-0 ${r.status === "REVERTIDO" ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"}">
                         ${r.status === "REVERTIDO" ? "Reativar Regra" : "Desativar Regra"}
                     </button>
                 </div>`).join("");
         };
 
-        window.arbitrarDivergenciaSupervisor = (idxVencedor, idxRevertido) => {
+        window.validarParDistintoSupervisor = async (idxA, idxB) => {
             const ativas = bibliotecaCorrecoes.filter(b => b.status !== "REVERTIDO" && b.categoria_supervisor);
-            if (ativas[idxRevertido]) ativas[idxRevertido].status = "REVERTIDO";
+            const regA = ativas[idxA];
+            const regB = ativas[idxB];
+            if (!regA || !regB) return;
+            const pairKey = chaveParBiblio(regA.om, regB.om);
+            if (!pairKey) return;
+            const motivoPadrao = `OM #${regA.om} (${regA.categoria_supervisor}) e OM #${regB.om} (${regB.categoria_supervisor}) são situações distintas — ambas corretas.`;
+            const motivo = prompt("Opcional — descreva rapidamente a diferença entre os 2 casos para memória da equipe:", motivoPadrao);
+            if (motivo === null) return;
+            paresDistintosBiblio[pairKey] = {
+                omA: String(regA.om),
+                catA: regA.categoria_supervisor,
+                omB: String(regB.om),
+                catB: regB.categoria_supervisor,
+                motivo: String(motivo || "").trim(),
+                por: usuarioLogado?.nome || "PCM",
+                em: new Date().toISOString()
+            };
+            await salvarParesDistintosBiblioNuvem();
+            recalcularNosPosAuditoria();
+            renderBibliotecarioView();
+            showToast("Validado! Ambas as regras mantidas como casos distintos (salvo na nuvem).", "success");
+        };
+
+        window.reabrirParDistintoSupervisor = async (pairKey) => {
+            if (!pairKey || !paresDistintosBiblio[pairKey]) return;
+            delete paresDistintosBiblio[pairKey];
+            await salvarParesDistintosBiblioNuvem();
+            recalcularNosPosAuditoria();
+            renderBibliotecarioView();
+            showToast("Par reaberto para verificação do Detector de Divergência.", "info");
+        };
+
+        window.arbitrarDivergenciaSupervisor = async (idxVencedor, idxRevertido) => {
+            const ativas = bibliotecaCorrecoes.filter(b => b.status !== "REVERTIDO" && b.categoria_supervisor);
+            const rev = ativas[idxRevertido];
+            if (rev) {
+                rev.status = "REVERTIDO";
+                salvarEstadoPersistidoMaestri();
+                if (rev.id) {
+                    try { await setDoc(doc(colMaestriCorr, rev.id), { status: "REVERTIDO" }, { merge: true }); } catch (_) {}
+                }
+            }
             recalcularNosPosAuditoria();
             renderBibliotecarioView();
             showToast("Divergência arbitrada! Regra conflitante marcada como revertida.", "success");
         };
 
-        window.alternarStatusRegraBiblio = (idx) => {
-            if (!bibliotecaCorrecoes[idx]) return;
-            bibliotecaCorrecoes[idx].status = bibliotecaCorrecoes[idx].status === "REVERTIDO" ? "CONFIRMADO" : "REVERTIDO";
+        window.alternarStatusRegraBiblio = async (idx) => {
+            const reg = bibliotecaCorrecoes[idx];
+            if (!reg) return;
+            reg.status = reg.status === "REVERTIDO" ? "CONFIRMADO" : "REVERTIDO";
+            salvarEstadoPersistidoMaestri();
+            if (reg.id) {
+                try { await setDoc(doc(colMaestriCorr, reg.id), { status: reg.status }, { merge: true }); } catch (_) {}
+            }
             recalcularNosPosAuditoria();
             renderBibliotecarioView();
         };
@@ -19061,11 +19218,33 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             onSnapshot(colMaestriCorr, snap => {
                 const remote = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 if (remote.length) {
-                    const existOms = new Set(bibliotecaCorrecoes.map(x => String(x.om)));
-                    remote.forEach(r => { if (!existOms.has(String(r.om))) bibliotecaCorrecoes.push(r); });
+                    const porOm = new Map(bibliotecaCorrecoes.map(x => [String(x.om), x]));
+                    remote.forEach(r => {
+                        const key = String(r.om);
+                        if (!porOm.has(key)) {
+                            bibliotecaCorrecoes.push(r);
+                        } else if (r.status) {
+                            porOm.get(key).status = r.status;
+                            if (r.id) porOm.get(key).id = r.id;
+                        }
+                    });
                     atualizarPosSyncModuloCentral();
                 }
             }, () => {});
+
+            try {
+                onSnapshot(refBiblioDistintosCloud, snap => {
+                    if (snap.exists()) {
+                        const data = snap.data() || {};
+                        if (data.pares && typeof data.pares === "object") {
+                            paresDistintosBiblio = { ...data.pares };
+                            try { safeStorage.set("cepera_maestri_pares_distintos", JSON.stringify(paresDistintosBiblio)); } catch (_) {}
+                            recalcularNosPosAuditoria();
+                            if (document.getElementById("biblioDivergenciasLista")) renderBibliotecarioView();
+                        }
+                    }
+                }, () => {});
+            } catch (_) {}
 
             try {
                 onSnapshot(colMaestriRodadas, snap => {
