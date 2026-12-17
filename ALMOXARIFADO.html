@@ -2449,7 +2449,7 @@
                 </div>
                 <div class="flex gap-2 pt-2 border-t border-slate-100">
                     <button type="button" onclick="fecharModalAlm('modalEntradaSc')" class="btn-touch bg-slate-100 text-slate-700 flex-1 text-xs">Cancelar</button>
-                    <button type="submit" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white flex-1 text-xs shadow-sm">Confirmar Entrada no Estoque</button>
+                    <button type="submit" id="btnSubmitEntradaSc" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white flex-1 text-xs shadow-sm">Confirmar Entrada no Estoque</button>
                 </div>
             </form>
         </div>
@@ -8180,7 +8180,8 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                                 <div class="flex flex-wrap items-center justify-end gap-1.5">
                                     ${isAdm && !sc.validado_pcm_por ? `<button type="button" onclick="validarScConjunta('${escapeHtml(sc.id)}', 'PCM')" class="btn-touch bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] py-1.5 px-3">Comprovar PCM</button>` : ""}
                                     ${(isAlm || isAdm) && !sc.validado_almox_por ? `<button type="button" onclick="validarScConjunta('${escapeHtml(sc.id)}', 'ALMOX')" class="btn-touch bg-sky-600 hover:bg-sky-700 text-white text-[11px] py-1.5 px-3">Confirmar Almox.</button>` : ""}
-                                    ${podeEntSc ? `<button type="button" onclick="abrirModalEntradaSc('${escapeHtml(sc.id)}')" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] py-1.5 px-3 shadow-2xs">Registrar Entrada (NF)</button>` : ""}
+                                    ${podeEntSc && qtdRest > 0 ? `<button type="button" onclick="abrirModalEntradaSc('${escapeHtml(sc.id)}')" class="btn-touch bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] py-1.5 px-3 shadow-2xs">Registrar Entrada (NF)</button>` : ""}
+                                    ${(isAdm || podeEntSc) && qtdRest <= 0 ? `<button type="button" onclick="concluirScJaRecebida('${escapeHtml(sc.id)}')" class="btn-touch bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] py-1.5 px-3 shadow-2xs" title="Quantidade 100% recebida: concluir S.C. sem gerar nova movimentação">Concluir S.C. (100% Recebida)</button>` : ""}
                                     ${(isAdm || podeEntSc) ? `<button type="button" onclick="cancelarScAlm('${escapeHtml(sc.id)}')" class="btn-touch bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] py-1.5 px-2.5">Cancelar</button>` : ""}
                                 </div>` : ""}
                         </div>
@@ -8336,6 +8337,33 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             showToast(`${prefDoc} ${scNum} registrada com sucesso!`, "success");
         };
 
+        function calcularStatusScAposValidacao(sc) {
+            if (!sc) return "EM_COMPRA";
+            if (sc.status === "CANCELADA") return "CANCELADA";
+            const qtdSol = Math.max(0, Number(sc.qtd_solicitada || 0));
+            const qtdRec = Math.max(0, Number(sc.qtd_recebida || 0));
+            if (sc.status === "CONCLUIDA" || (qtdSol > 0 && qtdRec >= qtdSol)) return "CONCLUIDA";
+            return qtdRec > 0 ? "PARCIAL" : "EM_COMPRA";
+        }
+
+        window.concluirScJaRecebida = async (scId) => {
+            const sc = scsList.find(s => s.id === scId);
+            if (!sc) return;
+            const qtdSol = Math.max(0, Number(sc.qtd_solicitada || 0));
+            const qtdRec = Math.max(0, Number(sc.qtd_recebida || 0));
+            if (qtdSol > 0 && qtdRec < qtdSol) {
+                showToast("Ainda há saldo restante a receber nesta S.C.", "warning");
+                return;
+            }
+            const agora = new Date().toISOString();
+            const patch = { status: "CONCLUIDA", qtd_restante: 0, atualizado_em: agora };
+            Object.assign(sc, patch);
+            try { await updateDoc(doc(colScs, sc.id), patch); } catch (_) {}
+            atualizarBadgesGlobais();
+            renderAbaAtual();
+            showToast(`S.C. ${sc.sc_sankhya || sc.codigo} marcada como Concluída (sem duplicar movimentação)!`, "success");
+        };
+
         window.validarScConjunta = async (scId, papel) => {
             const sc = scsList.find(s => s.id === scId);
             if (!sc) return;
@@ -8346,7 +8374,8 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 if (!isAdminRole(usuarioLogado?.role) && !usuarioLogado?.isMaster) { showToast("Somente Admin/PCM pode comprovar pelo PCM.", "error"); return; }
                 patch.validado_pcm_por = autor;
                 patch.validado_pcm_em = agora;
-                if (sc.status === "AGUARDANDO_VALIDACAO_PCM") patch.status = Number(sc.qtd_recebida || 0) > 0 ? "PARCIAL" : "EM_COMPRA";
+                patch.status = calcularStatusScAposValidacao(sc);
+                if (patch.status === "CONCLUIDA") patch.qtd_restante = 0;
             } else {
                 patch.validado_almox_por = autor;
                 patch.validado_almox_em = agora;
@@ -8371,9 +8400,15 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             if (!temPermissaoAlm("entrada_sc")) { showToast("Sem permissão para registrar entrada de S.C.", "error"); return; }
             const sc = scsList.find(s => s.id === scId);
             if (!sc) return;
+            const qtdSol = Math.max(0, Number(sc.qtd_solicitada || 0));
+            const qtdRec = Math.max(0, Number(sc.qtd_recebida || 0));
+            const rest = Math.max(0, Number(sc.qtd_restante ?? (qtdSol - qtdRec)));
+            if (sc.status === "CONCLUIDA" || rest <= 0) {
+                showToast("Esta S.C. já foi 100% recebida. Clique em 'Concluir S.C.' para regularizar sem duplicar entrada.", "info");
+                return;
+            }
             document.getElementById("entScId").value = sc.id;
-            const rest = Math.max(0, Number(sc.qtd_restante ?? sc.qtd_solicitada ?? 0));
-            document.getElementById("entScQtd").value = String(rest || 1);
+            document.getElementById("entScQtd").value = String(rest);
             document.getElementById("entScNf").value = "";
             document.getElementById("entScFornecedor").value = sc.fornecedor || "";
             document.getElementById("entScObs").value = "";
@@ -8384,12 +8419,23 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             abrirModalAlm("modalEntradaSc");
         };
 
+        let salvandoEntradaSc = false;
         window.salvarEntradaScSubmit = async (e) => {
             e.preventDefault();
+            if (salvandoEntradaSc) return;
             if (!temPermissaoAlm("entrada_sc")) return;
             const scId = document.getElementById("entScId").value;
             const sc = scsList.find(s => s.id === scId);
             if (!sc) return;
+
+            const qtdSolAtual = Math.max(0, Number(sc.qtd_solicitada || 0));
+            const qtdRecAtual = Math.max(0, Number(sc.qtd_recebida || 0));
+            const restAtual = Math.max(0, Number(sc.qtd_restante ?? (qtdSolAtual - qtdRecAtual)));
+            if (sc.status === "CONCLUIDA" || restAtual <= 0) {
+                showToast("Esta S.C. já foi 100% recebida. Nenhuma movimentação foi duplicada.", "warning");
+                fecharModalAlm("modalEntradaSc");
+                return;
+            }
 
             const qtdRecAgora = Math.max(0.01, Number(document.getElementById("entScQtd").value || 0));
             const nf = (document.getElementById("entScNf").value || "").trim();
@@ -8397,95 +8443,119 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             const obs = (document.getElementById("entScObs").value || "").trim();
             if (!nf) { showToast("Informe o nº da Nota Fiscal (NF).", "error"); return; }
 
-            const agora = new Date().toISOString();
-            const autor = usuarioLogado?.nome || usuarioLogado?.user || "Almoxarife";
-            const est = estoqueByCode.get(sc.codigo);
-            let saldoAntes = 0;
-            let saldoDepois = qtdRecAgora;
-
-            if (est) {
-                saldoAntes = Number(est.qtd_atual || 0);
-                saldoDepois = saldoAntes + qtdRecAgora;
-                est.qtd_atual = saldoDepois;
-                est.atualizado_em = agora;
-                try { await updateDoc(doc(colEstoque, est.codigo), { qtd_atual: saldoDepois, atualizado_em: agora }); } catch (_) {}
-            } else {
-                const novoEst = {
-                    codigo: sc.codigo,
-                    titulo: sc.titulo,
-                    unidade: "UN",
-                    tipo_peca: sankhyaCatalogo.find(s => s.codigo === sc.codigo)?.tipo_peca || "MECANICOS",
-                    qtd_atual: qtdRecAgora,
-                    minimo: 0,
-                    maximo: 0,
-                    sem_controle_minmax: true,
-                    area: AREAS_OFICIAIS[0],
-                    rua: "", predio: "", nivel: "", apartamento: "",
-                    localizacao_fmt: "SEM ENDEREÇO",
-                    maquinas_vinculadas: [],
-                    foto_b64: "",
-                    status_cadastro: "ATIVO",
-                    criado_por: autor,
-                    criado_em: agora,
-                    atualizado_em: agora
-                };
-                estoqueByCode.set(novoEst.codigo, novoEst);
-                estoqueList = [...estoqueByCode.values()].sort((a, b) => a.titulo.localeCompare(b.titulo, "pt-BR"));
-                try { await setDoc(doc(colEstoque, novoEst.codigo), novoEst); } catch (_) {}
+            // Proteção extra contra duplo disparo com mesma NF + Qtd em menos de 20s
+            const agoraMs = Date.now();
+            const dupRecente = (sc.entradas_parciais || []).some(ent => {
+                const t = new Date(ent.data || 0).getTime();
+                return String(ent.nf || "").trim().toUpperCase() === nf.toUpperCase()
+                    && Number(ent.qtd || 0) === qtdRecAgora
+                    && Number.isFinite(t) && (agoraMs - t) < 20000;
+            });
+            if (dupRecente) {
+                showToast(`Entrada com NF ${nf} (+${qtdRecAgora}) já foi registrada agora há pouco. Duplicação bloqueada!`, "warning");
+                fecharModalAlm("modalEntradaSc");
+                return;
             }
 
-            const prefDocMov = sc.tipo_documento === "PC" ? "P.C." : "S.C.";
-            const prefCodMov = sc.tipo_documento === "PC" ? "PC" : "SC";
-            const movId = `mov_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-            const movDoc = {
-                id: movId,
-                tipo: "ENTRADA",
-                codigo: sc.codigo,
-                titulo: sc.titulo,
-                localizacao_fmt: est?.localizacao_fmt || "SEM ENDEREÇO",
-                quantidade: qtdRecAgora,
-                saldo_antes: saldoAntes,
-                saldo_depois: saldoDepois,
-                sc_sankhya: sc.sc_sankhya || "",
-                tipo_documento: sc.tipo_documento || "SC",
-                nf_numero: nf,
-                fornecedor: forn,
-                os_numero: `${prefCodMov} ${sc.sc_sankhya || ""}`.trim(),
-                setor: "ALMOXARIFADO",
-                maquina: forn || "Recebimento de Compras",
-                retirante_tipo: "INTERNO",
-                retirante_nome: forn || autor,
-                almoxarife_nome: autor,
-                justificativa: obs || `Entrada ${prefDocMov} ${sc.sc_sankhya} (NF ${nf})`,
-                mes_key: getMesKey(agora),
-                data_mov: agora,
-                criado_em: agora
-            };
-            movsList = [movDoc, ...movsList];
-            try { await setDoc(doc(colMovs, movId), movDoc); } catch (_) {}
+            salvandoEntradaSc = true;
+            const btnSub = document.getElementById("btnSubmitEntradaSc");
+            const btnTxtOrig = btnSub ? btnSub.textContent : "";
+            if (btnSub) { btnSub.disabled = true; btnSub.textContent = "Registrando..."; }
 
-            const novaRecebida = Number(sc.qtd_recebida || 0) + qtdRecAgora;
-            const novaRestante = Math.max(0, Number(sc.qtd_solicitada || 0) - novaRecebida);
-            const entradas = Array.isArray(sc.entradas_parciais) ? [...sc.entradas_parciais] : [];
-            entradas.push({ qtd: qtdRecAgora, nf, fornecedor: forn, obs, por: autor, data: agora });
-            const novoStatus = novaRestante <= 0 ? "CONCLUIDA" : "PARCIAL";
-            const scPatch = {
-                qtd_recebida: novaRecebida,
-                qtd_restante: novaRestante,
-                fornecedor: forn,
-                entradas_parciais: entradas,
-                status: novoStatus,
-                validado_almox_por: sc.validado_almox_por || autor,
-                validado_almox_em: sc.validado_almox_em || agora,
-                atualizado_em: agora
-            };
-            Object.assign(sc, scPatch);
-            try { await updateDoc(doc(colScs, sc.id), scPatch); } catch (_) {}
+            try {
+                const agora = new Date().toISOString();
+                const autor = usuarioLogado?.nome || usuarioLogado?.user || "Almoxarife";
+                const est = estoqueByCode.get(sc.codigo);
+                let saldoAntes = 0;
+                let saldoDepois = qtdRecAgora;
 
-            fecharModalAlm("modalEntradaSc");
-            atualizarBadgesGlobais();
-            renderAbaAtual();
-            showToast(`Entrada de +${qtdRecAgora}× (${sc.codigo}) registrada com NF ${nf}! S.C. ${novoStatus === "CONCLUIDA" ? "concluída" : "em recebimento parcial"}.`, "success");
+                if (est) {
+                    saldoAntes = Number(est.qtd_atual || 0);
+                    saldoDepois = saldoAntes + qtdRecAgora;
+                    est.qtd_atual = saldoDepois;
+                    est.atualizado_em = agora;
+                    try { await updateDoc(doc(colEstoque, est.codigo), { qtd_atual: saldoDepois, atualizado_em: agora }); } catch (_) {}
+                } else {
+                    const novoEst = {
+                        codigo: sc.codigo,
+                        titulo: sc.titulo,
+                        unidade: "UN",
+                        tipo_peca: sankhyaCatalogo.find(s => s.codigo === sc.codigo)?.tipo_peca || "MECANICOS",
+                        qtd_atual: qtdRecAgora,
+                        minimo: 0,
+                        maximo: 0,
+                        sem_controle_minmax: true,
+                        area: AREAS_OFICIAIS[0],
+                        rua: "", predio: "", nivel: "", apartamento: "",
+                        localizacao_fmt: "SEM ENDEREÇO",
+                        maquinas_vinculadas: [],
+                        foto_b64: "",
+                        status_cadastro: "ATIVO",
+                        criado_por: autor,
+                        criado_em: agora,
+                        atualizado_em: agora
+                    };
+                    estoqueByCode.set(novoEst.codigo, novoEst);
+                    estoqueList = [...estoqueByCode.values()].sort((a, b) => a.titulo.localeCompare(b.titulo, "pt-BR"));
+                    try { await setDoc(doc(colEstoque, novoEst.codigo), novoEst); } catch (_) {}
+                }
+
+                const prefDocMov = sc.tipo_documento === "PC" ? "P.C." : "S.C.";
+                const prefCodMov = sc.tipo_documento === "PC" ? "PC" : "SC";
+                const movId = `mov_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+                const movDoc = {
+                    id: movId,
+                    tipo: "ENTRADA",
+                    codigo: sc.codigo,
+                    titulo: sc.titulo,
+                    localizacao_fmt: est?.localizacao_fmt || "SEM ENDEREÇO",
+                    quantidade: qtdRecAgora,
+                    saldo_antes: saldoAntes,
+                    saldo_depois: saldoDepois,
+                    sc_sankhya: sc.sc_sankhya || "",
+                    tipo_documento: sc.tipo_documento || "SC",
+                    nf_numero: nf,
+                    fornecedor: forn,
+                    os_numero: `${prefCodMov} ${sc.sc_sankhya || ""}`.trim(),
+                    setor: "ALMOXARIFADO",
+                    maquina: forn || "Recebimento de Compras",
+                    retirante_tipo: "INTERNO",
+                    retirante_nome: forn || autor,
+                    almoxarife_nome: autor,
+                    justificativa: obs || `Entrada ${prefDocMov} ${sc.sc_sankhya} (NF ${nf})`,
+                    mes_key: getMesKey(agora),
+                    data_mov: agora,
+                    criado_em: agora
+                };
+                movsList = [movDoc, ...movsList];
+                try { await setDoc(doc(colMovs, movId), movDoc); } catch (_) {}
+
+                const novaRecebida = Number(sc.qtd_recebida || 0) + qtdRecAgora;
+                const novaRestante = Math.max(0, Number(sc.qtd_solicitada || 0) - novaRecebida);
+                const entradas = Array.isArray(sc.entradas_parciais) ? [...sc.entradas_parciais] : [];
+                entradas.push({ qtd: qtdRecAgora, nf, fornecedor: forn, obs, por: autor, data: agora });
+                const novoStatus = novaRestante <= 0 ? "CONCLUIDA" : "PARCIAL";
+                const scPatch = {
+                    qtd_recebida: novaRecebida,
+                    qtd_restante: novaRestante,
+                    fornecedor: forn,
+                    entradas_parciais: entradas,
+                    status: novoStatus,
+                    validado_almox_por: sc.validado_almox_por || autor,
+                    validado_almox_em: sc.validado_almox_em || agora,
+                    atualizado_em: agora
+                };
+                Object.assign(sc, scPatch);
+                try { await updateDoc(doc(colScs, sc.id), scPatch); } catch (_) {}
+
+                fecharModalAlm("modalEntradaSc");
+                atualizarBadgesGlobais();
+                renderAbaAtual();
+                showToast(`Entrada de +${qtdRecAgora}× (${sc.codigo}) registrada com NF ${nf}! S.C. ${novoStatus === "CONCLUIDA" ? "concluída" : "em recebimento parcial"}.`, "success");
+            } finally {
+                salvandoEntradaSc = false;
+                if (btnSub) { btnSub.disabled = false; btnSub.textContent = btnTxtOrig || "Confirmar Entrada no Estoque"; }
+            }
         };
 
         window.cancelarScAlm = async (scId) => {
@@ -8912,8 +8982,15 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             } else if (ap.tipo === "VALIDACAO_SC") {
                 const sc = scsList.find(s => s.id === ap.sc_id);
                 if (sc) {
+                    const novoStatusSc = calcularStatusScAposValidacao(sc);
                     const patchSc = aprovar
-                        ? { validado_pcm_por: autor, validado_pcm_em: agora, status: Number(sc.qtd_recebida || 0) > 0 ? "PARCIAL" : "EM_COMPRA", atualizado_em: agora }
+                        ? {
+                            validado_pcm_por: autor,
+                            validado_pcm_em: agora,
+                            status: novoStatusSc,
+                            ...(novoStatusSc === "CONCLUIDA" ? { qtd_restante: 0 } : {}),
+                            atualizado_em: agora
+                        }
                         : { status: "CANCELADA", observacao: `${sc.observacao ? sc.observacao + " | " : ""}Reprovada pelo PCM: ${motivoRep}`, atualizado_em: agora };
                     Object.assign(sc, patchSc);
                     try { await updateDoc(doc(colScs, sc.id), patchSc); } catch (_) {}
