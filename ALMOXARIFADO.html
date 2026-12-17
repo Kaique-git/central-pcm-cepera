@@ -8949,16 +8949,31 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             const motivo = window.prompt(`Motivo do cancelamento da S.C. ${sc.sc_sankhya || sc.codigo}:`);
             if (motivo === null) return;
             const agora = new Date().toISOString();
+            const autor = usuarioLogado?.nome || "Usuário";
+            const motivoLimpo = motivo.trim() || "Sem motivo";
             const patch = {
                 status: "CANCELADA",
-                observacao: `${sc.observacao ? sc.observacao + " | " : ""}Cancelada por ${usuarioLogado?.nome || "Usuário"}: ${motivo.trim() || "Sem motivo"}`,
+                observacao: `${sc.observacao ? sc.observacao + " | " : ""}Cancelada por ${autor}: ${motivoLimpo}`,
                 atualizado_em: agora
             };
             Object.assign(sc, patch);
             try { await updateDoc(doc(colScs, scId), patch); } catch (_) {}
+
+            // Cancela automaticamente qualquer pendência de aprovação desta S.C. na Central de Aprovações
+            for (const ap of aprovacoesList.filter(a => a.tipo === "VALIDACAO_SC" && a.sc_id === scId && a.status === "PENDENTE")) {
+                const apPatch = {
+                    status: "CANCELADA",
+                    decidido_por: autor,
+                    decidido_em: agora,
+                    motivo_reprovacao: `S.C. cancelada antes da aprovação (${motivoLimpo})`
+                };
+                Object.assign(ap, apPatch);
+                try { await updateDoc(doc(colAprovacoes, ap.id), apPatch); } catch (_) {}
+            }
+
             atualizarBadgesGlobais();
             renderAbaAtual();
-            showToast(`S.C. ${sc.sc_sankhya || sc.codigo} cancelada.`, "info");
+            showToast(`S.C. ${sc.sc_sankhya || sc.codigo} cancelada e removida da fila de aprovações.`, "info");
         };
 
         window.exportarScsCsv = () => {
@@ -9144,7 +9159,14 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
 
         // ================= FASE 2: CENTRAL DE APROVAÇÕES (PCM + ALMOXARIFADO) =================
         function getPendenciasAprovacaoUnificadas() {
-            const lista = [...aprovacoesList];
+            const scsById = new Map(scsList.map(s => [s.id, s]));
+            const lista = aprovacoesList.filter(a => {
+                if (a.tipo === "VALIDACAO_SC" && a.status === "PENDENTE" && a.sc_id) {
+                    const sc = scsById.get(a.sc_id);
+                    if (sc && sc.status === "CANCELADA") return false;
+                }
+                return true;
+            });
             const codCadPresente = new Set(lista.filter(a => a.tipo === "NOVO_CADASTRO" && a.status === "PENDENTE").map(a => a.codigo));
             estoqueList.forEach(it => {
                 if (it.status_cadastro === "PENDENTE_VALIDACAO_PCM" && !codCadPresente.has(it.codigo)) {
@@ -9379,6 +9401,17 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 }
             } else if (ap.tipo === "VALIDACAO_SC") {
                 const sc = scsList.find(s => s.id === ap.sc_id);
+                if (sc && sc.status === "CANCELADA" && aprovar) {
+                    if (!ap._virtual) {
+                        const apCancelPatch = { status: "CANCELADA", decidido_por: autor, decidido_em: agora, motivo_reprovacao: "S.C. já cancelada anteriormente" };
+                        Object.assign(ap, apCancelPatch);
+                        try { await updateDoc(doc(colAprovacoes, ap.id), apCancelPatch); } catch (_) {}
+                    }
+                    atualizarBadgesGlobais();
+                    renderAbaAtual();
+                    showToast("Esta S.C. já foi cancelada anteriormente e não pode ser aprovada.", "warning");
+                    return;
+                }
                 if (sc) {
                     const novoStatusSc = calcularStatusScAposValidacao(sc);
                     const patchSc = aprovar
@@ -14633,6 +14666,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 cont.innerHTML = `<div class="p-8 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs font-bold text-slate-500">Nenhuma sessão de inventário criada ainda. Clique em "+ Nova Contagem Cíclica" ou "Regularizar Saldos Negativos" para começar.</div>`;
                 return;
             }
+            const isMasterInv = isAdminMasterAtivo() || Boolean(usuarioLogado?.isMaster);
             cont.innerHTML = inventariosList.map(s => {
                 const itens = Array.isArray(s.itens) ? s.itens : [];
                 const contados = itens.filter(i => i.qtd_contada !== null && i.qtd_contada !== undefined && i.qtd_contada !== "").length;
@@ -14653,15 +14687,32 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                             ${s.finalizado_por ? ` • Conciliado por <strong>${escapeHtml(s.finalizado_por)}</strong> em ${formatarDataHoraBr(s.finalizado_em)}` : ""}
                         </div>
                     </div>
-                    <div class="flex items-center gap-3 shrink-0">
+                    <div class="flex items-center gap-2.5 shrink-0">
                         <div class="text-right font-mono">
                             <div class="font-black text-slate-900">${contados} / ${itens.length} (${pct}%)</div>
                             <div class="text-[10px] font-bold ${divs > 0 ? "text-amber-700" : "text-emerald-700"}">${divs} divergência(s)</div>
                         </div>
                         <button type="button" onclick="abrirSessaoInventario('${escapeHtml(s.id)}')" class="btn-touch ${s.status === "CONCLUIDO" ? "bg-slate-100 hover:bg-slate-200 text-slate-800" : "bg-emerald-700 hover:bg-emerald-800 text-white"} text-xs py-2 px-4">${s.status === "CONCLUIDO" ? "Ver Relatório" : "Continuar Contagem"}</button>
+                        ${isMasterInv ? `<button type="button" onclick="excluirCicloInventarioMaster('${escapeHtml(s.id)}')" class="px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-700 border border-slate-200 hover:border-rose-200 text-[11px] font-bold transition" title="Excluir ciclo de inventário (Apenas Admin Master)">Excluir</button>` : ""}
                     </div>
                 </div>`;
             }).join("");
+        };
+
+        window.excluirCicloInventarioMaster = async (invId) => {
+            if (!isAdminMasterAtivo() && !usuarioLogado?.isMaster) {
+                showToast("Apenas o Admin Master pode excluir ciclos de inventário.", "error");
+                return;
+            }
+            const sess = inventariosList.find(s => s.id === invId);
+            if (!sess) return;
+            const ok = window.confirm(`Excluir o ciclo de inventário "${sess.nome}"?\n\nEsta ação remove apenas o registro da sessão de contagem (saldos já conciliados no estoque não são revertidos).`);
+            if (!ok) return;
+            inventariosList = inventariosList.filter(s => s.id !== invId);
+            if (invAtivoId === invId) invAtivoId = "";
+            try { await deleteDoc(doc(colInventarios, invId)); } catch (_) {}
+            renderTelaInventario();
+            showToast(`Ciclo "${sess.nome}" excluído com sucesso!`, "info");
         };
 
         window.abrirModalNovoInventario = (presetEscopo = "") => {
