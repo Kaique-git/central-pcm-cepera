@@ -3716,12 +3716,33 @@
                     setTimeout(ocultarOverlayWorkspace, 120);
                 }
             } else if (ev.data.type === 'CEPERA_PREFS_CHANGED' && ev.data.prefs) {
-                if (typeof ev.data.prefs.tabletMode === 'boolean' && ev.data.prefs.tabletMode !== Boolean(userPrefs.tabletMode)) {
-                    userPrefs.tabletMode = ev.data.prefs.tabletMode;
+                const p = ev.data.prefs;
+                let mudou = false;
+                if (typeof p.tema === 'string' && p.tema && p.tema !== userPrefs.tema) { userPrefs.tema = p.tema; mudou = true; }
+                if (typeof p.accent === 'string' && p.accent && p.accent !== userPrefs.accent) { userPrefs.accent = p.accent; mudou = true; }
+                if (typeof p.tabletMode === 'boolean' && p.tabletMode !== Boolean(userPrefs.tabletMode)) { userPrefs.tabletMode = p.tabletMode; mudou = true; }
+                if (typeof p.fontLevel === 'number' && p.fontLevel !== Number(userPrefs.fontLevel || 0)) { userPrefs.fontLevel = p.fontLevel; mudou = true; }
+                if (mudou) {
                     aplicarPreferenciasVisuais();
-                    const chaveLocal = usuarioLogado ? ('cepera_prefs_' + usuarioLogado.user) : 'cepera_prefs_guest';
-                    safeStorage.set(chaveLocal, JSON.stringify(userPrefs));
+                    persistirPreferenciasUsuario();
                 }
+            }
+        });
+
+        window.addEventListener('storage', (ev) => {
+            if (!ev || !ev.key || !ev.newValue) return;
+            if (ev.key.startsWith('cepera_prefs_')) {
+                try {
+                    const p = JSON.parse(ev.newValue);
+                    if (p && typeof p === 'object') {
+                        if (typeof p.tema === 'string' && p.tema) userPrefs.tema = p.tema;
+                        if (typeof p.accent === 'string' && p.accent) userPrefs.accent = p.accent;
+                        if (typeof p.tabletMode === 'boolean') userPrefs.tabletMode = p.tabletMode;
+                        if (typeof p.fontLevel === 'number') userPrefs.fontLevel = p.fontLevel;
+                        aplicarPreferenciasVisuais();
+                        propagarPrefsParaIframe();
+                    }
+                } catch (_) {}
             }
         });
 
