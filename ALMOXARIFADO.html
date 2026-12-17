@@ -673,20 +673,25 @@
                             <option value="SOB_DEMANDA">Sob Demanda (Sem Mín/Máx)</option>
                             <option value="ERRO_MINMAX">Inconsistência (Máx &lt; Mín)</option>
                             <option value="PENDENTE_PCM">Pendente Validação PCM</option>
+                            <option value="PEND_CHECK_LOC">Pendente Check Localização</option>
+                            <option value="PEND_CHECK_QTD">Pendente Check Quantidades (Saldo/Mín-Máx)</option>
+                            <option value="CHECKS_100">100% Conferido (Localização + Quantidades)</option>
                             <option value="ARQUIVADOS">Itens Arquivados</option>
                         </select>
                     </div>
                 </div>
 
                 <div class="overflow-x-auto rounded-2xl border border-slate-200">
-                    <table class="w-full text-left border-collapse text-xs min-w-[920px]">
+                    <table class="w-full text-left border-collapse text-xs min-w-[1040px]">
                         <thead>
                             <tr class="bg-slate-100 text-[10px] font-extrabold uppercase text-slate-600">
                                 <th class="py-2.5 px-3">Peça &amp; Cód. Cepêra</th>
                                 <th class="py-2.5 px-3">Área &amp; Localização</th>
+                                <th class="py-2.5 px-2 text-center" title="Validação de Área & Localização">Check Loc.</th>
                                 <th class="py-2.5 px-3 text-right">Saldo Real</th>
                                 <th class="py-2.5 px-3 text-right">Reserv. / Disp.</th>
                                 <th class="py-2.5 px-3 text-center">Mín / Máx</th>
+                                <th class="py-2.5 px-2 text-center" title="Validação de Quantidades: Saldo Real, Reserv./Disp. e Mín/Máx">Check Qtd.</th>
                                 <th class="py-2.5 px-3">Situação</th>
                                 <th class="py-2.5 px-3 text-right">Ações</th>
                             </tr>
@@ -2140,14 +2145,22 @@
     <div id="modalEditarPeca" role="dialog" aria-modal="true" hidden class="hidden fixed inset-0 bg-slate-900/60 z-[82] flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white w-full sm:max-w-3xl sm:rounded-3xl rounded-t-3xl p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[93vh] overflow-y-auto space-y-4">
             <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                <div>
+                <div class="min-w-0">
                     <span class="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700">Cadastro Mestre • Controle de Estoque</span>
-                    <h2 id="pecaModalTitulo" class="text-base sm:text-lg font-black text-slate-900">Cadastrar Nova Peça</h2>
+                    <h2 id="pecaModalTitulo" class="text-base sm:text-lg font-black text-slate-900 truncate">Cadastrar Nova Peça</h2>
                 </div>
-                <button type="button" onclick="fecharModalAlm('modalEditarPeca')" aria-label="Fechar" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" id="btnToggleHistPecaModal" hidden onclick="alternarPainelHistoricoPeca()" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-800 border border-slate-200 hover:border-indigo-200 text-[11px] font-extrabold transition" title="Consultar histórico completo de modificações, solicitações e aprovações desta peça">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <span id="lblToggleHistPecaModal">Histórico</span>
+                        <span id="badgeQtdHistPecaModal" class="px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700 text-[10px] font-mono font-black">0</span>
+                    </button>
+                    <button type="button" onclick="fecharModalAlm('modalEditarPeca')" aria-label="Fechar" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
             </div>
+            <div id="pecaModalFormWrap">
             <form onsubmit="salvarPecaEstoqueSubmit(event)" class="space-y-3.5 text-xs">
                 <input type="hidden" id="pecaEditOriginalCod">
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
@@ -2269,6 +2282,22 @@
                     </div>
                 </div>
             </form>
+            </div>
+
+            <!-- PAINEL INTEGRADO: HISTÓRICO DE MODIFICAÇÕES & APROVAÇÕES DA PEÇA -->
+            <div id="pecaModalHistoricoWrap" hidden class="hidden space-y-3 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" data-hist-flt="TODOS" onclick="filtrarHistoricoPecaModal('TODOS')" class="hist-peca-flt-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-slate-900 text-white">Todos</button>
+                        <button type="button" data-hist-flt="EDICAO" onclick="filtrarHistoricoPecaModal('EDICAO')" class="hist-peca-flt-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">Edições</button>
+                        <button type="button" data-hist-flt="APROVACAO" onclick="filtrarHistoricoPecaModal('APROVACAO')" class="hist-peca-flt-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">Aprovações PCM</button>
+                        <button type="button" data-hist-flt="CHECK" onclick="filtrarHistoricoPecaModal('CHECK')" class="hist-peca-flt-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">Checks Estoque</button>
+                    </div>
+                    <button type="button" onclick="alternarPainelHistoricoPeca(false)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-extrabold">← Voltar para Edição</button>
+                </div>
+                <div id="pecaModalHistoricoResumo" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                <div id="pecaModalHistoricoLista" class="space-y-2 max-h-[52vh] overflow-y-auto pr-1"></div>
+            </div>
         </div>
     </div>
 
@@ -3557,7 +3586,8 @@
             { key: "executar_inventario", titulo: "Executar Inventário Cíclico", desc: "Realizar contagens físicas por Área ou Rua (Fase 3)." },
             { key: "estornar_ajustar_saldo", titulo: "Ajustar Saldo Direto / Estornar", desc: "Alterar quantidade real diretamente na ficha da peça." },
             { key: "editar_layout_3d", titulo: "Editar Planta & Mapa 3D", desc: "Modificar ruas e estantes no construtor de layout (Fase 3)." },
-            { key: "sincronizar_sankhya", titulo: "Sincronizar CSV do Sankhya", desc: "Atualizar o catálogo geral de 14.628+ itens via CSV." }
+            { key: "sincronizar_sankhya", titulo: "Sincronizar CSV do Sankhya", desc: "Atualizar o catálogo geral de 14.628+ itens via CSV." },
+            { key: "validar_checks_estoque", titulo: "Validar Checks do Estoque (Localização & Quantidades)", desc: "Permite marcar/desmarcar os selos de conferência de Área & Localização e de Quantidades (Saldo Real, Reserv./Disp. e Mín/Máx) na aba Estoque." }
         ];
 
         const DEFAULT_PERMS_ALMOX = {
@@ -3572,7 +3602,8 @@
             executar_inventario: true,
             estornar_ajustar_saldo: false,
             editar_layout_3d: false,
-            sincronizar_sankhya: false
+            sincronizar_sankhya: false,
+            validar_checks_estoque: false
         };
 
         const ABAS_VISIVEIS_DEFS = [
@@ -3975,6 +4006,20 @@
             }
             if (isSupervisorRole(usuarioLogado.role)) {
                 return permKey === "editar_localizacao_foto" || permKey === "editar_minmax";
+            }
+            return false;
+        }
+
+        function podeValidarChecksEstoque() {
+            if (!usuarioLogado) return false;
+            if (isAdminMasterAtivo() || Boolean(usuarioLogado.isMaster)) return true;
+            const override = getOverrideUsuarioGov(governancaCfg?.por_usuario, usuarioLogado);
+            if (override && typeof override.validar_checks_estoque === "boolean") {
+                return override.validar_checks_estoque;
+            }
+            if (isAlmoxRole(usuarioLogado.role)) {
+                const padrao = governancaCfg?.padrao_almoxarifado || DEFAULT_PERMS_ALMOX;
+                return Boolean(padrao.validar_checks_estoque);
             }
             return false;
         }
@@ -5749,6 +5794,9 @@
                 if (sitF !== "TODOS" && sitF !== "ARQUIVADOS") {
                     if (sitF === "SEM_ENDERECO") { if (!isItemSemEndereco(it)) return false; }
                     else if (sitF === "PENDENTE_PCM") { if (it.status_cadastro !== "PENDENTE_VALIDACAO_PCM") return false; }
+                    else if (sitF === "PEND_CHECK_LOC") { if (Boolean(it.check_localizacao_ok)) return false; }
+                    else if (sitF === "PEND_CHECK_QTD") { if (Boolean(it.check_quantidades_ok)) return false; }
+                    else if (sitF === "CHECKS_100") { if (!Boolean(it.check_localizacao_ok) || !Boolean(it.check_quantidades_ok)) return false; }
                     else if (calcularSituacaoPeca(it).codigo !== sitF) return false;
                 }
                 if (!q) return true;
@@ -5766,12 +5814,34 @@
             const tbody = document.getElementById("tbodyEstoque");
             if (!tbody) return;
             if (!pageItems.length) {
-                tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-500 font-bold">Nenhuma peça encontrada com os filtros selecionados.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-slate-500 font-bold">Nenhuma peça encontrada com os filtros selecionados.</td></tr>`;
                 return;
             }
 
             const podeEdit = temPermissaoAlm("editar_localizacao_foto") || temPermissaoAlm("editar_minmax") || temPermissaoAlm("estornar_ajustar_saldo");
             const isAdm = isAdminRole(usuarioLogado?.role) || Boolean(usuarioLogado?.isMaster);
+            const podeCheck = podeValidarChecksEstoque();
+
+            const renderCheckBtn = (it, tipo) => {
+                const isLoc = tipo === "localizacao";
+                const ok = Boolean(isLoc ? it.check_localizacao_ok : it.check_quantidades_ok);
+                const por = isLoc ? it.check_localizacao_por : it.check_quantidades_por;
+                const em = isLoc ? it.check_localizacao_em : it.check_quantidades_em;
+                const alvoLbl = isLoc ? "Área & Localização" : "Quantidades (Saldo Real, Reserv./Disp. e Mín/Máx)";
+                const tip = ok
+                    ? `${alvoLbl} conferido por ${por || "Almoxarifado"}${em ? ` em ${formatarDataHoraBr(em)}` : ""}${podeCheck ? " — clique para desmarcar" : ""}`
+                    : `${alvoLbl} pendente de conferência${podeCheck ? " — clique para validar" : " (somente Admin Master ou usuário autorizado)"}`;
+                const icoSvg = ok
+                    ? `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" d="M5 13l4 4L19 7"/></svg>`
+                    : `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" stroke-width="1.8" stroke-dasharray="3 2.5"/></svg>`;
+                const cls = ok
+                    ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
+                    : "bg-slate-50 text-slate-400 border-slate-300";
+                if (podeCheck) {
+                    return `<button type="button" onclick="toggleCheckEstoquePeca('${escapeHtml(it.codigo)}', '${tipo}')" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}" class="w-7 h-7 mx-auto rounded-full border inline-flex items-center justify-center transition ${cls} ${ok ? "hover:bg-emerald-700 hover:scale-105" : "hover:border-emerald-500 hover:text-emerald-600 hover:bg-emerald-50"}">${icoSvg}</button>`;
+                }
+                return `<span title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}" class="w-7 h-7 mx-auto rounded-full border inline-flex items-center justify-center ${cls} opacity-85 cursor-default">${icoSvg}</span>`;
+            };
 
             tbody.innerHTML = pageItems.map(it => {
                 const st = calcularSituacaoPeca(it);
@@ -5797,12 +5867,14 @@
                         <div class="text-[11px] font-bold text-slate-800">${escapeHtml(it.area || "—")}</div>
                         <div class="text-[10px] font-mono font-bold ${isItemSemEndereco(it) ? "text-amber-700" : (it.localizacao_fmt === "Responsabilidade de PCM" ? "text-violet-700" : "text-indigo-700")}">${escapeHtml(it.localizacao_fmt || "SEM ENDEREÇO")}</div>
                     </td>
+                    <td class="py-2.5 px-2 text-center align-middle">${renderCheckBtn(it, "localizacao")}</td>
                     <td class="py-2.5 px-3 text-right font-mono font-black text-sm ${qtdReal < 0 ? "text-rose-700" : "text-slate-900"}">${qtdReal}</td>
                     <td class="py-2.5 px-3 text-right font-mono text-[11px]">
                         ${res > 0 ? `<span class="text-amber-800 font-bold">Res: ${res}</span><br>` : ""}
                         <span class="font-extrabold ${disp <= 0 ? "text-rose-700" : "text-emerald-700"}">Disp: ${disp}</span>
                     </td>
                     <td class="py-2.5 px-3 text-center font-mono text-[11px] font-bold text-slate-600">${sobDem ? "Sob dem." : `${it.minimo || 0} / ${it.maximo || 0}`}</td>
+                    <td class="py-2.5 px-2 text-center align-middle">${renderCheckBtn(it, "quantidades")}</td>
                     <td class="py-2.5 px-3"><span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-extrabold ${st.cls}">${escapeHtml(st.label)}</span></td>
                     <td class="py-2.5 px-3 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-1">
@@ -5814,6 +5886,234 @@
                     </td>
                 </tr>`;
             }).join("");
+        };
+
+        function registrarEventoHistoricoPeca(listaAtual, evento) {
+            const base = Array.isArray(listaAtual) ? [...listaAtual] : [];
+            const item = {
+                id: `hp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+                data: new Date().toISOString(),
+                ...evento
+            };
+            base.unshift(item);
+            return base.slice(0, 120);
+        }
+
+        window.toggleCheckEstoquePeca = async (codigo, tipo) => {
+            if (!podeValidarChecksEstoque()) {
+                showToast("Somente Admin Master ou usuário autorizado pelo Admin Master pode alterar os checks.", "error");
+                return;
+            }
+            const it = estoqueByCode.get(String(codigo));
+            if (!it) return;
+            const isLoc = tipo === "localizacao";
+            const novoVal = !Boolean(isLoc ? it.check_localizacao_ok : it.check_quantidades_ok);
+            const autor = usuarioLogado?.nome || usuarioLogado?.user || "Almoxarifado";
+            const agora = new Date().toISOString();
+            const alvoDesc = isLoc ? "Área & Localização" : "Quantidades (Saldo Real, Reserv./Disp. e Mín/Máx)";
+            const histAtualizado = registrarEventoHistoricoPeca(it.historico_modificacoes, {
+                categoria: "CHECK",
+                titulo: novoVal ? `Check Validado — ${alvoDesc}` : `Check Desmarcado — ${alvoDesc}`,
+                solicitado_por: autor,
+                aprovado_por: novoVal ? autor : "",
+                status: novoVal ? "VALIDADO" : "DESMARCADO",
+                alteracoes: isLoc
+                    ? [`Área: ${it.area || "—"} | Endereço: ${it.localizacao_fmt || "SEM ENDEREÇO"}`]
+                    : [`Saldo Real: ${Number(it.qtd_atual || 0)} | Limites: ${(it.sem_controle_minmax || (Number(it.minimo || 0) === 0 && Number(it.maximo || 0) === 0)) ? "Sob Demanda" : `${it.minimo || 0} / ${it.maximo || 0}`}`],
+                data: agora
+            });
+            const patch = isLoc
+                ? { check_localizacao_ok: novoVal, check_localizacao_por: novoVal ? autor : "", check_localizacao_em: novoVal ? agora : "", historico_modificacoes: histAtualizado, atualizado_em: agora }
+                : { check_quantidades_ok: novoVal, check_quantidades_por: novoVal ? autor : "", check_quantidades_em: novoVal ? agora : "", historico_modificacoes: histAtualizado, atualizado_em: agora };
+            Object.assign(it, patch);
+            try { await updateDoc(doc(colEstoque, it.codigo), patch); } catch (_) {}
+            renderTabelaEstoque();
+            showToast(novoVal ? `${alvoDesc} da peça ${it.codigo} validado!` : `Check de ${alvoDesc} da peça ${it.codigo} desmarcado.`, novoVal ? "success" : "info");
+        };
+
+        let histPecaFiltroAtual = "TODOS";
+        let histPecaAberto = false;
+
+        function coletarHistoricoCompletoPeca(it) {
+            if (!it) return [];
+            const eventos = [];
+            const chavesVistas = new Set();
+
+            // 1. Eventos gravados no próprio documento da peça
+            if (Array.isArray(it.historico_modificacoes)) {
+                it.historico_modificacoes.forEach(ev => {
+                    const k = ev.id || `${ev.categoria}_${ev.data}_${ev.titulo}`;
+                    if (chavesVistas.has(k)) return;
+                    chavesVistas.add(k);
+                    eventos.push({
+                        categoria: ev.categoria || "EDICAO",
+                        titulo: ev.titulo || "Alteração na Peça",
+                        solicitado_por: ev.solicitado_por || ev.por || "",
+                        aprovado_por: ev.aprovado_por || "",
+                        status: ev.status || "",
+                        motivo: ev.motivo || "",
+                        alteracoes: Array.isArray(ev.alteracoes) ? ev.alteracoes : [],
+                        data: ev.data || "",
+                        data_aprovacao: ev.data_aprovacao || ""
+                    });
+                });
+            }
+
+            // 2. Histórico da Central de Aprovações (alm_aprovacoes) para esta peça
+            const apsPeca = aprovacoesList.filter(a => String(a.codigo || "") === String(it.codigo || ""));
+            apsPeca.forEach(ap => {
+                const k = `ap_${ap.id}`;
+                if (chavesVistas.has(k)) return;
+                chavesVistas.add(k);
+                const alts = [];
+                if (ap.tipo === "ALTERACAO_MINMAX") {
+                    const deStr = ap.de_sob_dem ? "Sob Demanda" : `Mín ${ap.de_min ?? 0} / Máx ${ap.de_max ?? 0}`;
+                    const paraStr = ap.para_sob_dem ? "Sob Demanda" : `Mín ${ap.para_min ?? 0} / Máx ${ap.para_max ?? 0}`;
+                    alts.push(`Mín/Máx: ${deStr} → ${paraStr}`);
+                } else if (ap.tipo === "NOVO_CADASTRO") {
+                    alts.push(`Cadastro inicial da peça ${ap.codigo} — ${ap.titulo || it.titulo}`);
+                }
+                eventos.push({
+                    categoria: "APROVACAO",
+                    titulo: ap.tipo === "ALTERACAO_MINMAX" ? "Solicitação de Alteração Mín/Máx (PCM)" : "Validação de Novo Cadastro (PCM)",
+                    solicitado_por: ap.solicitado_por || ap.validado_almox_por || "Almoxarifado",
+                    aprovado_por: ap.decidido_por || "",
+                    status: ap.status || "PENDENTE",
+                    motivo: ap.motivo_reprovacao || "",
+                    alteracoes: alts,
+                    data: ap.decidido_em || ap.criado_em || "",
+                    data_solicitacao: ap.criado_em || "",
+                    data_aprovacao: ap.decidido_em || ""
+                });
+            });
+
+            // 3. Fallback legado caso a peça tenha sido criada/validada antes do log estruturado
+            const temCadastroNoLog = eventos.some(e => normKey(e.titulo).includes("cadastro"));
+            if (!temCadastroNoLog && (it.criado_por || it.criado_em)) {
+                eventos.push({
+                    categoria: "EDICAO",
+                    titulo: "Cadastro Inicial da Peça",
+                    solicitado_por: it.criado_por || "Almoxarifado",
+                    aprovado_por: it.validado_pcm_por || "",
+                    status: it.status_cadastro === "PENDENTE_VALIDACAO_PCM" ? "PENDENTE" : "ATIVO",
+                    alteracoes: [`Cód. ${it.codigo} • ${it.titulo || ""}`],
+                    data: it.criado_em || "",
+                    data_aprovacao: it.validado_pcm_em || ""
+                });
+            }
+
+            return eventos.sort((a, b) => new Date(b.data || 0).getTime() - new Date(a.data || 0).getTime());
+        }
+
+        function renderHistoricoPecaModal() {
+            const cod = document.getElementById("pecaEditOriginalCod")?.value;
+            const it = cod ? estoqueByCode.get(cod) : null;
+            const resumoEl = document.getElementById("pecaModalHistoricoResumo");
+            const listaEl = document.getElementById("pecaModalHistoricoLista");
+            if (!it || !listaEl) return;
+
+            const todos = coletarHistoricoCompletoPeca(it);
+            const badgeEl = document.getElementById("badgeQtdHistPecaModal");
+            if (badgeEl) badgeEl.textContent = String(todos.length);
+
+            if (resumoEl) {
+                const locOk = Boolean(it.check_localizacao_ok);
+                const qtdOk = Boolean(it.check_quantidades_ok);
+                resumoEl.innerHTML = `
+                    <div class="p-2.5 rounded-xl border ${locOk ? "bg-emerald-50/70 border-emerald-200" : "bg-slate-50 border-slate-200"} flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-[10px] font-extrabold uppercase text-slate-500">Check Área &amp; Localização</div>
+                            <div class="text-[11px] font-black ${locOk ? "text-emerald-800" : "text-slate-600"}">${locOk ? `Validado por ${escapeHtml(it.check_localizacao_por || "—")}` : "Pendente de conferência"}</div>
+                        </div>
+                        <span class="text-[10px] font-mono font-bold text-slate-500">${locOk && it.check_localizacao_em ? formatarDataHoraBr(it.check_localizacao_em) : "—"}</span>
+                    </div>
+                    <div class="p-2.5 rounded-xl border ${qtdOk ? "bg-emerald-50/70 border-emerald-200" : "bg-slate-50 border-slate-200"} flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-[10px] font-extrabold uppercase text-slate-500">Check Quantidades (Saldo / Mín-Máx)</div>
+                            <div class="text-[11px] font-black ${qtdOk ? "text-emerald-800" : "text-slate-600"}">${qtdOk ? `Validado por ${escapeHtml(it.check_quantidades_por || "—")}` : "Pendente de conferência"}</div>
+                        </div>
+                        <span class="text-[10px] font-mono font-bold text-slate-500">${qtdOk && it.check_quantidades_em ? formatarDataHoraBr(it.check_quantidades_em) : "—"}</span>
+                    </div>`;
+            }
+
+            const filtrados = histPecaFiltroAtual === "TODOS"
+                ? todos
+                : todos.filter(e => e.categoria === histPecaFiltroAtual);
+
+            if (!filtrados.length) {
+                listaEl.innerHTML = `<div class="p-6 text-center rounded-2xl border border-dashed border-slate-200 text-slate-500 font-bold">Nenhum registro encontrado nesta categoria para esta peça.</div>`;
+                return;
+            }
+
+            const catStyle = {
+                EDICAO: { lbl: "Edição", cls: "bg-sky-100 text-sky-800" },
+                APROVACAO: { lbl: "Aprovação PCM", cls: "bg-indigo-100 text-indigo-800" },
+                CHECK: { lbl: "Check Estoque", cls: "bg-emerald-100 text-emerald-800" }
+            };
+            const stStyle = {
+                APROVADO: "bg-emerald-100 text-emerald-800",
+                VALIDADO: "bg-emerald-100 text-emerald-800",
+                PENDENTE: "bg-amber-100 text-amber-900",
+                REPROVADO: "bg-rose-100 text-rose-800",
+                DESMARCADO: "bg-slate-100 text-slate-600",
+                ARQUIVADO: "bg-rose-100 text-rose-800",
+                ATIVO: "bg-emerald-50 text-emerald-700"
+            };
+
+            listaEl.innerHTML = filtrados.map(ev => {
+                const cs = catStyle[ev.categoria] || catStyle.EDICAO;
+                const ss = ev.status ? (stStyle[ev.status] || "bg-slate-100 text-slate-700") : "";
+                return `
+                <div class="p-3 rounded-2xl bg-white border border-slate-200 space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${cs.cls}">${cs.lbl}</span>
+                            ${ev.status ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${ss}">${escapeHtml(ev.status)}</span>` : ""}
+                            <span class="font-black text-slate-900 text-xs">${escapeHtml(ev.titulo)}</span>
+                        </div>
+                        <span class="text-[10px] font-mono font-bold text-slate-500">${ev.data ? formatarDataHoraBr(ev.data) : "—"}</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-600">
+                        ${ev.solicitado_por ? `<span>Solicitado / Feito por: <strong class="text-slate-900">${escapeHtml(ev.solicitado_por)}</strong>${ev.data_solicitacao ? ` <span class="text-slate-400">(${formatarDataHoraBr(ev.data_solicitacao)})</span>` : ""}</span>` : ""}
+                        ${ev.aprovado_por ? `<span>${ev.status === "REPROVADO" ? "Reprovado por" : "Aprovado / Validado por"}: <strong class="text-emerald-800">${escapeHtml(ev.aprovado_por)}</strong>${ev.data_aprovacao ? ` <span class="text-slate-400">(${formatarDataHoraBr(ev.data_aprovacao)})</span>` : ""}</span>` : ""}
+                    </div>
+                    ${ev.alteracoes?.length ? `
+                        <div class="pt-1 space-y-1">
+                            ${ev.alteracoes.map(a => `<div class="text-[11px] font-mono font-bold text-slate-700 bg-slate-50 rounded-lg px-2.5 py-1 border border-slate-100">${escapeHtml(a)}</div>`).join("")}
+                        </div>` : ""}
+                    ${ev.motivo ? `<div class="text-[11px] font-semibold text-rose-700 bg-rose-50 rounded-lg px-2.5 py-1 border border-rose-100"><strong>Motivo:</strong> ${escapeHtml(ev.motivo)}</div>` : ""}
+                </div>`;
+            }).join("");
+        }
+
+        window.filtrarHistoricoPecaModal = (flt) => {
+            histPecaFiltroAtual = flt || "TODOS";
+            document.querySelectorAll(".hist-peca-flt-btn").forEach(btn => {
+                const ativo = btn.dataset.histFlt === histPecaFiltroAtual;
+                btn.className = ativo
+                    ? "hist-peca-flt-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-slate-900 text-white"
+                    : "hist-peca-flt-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100";
+            });
+            renderHistoricoPecaModal();
+        };
+
+        window.alternarPainelHistoricoPeca = (forcar) => {
+            histPecaAberto = typeof forcar === "boolean" ? forcar : !histPecaAberto;
+            const formWrap = document.getElementById("pecaModalFormWrap");
+            const histWrap = document.getElementById("pecaModalHistoricoWrap");
+            const lblBtn = document.getElementById("lblToggleHistPecaModal");
+            if (formWrap) {
+                formWrap.classList.toggle("hidden", histPecaAberto);
+                formWrap.toggleAttribute("hidden", histPecaAberto);
+            }
+            if (histWrap) {
+                histWrap.classList.toggle("hidden", !histPecaAberto);
+                histWrap.toggleAttribute("hidden", !histPecaAberto);
+            }
+            if (lblBtn) lblBtn.textContent = histPecaAberto ? "Editar" : "Histórico";
+            if (histPecaAberto) {
+                filtrarHistoricoPecaModal("TODOS");
+            }
         };
 
         window.mudarPaginaEstoque = (delta) => { estPaginaAtual = Math.max(1, estPaginaAtual + delta); renderTabelaEstoque(); };
@@ -5832,6 +6132,16 @@
 
             document.getElementById("pecaEditOriginalCod").value = it ? it.codigo : "";
             document.getElementById("pecaModalTitulo").textContent = it ? `Editar Peça — ${it.codigo}` : "Cadastrar Nova Peça no Almoxarifado";
+
+            const btnHist = document.getElementById("btnToggleHistPecaModal");
+            const badgeHist = document.getElementById("badgeQtdHistPecaModal");
+            if (btnHist) {
+                const showH = Boolean(it);
+                btnHist.classList.toggle("hidden", !showH);
+                btnHist.toggleAttribute("hidden", !showH);
+                if (showH && badgeHist) badgeHist.textContent = String(coletarHistoricoCompletoPeca(it).length);
+            }
+            alternarPainelHistoricoPeca(false);
 
             const codInp = document.getElementById("pecaCodigo");
             codInp.value = it?.codigo || presetSankhya?.codigo || "";
@@ -6009,12 +6319,64 @@
             const mudouMinMax = Boolean(existing && (oldMin !== minimo || oldMax !== maximo || oldSobDem !== novoSobDem));
             const precisaAprovMinMax = Boolean(mudouMinMax && !isAdm);
 
+            const autorEdicao = usuarioLogado?.nome || usuarioLogado?.user || "Almoxarifado";
+            const novaUnidade = document.getElementById("pecaUnidade").value || "UN";
+            const novoTipoPeca = (document.getElementById("pecaTipo").value || "MECANICOS").trim().toUpperCase();
+            let historicoAtualizado = Array.isArray(existing?.historico_modificacoes) ? [...existing.historico_modificacoes] : [];
+
+            if (!existing) {
+                historicoAtualizado = registrarEventoHistoricoPeca(historicoAtualizado, {
+                    categoria: "EDICAO",
+                    titulo: "Cadastro Inicial da Peça",
+                    solicitado_por: autorEdicao,
+                    aprovado_por: isAdm ? autorEdicao : "",
+                    status: statusCad === "PENDENTE_VALIDACAO_PCM" ? "PENDENTE" : "ATIVO",
+                    alteracoes: [
+                        `Descrição: ${titulo} (${novaUnidade}) • Família: ${novoTipoPeca}`,
+                        `Área: ${area} • Endereço: ${locFmt}`,
+                        `Saldo inicial: ${qtdFinal} • Limites: ${novoSobDem ? "Sob Demanda" : `Mín ${minimo} / Máx ${maximo}`}`
+                    ],
+                    data: agora,
+                    data_aprovacao: isAdm ? agora : ""
+                });
+            } else {
+                const diffs = [];
+                if ((existing.titulo || "") !== titulo) diffs.push(`Descrição: "${existing.titulo || "—"}" → "${titulo}"`);
+                if ((existing.unidade || "UN") !== novaUnidade) diffs.push(`Unidade: ${existing.unidade || "UN"} → ${novaUnidade}`);
+                if ((existing.tipo_peca || "") !== novoTipoPeca) diffs.push(`Família: ${existing.tipo_peca || "—"} → ${novoTipoPeca}`);
+                if (Number(existing.qtd_atual || 0) !== qtdFinal) diffs.push(`Saldo Real: ${Number(existing.qtd_atual || 0)} → ${qtdFinal}`);
+                if ((existing.area || "") !== area) diffs.push(`Área: ${existing.area || "—"} → ${area}`);
+                if ((existing.localizacao_fmt || "SEM ENDEREÇO") !== locFmt) diffs.push(`Localização: ${existing.localizacao_fmt || "SEM ENDEREÇO"} → ${locFmt}`);
+                if (mudouMinMax && !precisaAprovMinMax) {
+                    const deMm = oldSobDem ? "Sob Demanda" : `Mín ${oldMin} / Máx ${oldMax}`;
+                    const paraMm = novoSobDem ? "Sob Demanda" : `Mín ${minimo} / Máx ${maximo}`;
+                    diffs.push(`Mín/Máx: ${deMm} → ${paraMm}`);
+                }
+                const oldMaqs = (existing.maquinas_vinculadas || []).join(", ");
+                const newMaqs = pecaModalMaquinas.join(", ");
+                if (oldMaqs !== newMaqs) diffs.push(`Máquinas: ${oldMaqs || "Nenhuma"} → ${newMaqs || "Nenhuma"}`);
+                if (Boolean(existing.foto_b64) !== Boolean(pecaModalFotoB64) || (existing.foto_b64 && pecaModalFotoB64 && existing.foto_b64 !== pecaModalFotoB64)) {
+                    diffs.push(`Foto da peça: ${pecaModalFotoB64 ? (existing.foto_b64 ? "Atualizada" : "Adicionada") : "Removida"}`);
+                }
+                if (diffs.length) {
+                    historicoAtualizado = registrarEventoHistoricoPeca(historicoAtualizado, {
+                        categoria: "EDICAO",
+                        titulo: "Alteração no Cadastro da Peça",
+                        solicitado_por: autorEdicao,
+                        aprovado_por: isAdm ? autorEdicao : "",
+                        status: "ATIVO",
+                        alteracoes: diffs,
+                        data: agora
+                    });
+                }
+            }
+
             const payload = {
                 ...(existing || {}),
                 codigo,
                 titulo,
-                unidade: document.getElementById("pecaUnidade").value || "UN",
-                tipo_peca: (document.getElementById("pecaTipo").value || "MECANICOS").trim().toUpperCase(),
+                unidade: novaUnidade,
+                tipo_peca: novoTipoPeca,
                 qtd_atual: qtdFinal,
                 minimo: precisaAprovMinMax ? oldMin : minimo,
                 maximo: precisaAprovMinMax ? oldMax : maximo,
@@ -6028,9 +6390,10 @@
                 maquinas_vinculadas: [...pecaModalMaquinas],
                 foto_b64: pecaModalFotoB64 || "",
                 status_cadastro: statusCad,
-                criado_por: existing?.criado_por || usuarioLogado?.nome || "Almoxarifado",
+                historico_modificacoes: historicoAtualizado,
+                criado_por: existing?.criado_por || autorEdicao,
                 criado_em: existing?.criado_em || agora,
-                atualizado_por: usuarioLogado?.nome || "Almoxarifado",
+                atualizado_por: autorEdicao,
                 atualizado_em: agora
             };
 
@@ -6043,8 +6406,8 @@
                         tipo: "NOVO_CADASTRO",
                         codigo,
                         titulo,
-                        solicitado_por: usuarioLogado?.nome || "Almoxarifado",
-                        validado_almox_por: usuarioLogado?.nome || "Almoxarifado",
+                        solicitado_por: autorEdicao,
+                        validado_almox_por: autorEdicao,
                         validado_almox_em: agora,
                         status: "PENDENTE",
                         criado_em: agora
@@ -6066,8 +6429,8 @@
                         para_min: minimo,
                         para_max: maximo,
                         para_sob_dem: novoSobDem,
-                        solicitado_por: usuarioLogado?.nome || "Almoxarifado",
-                        validado_almox_por: usuarioLogado?.nome || "Almoxarifado",
+                        solicitado_por: autorEdicao,
+                        validado_almox_por: autorEdicao,
                         validado_almox_em: agora,
                         status: "PENDENTE",
                         criado_em: agora
@@ -6104,12 +6467,23 @@
             const it = estoqueByCode.get(String(codigo));
             if (!it) return;
             const agora = new Date().toISOString();
+            const aprovador = usuarioLogado?.nome || "PCM";
             it.status_cadastro = "ATIVO";
-            it.validado_pcm_por = usuarioLogado?.nome || "PCM";
+            it.validado_pcm_por = aprovador;
             it.validado_pcm_em = agora;
-            try { await updateDoc(doc(colEstoque, it.codigo), { status_cadastro: "ATIVO", validado_pcm_por: it.validado_pcm_por, validado_pcm_em: agora }); } catch (_) {}
+            it.historico_modificacoes = registrarEventoHistoricoPeca(it.historico_modificacoes, {
+                categoria: "APROVACAO",
+                titulo: "Cadastro Validado pelo PCM",
+                solicitado_por: it.criado_por || "Almoxarifado",
+                aprovado_por: aprovador,
+                status: "APROVADO",
+                alteracoes: [`Peça ${it.codigo} aprovada e ativada no estoque físico.`],
+                data: agora,
+                data_aprovacao: agora
+            });
+            try { await updateDoc(doc(colEstoque, it.codigo), { status_cadastro: "ATIVO", validado_pcm_por: aprovador, validado_pcm_em: agora, historico_modificacoes: it.historico_modificacoes }); } catch (_) {}
             for (const ap of aprovacoesList.filter(a => a.tipo === "NOVO_CADASTRO" && a.codigo === it.codigo && a.status === "PENDENTE")) {
-                const apPatch = { status: "APROVADO", decidido_por: it.validado_pcm_por, decidido_em: agora };
+                const apPatch = { status: "APROVADO", decidido_por: aprovador, decidido_em: agora };
                 Object.assign(ap, apPatch);
                 try { await updateDoc(doc(colAprovacoes, ap.id), apPatch); } catch (_) {}
             }
@@ -6122,9 +6496,20 @@
             const cod = document.getElementById("pecaEditOriginalCod").value;
             const it = estoqueByCode.get(cod);
             if (!it) return;
+            const agora = new Date().toISOString();
+            const autor = usuarioLogado?.nome || "Admin";
             const novoStatus = it.status_cadastro === "ARQUIVADO" ? "ATIVO" : "ARQUIVADO";
             it.status_cadastro = novoStatus;
-            try { await updateDoc(doc(colEstoque, cod), { status_cadastro: novoStatus, atualizado_em: new Date().toISOString() }); } catch (_) {}
+            it.historico_modificacoes = registrarEventoHistoricoPeca(it.historico_modificacoes, {
+                categoria: "EDICAO",
+                titulo: novoStatus === "ARQUIVADO" ? "Peça Arquivada" : "Peça Reativada no Estoque",
+                solicitado_por: autor,
+                aprovado_por: autor,
+                status: novoStatus,
+                alteracoes: [`Status do cadastro: ${novoStatus === "ARQUIVADO" ? "ATIVO → ARQUIVADO" : "ARQUIVADO → ATIVO"}`],
+                data: agora
+            });
+            try { await updateDoc(doc(colEstoque, cod), { status_cadastro: novoStatus, historico_modificacoes: it.historico_modificacoes, atualizado_em: agora }); } catch (_) {}
             fecharModalAlm("modalEditarPeca");
             renderTabelaEstoque();
             showToast(novoStatus === "ARQUIVADO" ? "Peça arquivada (histórico preservado)." : "Peça reativada no estoque!", "info");
@@ -8977,7 +9362,20 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                     it.status_cadastro = novoSt;
                     it.validado_pcm_por = autor;
                     it.validado_pcm_em = agora;
-                    try { await updateDoc(doc(colEstoque, it.codigo), { status_cadastro: novoSt, validado_pcm_por: autor, validado_pcm_em: agora }); } catch (_) {}
+                    it.historico_modificacoes = registrarEventoHistoricoPeca(it.historico_modificacoes, {
+                        id: `ap_${ap.id}`,
+                        categoria: "APROVACAO",
+                        titulo: "Validação de Novo Cadastro (PCM)",
+                        solicitado_por: ap.solicitado_por || it.criado_por || "Almoxarifado",
+                        aprovado_por: autor,
+                        status: aprovar ? "APROVADO" : "REPROVADO",
+                        motivo: motivoRep,
+                        alteracoes: [`Cadastro inicial da peça ${it.codigo} — ${it.titulo || ""}`],
+                        data: agora,
+                        data_solicitacao: ap.criado_em || it.criado_em || "",
+                        data_aprovacao: agora
+                    });
+                    try { await updateDoc(doc(colEstoque, it.codigo), { status_cadastro: novoSt, validado_pcm_por: autor, validado_pcm_em: agora, historico_modificacoes: it.historico_modificacoes }); } catch (_) {}
                 }
             } else if (ap.tipo === "VALIDACAO_SC") {
                 const sc = scsList.find(s => s.id === ap.sc_id);
@@ -8997,14 +9395,35 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 }
             } else if (ap.tipo === "ALTERACAO_MINMAX") {
                 const it = estoqueByCode.get(ap.codigo);
-                if (it && aprovar) {
-                    const patchEst = {
-                        minimo: Number(ap.para_min || 0),
-                        maximo: Number(ap.para_max || 0),
-                        sem_controle_minmax: Boolean(ap.para_sob_dem),
-                        atualizado_por: autor,
-                        atualizado_em: agora
-                    };
+                if (it) {
+                    const deStr = ap.de_sob_dem ? "Sob Demanda" : `Mín ${ap.de_min ?? 0} / Máx ${ap.de_max ?? 0}`;
+                    const paraStr = ap.para_sob_dem ? "Sob Demanda" : `Mín ${ap.para_min ?? 0} / Máx ${ap.para_max ?? 0}`;
+                    const histMm = registrarEventoHistoricoPeca(it.historico_modificacoes, {
+                        id: `ap_${ap.id}`,
+                        categoria: "APROVACAO",
+                        titulo: "Solicitação de Alteração Mín/Máx (PCM)",
+                        solicitado_por: ap.solicitado_por || ap.validado_almox_por || "Almoxarifado",
+                        aprovado_por: autor,
+                        status: aprovar ? "APROVADO" : "REPROVADO",
+                        motivo: motivoRep,
+                        alteracoes: [`Mín/Máx: ${deStr} → ${paraStr}`],
+                        data: agora,
+                        data_solicitacao: ap.criado_em || "",
+                        data_aprovacao: agora
+                    });
+                    const patchEst = aprovar
+                        ? {
+                            minimo: Number(ap.para_min || 0),
+                            maximo: Number(ap.para_max || 0),
+                            sem_controle_minmax: Boolean(ap.para_sob_dem),
+                            historico_modificacoes: histMm,
+                            atualizado_por: autor,
+                            atualizado_em: agora
+                        }
+                        : {
+                            historico_modificacoes: histMm,
+                            atualizado_em: agora
+                        };
                     Object.assign(it, patchEst);
                     try { await updateDoc(doc(colEstoque, it.codigo), patchEst); } catch (_) {}
                 }
