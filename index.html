@@ -582,14 +582,14 @@
                         </div>
                     </div>
 
-                    <!-- KPIs RBAC -->
-                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8 gap-3.5" id="rbacKpiRow"></div>
+                    <!-- KPIs RBAC (CLICÁVEIS COMO FILTRO COM BARRA DE COBERTURA) -->
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2.5" id="rbacKpiRow"></div>
 
-                    <!-- FILTROS DA MATRIZ RBAC -->
-                    <div class="glass-card p-5 rounded-3xl space-y-4">
-                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                            <div class="flex flex-wrap items-center gap-2.5 flex-1">
-                                <div class="relative flex-1 min-w-[220px] max-w-sm">
+                    <!-- PAINEL DE CONTROLE RBAC 2.0 -->
+                    <div class="glass-card p-4 sm:p-5 rounded-3xl space-y-4">
+                        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+                            <div class="flex flex-wrap items-center gap-2 flex-1">
+                                <div class="relative flex-1 min-w-[200px] max-w-xs">
                                     <input type="text" id="rbacFiltroBusca" oninput="debounceCentral('rbacBusca', renderizarMatrizRbac, 180)" placeholder="Filtrar por nome ou login..." class="input-clean py-2 pl-9 pr-3 text-xs font-bold">
                                     <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                                 </div>
@@ -608,25 +608,76 @@
                                     <option value="Almoxarifado">Almoxarifado</option>
                                     <option value="Operação">Operação / Produção</option>
                                 </select>
+                                <span id="rbacContadorFiltrados" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-[11px] font-extrabold">0 usuários</span>
                             </div>
-                            <div class="text-[11px] font-bold text-slate-500 flex items-center gap-1.5">
-                                <svg class="w-4 h-4 text-sky-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                <span>Clique nas chaves verdes para liberar ou bloquear um App. Para editar telas de perfis <strong>Admin / Gerente</strong>, desbloqueie o modo <strong>Master</strong> com a senha oculta.</span>
+
+                            <!-- ALTERNADOR CARDS VISUAIS | MATRIZ -->
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <div class="inline-flex p-1 rounded-2xl bg-slate-100 border border-slate-200">
+                                    <button type="button" id="btnRbacViewCards" onclick="setModoVisualRbac('cards')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition flex items-center gap-1.5 bg-slate-900 text-white shadow-xs">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                                        <span>Cards Visuais</span>
+                                    </button>
+                                    <button type="button" id="btnRbacViewMatriz" onclick="setModoVisualRbac('matriz')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                        <span>Matriz</span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
-                        <!-- TABELA MATRIZ DE ACESSOS (USUÁRIOS x TODOS OS APPS — DINÂMICO) -->
-                        <div class="overflow-x-auto rounded-2xl border border-slate-200">
-                            <table class="w-full border-collapse text-left min-w-[1620px]">
-                                <thead id="theadMatrizRbac">
+                        <!-- BARRA DE FILTRO POR MÓDULO ATIVO + AÇÃO EM LOTE -->
+                        <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1 border-t border-slate-100">
+                            <div id="rbacFiltroAppBar" class="flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-500">
+                                <svg class="w-4 h-4 text-sky-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                <span>Dica: clique em qualquer card de módulo acima para filtrar quem tem (ou não tem) acesso.</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[10px] font-extrabold uppercase text-slate-400">Lote nos filtrados:</span>
+                                <select id="rbacLoteAppSelect" class="input-clean py-1 px-2.5 text-[11px] font-extrabold w-auto min-w-[145px]"></select>
+                                <button type="button" onclick="aplicarAcaoLoteRbac(true)" class="px-2.5 py-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-extrabold" title="Liberar o módulo selecionado para todos os colaboradores filtrados">Liberar</button>
+                                <button type="button" onclick="aplicarAcaoLoteRbac(false)" class="px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold" title="Bloquear o módulo selecionado para todos os colaboradores filtrados">Bloquear</button>
+                            </div>
+                        </div>
+
+                        <!-- MODO 1: CARDS VISUAIS POR COLABORADOR (ZERO SCROLL HORIZONTAL) -->
+                        <div id="rbacCardsGrid" class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-3.5"></div>
+
+                        <!-- MODO 2: TABELA MATRIZ COM COLUNA COLABORADOR FIXA (STICKY) -->
+                        <div id="rbacTabelaWrap" class="hidden overflow-auto max-h-[68vh] rounded-2xl border border-slate-200">
+                            <table class="w-full border-collapse text-left min-w-[1640px]">
+                                <thead id="theadMatrizRbac" class="sticky top-0 z-20">
                                     <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase text-slate-600">
-                                        <th class="py-3.5 px-4">Colaborador / Login</th>
+                                        <th class="py-3.5 px-4 sticky left-0 z-30 bg-slate-50 border-r border-slate-200">Colaborador / Login</th>
                                         <th class="py-3.5 px-3">Perfil (Cargo)</th>
                                         <th class="py-3.5 px-4 text-right">Ações Rápidas</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tbodyMatrizRbac" class="divide-y divide-slate-100 text-xs"></tbody>
                             </table>
+                        </div>
+                    </div>
+
+                    <!-- MODAL: CLONAR ACESSOS DE OUTRO COLABORADOR -->
+                    <div id="modalClonarRbac" class="hidden fixed inset-0 z-[85] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) fecharModal('modalClonarRbac')">
+                        <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-4">
+                            <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                                <div>
+                                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-indigo-600">Espelhamento Rápido RBAC</span>
+                                    <h3 id="clonarRbacTitulo" class="text-base font-black text-slate-900">Clonar Acessos</h3>
+                                </div>
+                                <button type="button" onclick="fecharModal('modalClonarRbac')" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black text-xs">✕</button>
+                            </div>
+                            <input type="hidden" id="clonarRbacAlvoId">
+                            <div class="space-y-2 text-xs">
+                                <label for="clonarRbacOrigemSelect" class="block text-[10px] font-extrabold uppercase text-slate-500">Copiar módulos liberados de:</label>
+                                <select id="clonarRbacOrigemSelect" onchange="atualizarPreviaClonarRbac()" class="input-clean py-2 px-3 text-xs font-extrabold w-full"></select>
+                            </div>
+                            <div id="clonarRbacPrevia" class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs"></div>
+                            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                                <button type="button" onclick="fecharModal('modalClonarRbac')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold">Cancelar</button>
+                                <button type="button" onclick="confirmarClonarRbac()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs">Aplicar Acessos</button>
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -3252,48 +3303,274 @@
         };
 
         // ================= GESTÃO DE RBAC & USUÁRIOS (EXCLUSIVO ADMIN / GERENTE) =================
-        window.renderizarMatrizRbac = () => {
-            if (!usuarioLogado || !isPerfilAdminCentral(usuarioLogado.role)) return;
-            atualizarBotaoMasterRbac();
-            const masterAtivo = isAdminMasterAtivoCentral();
+        const RBAC_APP_COLORS = {
+            inspecao_rota: '#0284c7',
+            matriz_habilidades: '#7c3aed',
+            agenda_pcm: '#d97706',
+            obsolescencia: '#dc2626',
+            dashboard_multipet: '#0891b2',
+            gestao_ativos: '#0f172a',
+            preventivas: '#059669',
+            docs_ativos: '#4f46e5',
+            maestri_pcm: '#be123c',
+            almoxarifado: '#15803d',
+            gestao_pessoas: '#9333ea',
+            painel_tv: '#0369a1'
+        };
 
-            // 1. Renderiza KPIs
-            const kpiRow = document.getElementById('rbacKpiRow');
-            if (kpiRow) {
-                const cardsKpi = [
-                    { label: 'Total Usuários', val: listaFunc.length, cor: 'text-slate-900' },
-                    ...APPS_CATALOG.map(a => ({
-                        label: a.shortTitle,
-                        val: listaFunc.filter(u => usuarioPodeAcessarApp(u, a.id)).length + ' liberados',
-                        cor: 'text-sky-700'
-                    }))
-                ];
-                kpiRow.innerHTML = cardsKpi.map(k => `
-                    <div class="glass-card p-3.5 rounded-3xl">
-                        <div class="text-[10px] font-extrabold uppercase text-slate-400 truncate">${escapeHtml(k.label)}</div>
-                        <div class="text-base font-extrabold ${k.cor} mt-0.5">${escapeHtml(k.val)}</div>
-                    </div>
-                `).join('');
-            }
+        let rbacViewMode = safeStorage.get('cepera_rbac_view_mode') || 'cards';
+        let rbacFiltroAppId = '';
+        let rbacFiltroAppModo = 'COM'; // 'COM' | 'SEM'
 
-            // 2. Filtra lista de colaboradores
+        function getIniciaisRbac(nome) {
+            const partes = String(nome || '?').trim().split(/\s+/).filter(Boolean);
+            if (!partes.length) return '?';
+            if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+            return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
+        }
+
+        function getAvatarClsRbac(role) {
+            if (isPerfilAdminCentral(role)) return 'bg-slate-900 text-white';
+            if (String(role).includes('Supervisor')) return 'bg-indigo-600 text-white';
+            if (role === 'Elétrica') return 'bg-amber-500 text-white';
+            if (role === 'Almoxarifado') return 'bg-emerald-600 text-white';
+            return 'bg-sky-600 text-white';
+        }
+
+        function obterUsuariosFiltradosRbac() {
             const busca = (document.getElementById('rbacFiltroBusca')?.value || '').trim().toLowerCase();
             const roleFiltro = document.getElementById('rbacFiltroRole')?.value || '';
-
-            const filtrados = listaFunc.filter(u => {
+            return listaFunc.filter(u => {
                 if (roleFiltro && u.role !== roleFiltro) return false;
                 if (busca) {
                     const txt = `${u.nome || ''} ${u.user || ''} ${u.role || ''}`.toLowerCase();
                     if (!txt.includes(busca)) return false;
                 }
+                if (rbacFiltroAppId) {
+                    const tem = usuarioPodeAcessarApp(u, rbacFiltroAppId);
+                    if (rbacFiltroAppModo === 'COM' && !tem) return false;
+                    if (rbacFiltroAppModo === 'SEM' && tem) return false;
+                }
                 return true;
             }).sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
+        }
 
+        window.setModoVisualRbac = (modo) => {
+            rbacViewMode = modo === 'matriz' ? 'matriz' : 'cards';
+            safeStorage.set('cepera_rbac_view_mode', rbacViewMode);
+            renderizarMatrizRbac();
+        };
+
+        window.filtrarRbacPorApp = (appId) => {
+            if (!appId || rbacFiltroAppId === appId) {
+                rbacFiltroAppId = '';
+                rbacFiltroAppModo = 'COM';
+            } else {
+                rbacFiltroAppId = appId;
+                rbacFiltroAppModo = 'COM';
+            }
+            renderizarMatrizRbac();
+        };
+
+        window.setModoFiltroAppRbac = (modo) => {
+            rbacFiltroAppModo = modo === 'SEM' ? 'SEM' : 'COM';
+            renderizarMatrizRbac();
+        };
+
+        window.renderizarMatrizRbac = () => {
+            if (!usuarioLogado || !isPerfilAdminCentral(usuarioLogado.role)) return;
+            atualizarBotaoMasterRbac();
+            const masterAtivo = isAdminMasterAtivoCentral();
+            const totalUsers = Math.max(1, listaFunc.length);
+
+            // Popula seletor de ação em lote (preserva escolha atual)
+            const selLote = document.getElementById('rbacLoteAppSelect');
+            if (selLote) {
+                const prevVal = selLote.value || rbacFiltroAppId || APPS_CATALOG[0]?.id || '';
+                selLote.innerHTML = APPS_CATALOG.map(a =>
+                    `<option value="${a.id}">${escapeHtml(a.shortTitle || a.title)}${a.adminOnly ? ' (Admin)' : ''}</option>`
+                ).join('');
+                if (prevVal && APPS_CATALOG.some(a => a.id === prevVal)) selLote.value = prevVal;
+            }
+
+            // 1. Renderiza KPIs clicáveis com mini barra de cobertura
+            const kpiRow = document.getElementById('rbacKpiRow');
+            if (kpiRow) {
+                const totalCard = `
+                    <button type="button" onclick="filtrarRbacPorApp('')" class="glass-card p-3 rounded-2xl text-left transition border ${!rbacFiltroAppId ? 'border-slate-900 ring-2 ring-slate-900/10' : 'border-transparent hover:border-slate-300'}">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[10px] font-extrabold uppercase text-slate-400 truncate">Total Usuários</span>
+                            ${!rbacFiltroAppId ? `<span class="w-2 h-2 rounded-full bg-slate-900 shrink-0"></span>` : ''}
+                        </div>
+                        <div class="text-lg font-black text-slate-900 mt-0.5 font-mono">${listaFunc.length}</div>
+                        <div class="text-[10px] font-bold text-slate-400 mt-1">Ver todos os perfis</div>
+                    </button>`;
+
+                const appCards = APPS_CATALOG.map(a => {
+                    const qtd = listaFunc.filter(u => usuarioPodeAcessarApp(u, a.id)).length;
+                    const pct = Math.round((qtd / totalUsers) * 100);
+                    const cor = RBAC_APP_COLORS[a.id] || '#0284c7';
+                    const ativo = rbacFiltroAppId === a.id;
+                    return `
+                        <button type="button" onclick="filtrarRbacPorApp('${a.id}')" title="Clique para filtrar usuários por ${escapeHtml(a.shortTitle)}" class="glass-card p-3 rounded-2xl text-left transition border ${ativo ? 'ring-2 shadow-sm' : 'border-transparent hover:border-slate-300'}" style="${ativo ? `border-color:${cor};--tw-ring-color:${cor}33;` : ''}">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-[10px] font-extrabold uppercase text-slate-500 truncate">${escapeHtml(a.shortTitle)}</span>
+                                <span class="w-2 h-2 rounded-full shrink-0" style="background:${cor}"></span>
+                            </div>
+                            <div class="flex items-baseline justify-between gap-1 mt-0.5">
+                                <span class="text-sm font-black" style="color:${cor}">${qtd} <span class="text-[10px] font-bold text-slate-400">lib.</span></span>
+                                <span class="text-[10px] font-mono font-bold text-slate-400">${pct}%</span>
+                            </div>
+                            <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden mt-1.5">
+                                <div class="h-full rounded-full transition-all" style="width:${pct}%;background:${cor}"></div>
+                            </div>
+                        </button>`;
+                }).join('');
+                kpiRow.innerHTML = totalCard + appCards;
+            }
+
+            // 2. Barra de filtro ativo por módulo
+            const barFiltroApp = document.getElementById('rbacFiltroAppBar');
+            if (barFiltroApp) {
+                if (rbacFiltroAppId) {
+                    const appSel = APPS_CATALOG.find(a => a.id === rbacFiltroAppId);
+                    const cor = RBAC_APP_COLORS[rbacFiltroAppId] || '#0284c7';
+                    barFiltroApp.innerHTML = `
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-extrabold text-white" style="background:${cor}">
+                            <span>Módulo: ${escapeHtml(appSel?.shortTitle || rbacFiltroAppId)}</span>
+                        </span>
+                        <div class="inline-flex p-0.5 rounded-xl bg-slate-100 border border-slate-200">
+                            <button type="button" onclick="setModoFiltroAppRbac('COM')" class="px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold ${rbacFiltroAppModo === 'COM' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:text-slate-900'}">Com acesso</button>
+                            <button type="button" onclick="setModoFiltroAppRbac('SEM')" class="px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold ${rbacFiltroAppModo === 'SEM' ? 'bg-rose-600 text-white' : 'text-slate-600 hover:text-slate-900'}">Sem acesso</button>
+                        </div>
+                        <button type="button" onclick="filtrarRbacPorApp('')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-extrabold">✕ Limpar</button>`;
+                } else {
+                    barFiltroApp.innerHTML = `
+                        <svg class="w-4 h-4 text-sky-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <span>Clique em qualquer card de módulo acima para filtrar. Para editar telas de perfis <strong>Admin / Gerente</strong>, desbloqueie o modo <strong>Master</strong>.</span>`;
+                }
+            }
+
+            // 3. Atualiza alternador Cards | Matriz
+            const btnCards = document.getElementById('btnRbacViewCards');
+            const btnMatriz = document.getElementById('btnRbacViewMatriz');
+            const gridCards = document.getElementById('rbacCardsGrid');
+            const wrapTabela = document.getElementById('rbacTabelaWrap');
+            const isCards = rbacViewMode === 'cards';
+            if (btnCards) btnCards.className = isCards
+                ? 'px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition flex items-center gap-1.5 bg-slate-900 text-white shadow-xs'
+                : 'px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
+            if (btnMatriz) btnMatriz.className = !isCards
+                ? 'px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition flex items-center gap-1.5 bg-slate-900 text-white shadow-xs'
+                : 'px-3 py-1.5 rounded-xl text-[11px] font-extrabold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
+            if (gridCards) gridCards.classList.toggle('hidden', !isCards);
+            if (wrapTabela) wrapTabela.classList.toggle('hidden', isCards);
+
+            // 4. Filtra colaboradores
+            const filtrados = obterUsuariosFiltradosRbac();
+            const contEl = document.getElementById('rbacContadorFiltrados');
+            if (contEl) contEl.textContent = `${filtrados.length} de ${listaFunc.length} usuário(s)`;
+
+            // 5A. MODO CARDS VISUAIS
+            if (isCards && gridCards) {
+                if (!filtrados.length) {
+                    gridCards.innerHTML = `<div class="col-span-full p-10 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs font-bold text-slate-400">Nenhum colaborador encontrado para este filtro.</div>`;
+                    return;
+                }
+                gridCards.innerHTML = filtrados.map(u => {
+                    const isAdmin = isPerfilAdminCentral(u.role);
+                    const isDefaultAdmin = u.id === 'default_admin';
+                    const podeEditarTelasAdmin = masterAtivo && !isDefaultAdmin;
+                    const podeEditarEste = !isAdmin || podeEditarTelasAdmin;
+                    const appsUser = getAppsPermitidosUsuario(u);
+                    const adminCustomAtivo = isAdmin && u.rbac_admin_custom === true;
+                    const maxDisp = APPS_CATALOG.filter(a => isAdmin || !a.adminOnly).length;
+                    const pctCob = Math.round((appsUser.length / Math.max(1, maxDisp)) * 100);
+                    const badgeRole = isAdmin
+                        ? 'bg-slate-900 text-white'
+                        : (String(u.role).includes('Supervisor')
+                            ? 'bg-indigo-100 text-indigo-800'
+                            : (u.role === 'Elétrica' ? 'bg-amber-100 text-amber-800' : (u.role === 'Almoxarifado' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800')));
+
+                    const chipsApps = APPS_CATALOG.map(app => {
+                        const cor = RBAC_APP_COLORS[app.id] || '#0284c7';
+                        if (app.adminOnly && !isAdmin) {
+                            return `
+                                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-50 text-slate-400 border border-slate-200/80 text-[10px] font-bold cursor-not-allowed" title="${escapeHtml(app.shortTitle)} é exclusivo para Admin/Gerente">
+                                    <svg class="w-2.5 h-2.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                                    <span>${escapeHtml(app.shortTitle)}</span>
+                                </span>`;
+                        }
+                        const ativo = appsUser.includes(app.id);
+                        const travado = isAdmin && !podeEditarTelasAdmin;
+                        const tip = travado
+                            ? 'Desbloqueie o Modo Master para alterar telas de Admin/Gerente'
+                            : `${ativo ? 'Clique para bloquear' : 'Clique para liberar'} ${app.shortTitle}`;
+                        return `
+                            <button type="button" ${travado ? 'disabled' : `onclick="alternarPermissaoAppUsuario('${u.id}', '${app.id}', ${!ativo})"`} title="${escapeHtml(tip)}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[10.5px] font-extrabold border transition ${travado ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer hover:scale-[1.02] active:scale-[0.98]'}" style="${ativo ? `background:${cor}18;color:${cor};border-color:${cor}55;` : 'background:#f8fafc;color:#64748b;border-color:#e2e8f0;'}">
+                                ${ativo
+                                    ? `<svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" d="M5 13l4 4L19 7"/></svg>`
+                                    : `<span class="w-2 h-2 rounded-full bg-slate-300 shrink-0"></span>`}
+                                <span>${escapeHtml(app.shortTitle)}</span>
+                            </button>`;
+                    }).join('');
+
+                    return `
+                        <div class="p-4 rounded-2xl bg-white border border-slate-200/90 hover:border-slate-300 shadow-2xs flex flex-col justify-between gap-3 transition">
+                            <div class="space-y-3">
+                                <div class="flex items-start justify-between gap-2.5">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <div class="w-10 h-10 rounded-2xl ${getAvatarClsRbac(u.role)} font-black text-xs flex items-center justify-center shrink-0 shadow-xs">${escapeHtml(getIniciaisRbac(u.nome))}</div>
+                                        <div class="min-w-0">
+                                            <div class="font-black text-slate-900 text-sm truncate">${escapeHtml(u.nome)}</div>
+                                            <div class="font-mono text-[10.5px] text-slate-500 truncate">Login: <strong>${escapeHtml(u.user)}</strong> • Senha: ${escapeHtml(u.pass || '••••')}</div>
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-col items-end gap-1 shrink-0">
+                                        <span class="text-[9.5px] font-extrabold uppercase px-2 py-0.5 rounded-full ${badgeRole}">${escapeHtml(u.role)}</span>
+                                        ${adminCustomAtivo ? `<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">Master</span>` : ''}
+                                    </div>
+                                </div>
+
+                                <div class="space-y-1">
+                                    <div class="flex items-center justify-between text-[10px] font-extrabold text-slate-500">
+                                        <span>Módulos liberados</span>
+                                        <span class="font-mono text-slate-800">${appsUser.length} / ${maxDisp} (${pctCob}%)</span>
+                                    </div>
+                                    <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                        <div class="h-full rounded-full bg-emerald-500 transition-all" style="width:${pctCob}%"></div>
+                                    </div>
+                                </div>
+
+                                <div class="flex flex-wrap gap-1.5">${chipsApps}</div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between gap-1.5 pt-2.5 border-t border-slate-100">
+                                <div class="flex flex-wrap items-center gap-1">
+                                    ${podeEditarEste ? `
+                                        <button type="button" onclick="definirTodosAppsUsuario('${u.id}', true)" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-extrabold text-[10px] border border-emerald-200">Todos</button>
+                                        <button type="button" onclick="resetarAppsPadraoUsuario('${u.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-[10px]">Padrão</button>
+                                        <button type="button" onclick="abrirModalClonarRbac('${u.id}')" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold text-[10px] border border-indigo-200" title="Copiar permissões de outro colaborador">Copiar de...</button>
+                                    ` : (!isDefaultAdmin ? `
+                                        <button type="button" onclick="abrirModalAdminMaster()" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-extrabold text-[10px] border border-amber-200">Desbloquear Master</button>
+                                    ` : `<span class="text-[10px] font-bold text-slate-400">Admin Padrão</span>`)}
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="abrirModalEditarUsuarioRbac('${u.id}')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 font-extrabold text-[10.5px] border border-sky-200">Editar</button>
+                                    ${u.id !== 'default_admin' ? `<button type="button" onclick="excluirUsuarioRbac('${u.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-extrabold text-[10.5px] border border-rose-200" title="Excluir colaborador">✕</button>` : ''}
+                                </div>
+                            </div>
+                        </div>`;
+                }).join('');
+                return;
+            }
+
+            // 5B. MODO MATRIZ COM COLUNA COLABORADOR FIXA (STICKY LEFT)
             const thead = document.getElementById('theadMatrizRbac');
             if (thead) {
                 thead.innerHTML = `
                     <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase text-slate-600">
-                        <th class="py-3.5 px-4">Colaborador / Login</th>
+                        <th class="py-3.5 px-4 sticky left-0 z-30 bg-slate-50 border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.08)]">Colaborador / Login</th>
                         <th class="py-3.5 px-3">Perfil (Cargo)</th>
                         ${APPS_CATALOG.map(app => `<th class="py-3.5 px-3 text-center whitespace-nowrap" title="${escapeHtml(app.title)}">${escapeHtml(app.shortTitle || app.title)}</th>`).join('')}
                         <th class="py-3.5 px-4 text-right whitespace-nowrap">Ações Rápidas</th>
@@ -3349,14 +3626,14 @@
                 }).join('');
 
                 return `
-                    <tr class="hover:bg-slate-50/80 transition-colors">
-                        <td class="py-3 px-4">
-                            <div class="font-extrabold text-slate-900">${escapeHtml(u.nome)}</div>
-                            <div class="font-mono text-[11px] text-slate-500">Login: <strong>${escapeHtml(u.user)}</strong> • Senha: ${escapeHtml(u.pass || '••••')}</div>
+                    <tr class="group hover:bg-sky-50/50 transition-colors">
+                        <td class="py-3 px-4 sticky left-0 z-10 bg-white group-hover:bg-sky-50 border-r border-slate-200 shadow-[2px_0_6px_-2px_rgba(15,23,42,0.06)]">
+                            <div class="font-extrabold text-slate-900 whitespace-nowrap">${escapeHtml(u.nome)}</div>
+                            <div class="font-mono text-[11px] text-slate-500 whitespace-nowrap">Login: <strong>${escapeHtml(u.user)}</strong> • Senha: ${escapeHtml(u.pass || '••••')}</div>
                         </td>
                         <td class="py-3 px-3">
                             <div class="flex flex-col items-start gap-1">
-                                <span class="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full ${badgeRole}">
+                                <span class="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full whitespace-nowrap ${badgeRole}">
                                     ${escapeHtml(u.role)}
                                 </span>
                                 ${adminCustomAtivo ? `<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200" title="Telas filtradas via Modo Master (mantém poderes de Admin nas telas liberadas)">Master: ${appsUser.length}/${APPS_CATALOG.length} telas</span>` : ''}
@@ -3368,6 +3645,7 @@
                                 ${(!isAdmin || podeEditarTelasAdmin) ? `
                                     <button type="button" onclick="definirTodosAppsUsuario('${u.id}', true)" title="Liberar todos os aplicativos disponíveis para este perfil" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-extrabold text-[10px] border border-emerald-200">Todos</button>
                                     <button type="button" onclick="resetarAppsPadraoUsuario('${u.id}')" title="Restaurar apps padrão do cargo" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold text-[10px]">Padrão</button>
+                                    <button type="button" onclick="abrirModalClonarRbac('${u.id}')" title="Copiar permissões de outro colaborador" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold text-[10px] border border-indigo-200">Clonar</button>
                                 ` : (!isDefaultAdmin ? `
                                     <button type="button" onclick="abrirModalAdminMaster()" title="Desbloquear com Senha Master para editar as telas deste Admin/Gerente" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-extrabold text-[10px] border border-amber-200"><svg class="w-3.5 h-3.5 inline-block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>  Master</button>
                                 ` : '')}
@@ -3380,6 +3658,116 @@
                     </tr>
                 `;
             }).join('');
+        };
+
+        window.aplicarAcaoLoteRbac = async (liberar) => {
+            if (!usuarioLogado || !isPerfilAdminCentral(usuarioLogado.role)) return;
+            const appId = document.getElementById('rbacLoteAppSelect')?.value;
+            if (!appId) return;
+            const appObj = APPS_CATALOG.find(a => a.id === appId);
+            const appNome = appObj?.shortTitle || appId;
+            const masterAtivo = isAdminMasterAtivoCentral();
+            const filtrados = obterUsuariosFiltradosRbac();
+            const elegiveis = filtrados.filter(u => {
+                const isAdm = isPerfilAdminCentral(u.role);
+                if (u.id === 'default_admin') return false;
+                if (isAdm && !masterAtivo) return false;
+                if (!isAdm && isAppRestritoAdmin(appId)) return false;
+                return true;
+            });
+            if (!elegiveis.length) {
+                showToast(`Nenhum colaborador elegível no filtro atual para ${liberar ? 'liberar' : 'bloquear'} "${appNome}".`, 'error');
+                return;
+            }
+            const ok = window.confirm(`${liberar ? 'Liberar' : 'Bloquear'} "${appNome}" para ${elegiveis.length} colaborador(es) filtrado(s)?`);
+            if (!ok) return;
+            let alterados = 0;
+            for (const u of elegiveis) {
+                const isAdm = isPerfilAdminCentral(u.role);
+                const atuais = new Set(getAppsPermitidosUsuario(u));
+                const antes = atuais.has(appId);
+                if (antes === liberar) continue;
+                if (liberar) atuais.add(appId); else atuais.delete(appId);
+                const novoArray = Array.from(atuais);
+                const patch = isAdm
+                    ? { apps_permitidos: novoArray, rbac_admin_custom: novoArray.length < APPS_CATALOG.length }
+                    : { apps_permitidos: novoArray };
+                try {
+                    await updateDoc(doc(db, 'ir_funcionarios', u.id), patch);
+                    alterados++;
+                } catch (_) {}
+            }
+            showToast(`${liberar ? 'Liberado' : 'Bloqueado'} "${appNome}" para ${alterados} colaborador(es)!`);
+        };
+
+        window.abrirModalClonarRbac = (alvoId) => {
+            const alvo = listaFunc.find(u => u.id === alvoId);
+            if (!alvo) return;
+            const isAlvoAdmin = isPerfilAdminCentral(alvo.role);
+            if (isAlvoAdmin && (!isAdminMasterAtivoCentral() || alvo.id === 'default_admin')) {
+                showToast('Desbloqueie o Modo Master para clonar acessos em perfis Admin/Gerente.', 'error');
+                return;
+            }
+            document.getElementById('clonarRbacAlvoId').value = alvo.id;
+            document.getElementById('clonarRbacTitulo').textContent = `Clonar Acessos → ${alvo.nome}`;
+            const sel = document.getElementById('clonarRbacOrigemSelect');
+            const outros = [...listaFunc]
+                .filter(u => u.id !== alvo.id)
+                .sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
+            sel.innerHTML = outros.map(u => {
+                const q = getAppsPermitidosUsuario(u).length;
+                return `<option value="${u.id}">${escapeHtml(u.nome)} (${escapeHtml(u.role)} • ${q} apps)</option>`;
+            }).join('');
+            atualizarPreviaClonarRbac();
+            document.getElementById('modalClonarRbac')?.classList.remove('hidden');
+        };
+
+        window.atualizarPreviaClonarRbac = () => {
+            const alvoId = document.getElementById('clonarRbacAlvoId')?.value;
+            const origId = document.getElementById('clonarRbacOrigemSelect')?.value;
+            const alvo = listaFunc.find(u => u.id === alvoId);
+            const orig = listaFunc.find(u => u.id === origId);
+            const box = document.getElementById('clonarRbacPrevia');
+            if (!alvo || !orig || !box) return;
+            const isAlvoAdmin = isPerfilAdminCentral(alvo.role);
+            const appsOrig = getAppsPermitidosUsuario(orig).filter(id => isAlvoAdmin || !isAppRestritoAdmin(id));
+            if (!appsOrig.length) {
+                box.innerHTML = `<div class="text-slate-500 font-bold">Nenhum módulo compatível para copiar deste perfil.</div>`;
+                return;
+            }
+            box.innerHTML = `
+                <div class="text-[10px] font-extrabold uppercase text-slate-500">Módulos que serão aplicados (${appsOrig.length}):</div>
+                <div class="flex flex-wrap gap-1.5">
+                    ${appsOrig.map(id => {
+                        const a = APPS_CATALOG.find(x => x.id === id);
+                        const cor = RBAC_APP_COLORS[id] || '#0284c7';
+                        return `<span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold text-white" style="background:${cor}">${escapeHtml(a?.shortTitle || id)}</span>`;
+                    }).join('')}
+                </div>`;
+        };
+
+        window.confirmarClonarRbac = async () => {
+            const alvoId = document.getElementById('clonarRbacAlvoId')?.value;
+            const origId = document.getElementById('clonarRbacOrigemSelect')?.value;
+            const alvo = listaFunc.find(u => u.id === alvoId);
+            const orig = listaFunc.find(u => u.id === origId);
+            if (!alvo || !orig) return;
+            const isAlvoAdmin = isPerfilAdminCentral(alvo.role);
+            if (isAlvoAdmin && (!isAdminMasterAtivoCentral() || alvo.id === 'default_admin')) {
+                showToast('Desbloqueie o Modo Master para editar perfis Admin/Gerente.', 'error');
+                return;
+            }
+            const novoArray = getAppsPermitidosUsuario(orig).filter(id => isAlvoAdmin || !isAppRestritoAdmin(id));
+            const patch = isAlvoAdmin
+                ? { apps_permitidos: novoArray, rbac_admin_custom: novoArray.length < APPS_CATALOG.length }
+                : { apps_permitidos: novoArray };
+            try {
+                await updateDoc(doc(db, 'ir_funcionarios', alvo.id), patch);
+                fecharModal('modalClonarRbac');
+                showToast(`Acessos de ${orig.nome} (${novoArray.length} módulos) copiados para ${alvo.nome}!`);
+            } catch (_) {
+                showToast('Erro ao clonar acessos no banco.', 'error');
+            }
         };
 
         window.alternarPermissaoAppUsuario = async (userId, appId, liberar) => {
@@ -3755,6 +4143,7 @@
                 fecharModal('modalEspacoUsuario');
                 fecharModal('modalUsuarioRbac');
                 fecharModal('modalAdminMaster');
+                fecharModal('modalClonarRbac');
                 return;
             }
             const tag = (e.target && e.target.tagName) || '';
