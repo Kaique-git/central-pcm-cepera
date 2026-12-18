@@ -1060,6 +1060,7 @@
                         <span class="text-[11px] font-black uppercase tracking-wider text-violet-800">Campos Editáveis do Relatório</span>
                         <button type="button" onclick="salvarPerfilPadraoTermo()" class="px-2.5 py-1 rounded-lg bg-violet-100 hover:bg-violet-200 text-violet-900 border border-violet-300 text-[10px] font-extrabold" title="Salva estas opções como padrão para os próximos termos">Salvar Perfil Padrão</button>
                     </div>
+                    <div id="boxSyncDescricoesTermo" class="hidden"></div>
                     <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1.5">
                         <div class="text-[10px] font-extrabold uppercase text-slate-500">O que exibir no Cabeçalho / Tabela</div>
                         <div class="grid grid-cols-2 gap-1.5 text-[11px] font-bold text-slate-700">
@@ -5464,9 +5465,182 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             }
 
             atualizarUiImagemCabecalhoTermo();
+            atualizarBannerSyncDescricoesTermo(false);
             atualizarPreviewTermoEmTempoReal();
             document.getElementById("modalTermoPreview").classList.remove("hidden");
         }
+
+        function obterDescricaoAtualCatalogoGp(codigo) {
+            if (!codigo) return null;
+            const sk = resolverItemSankhya(codigo);
+            if (sk && String(sk.titulo || "").trim() && !(typeof isItemSankhyaCorrompidoGp === "function" && isItemSankhyaCorrompidoGp(sk.codigo, sk.titulo, sk.tipo_peca))) {
+                return { titulo: String(sk.titulo).trim(), unidade: String(sk.unidade || "UN").trim().toUpperCase(), fonte: "ERP Sankhya" };
+            }
+            const alm = resolverItemAlmox(codigo);
+            if (alm && String(alm.titulo || "").trim()) {
+                return { titulo: String(alm.titulo).trim(), unidade: String(alm.unidade || "UN").trim().toUpperCase(), fonte: "Almoxarifado" };
+            }
+            const fr = ferramentasByCod.get(limparCodigo(codigo)) || ferramentasByCod.get(String(codigo).trim());
+            if (fr && String(fr.titulo || "").trim()) {
+                return { titulo: String(fr.titulo).trim(), unidade: String(fr.unidade || "UN").trim().toUpperCase(), fonte: "Catálogo PCM" };
+            }
+            return null;
+        }
+
+        function detectarDesatualizacoesTermo(t) {
+            if (!t || !Array.isArray(t.itens)) return [];
+            const diffs = [];
+            t.itens.forEach((it, idx) => {
+                const cat = obterDescricaoAtualCatalogoGp(it.codigo);
+                if (!cat) return;
+                const titAnt = String(it.titulo || "").trim();
+                const unAnt = String(it.unidade || "UN").trim().toUpperCase();
+                if (titAnt !== cat.titulo || (cat.unidade && unAnt !== cat.unidade)) {
+                    diffs.push({
+                        idx,
+                        codigo: String(it.codigo || "").trim(),
+                        tituloAntigo: titAnt,
+                        tituloNovo: cat.titulo,
+                        unidadeAntiga: unAnt,
+                        unidadeNova: cat.unidade || unAnt,
+                        fonte: cat.fonte
+                    });
+                }
+            });
+            return diffs;
+        }
+
+        let diffDescricoesTermoExpandido = false;
+        function atualizarBannerSyncDescricoesTermo(expandir = false) {
+            const box = document.getElementById("boxSyncDescricoesTermo");
+            if (!box) return;
+            const t = termoAtualEditando;
+            const diffs = detectarDesatualizacoesTermo(t);
+            if (!diffs.length) {
+                diffDescricoesTermoExpandido = false;
+                box.className = "hidden";
+                box.innerHTML = "";
+                return;
+            }
+            diffDescricoesTermoExpandido = Boolean(expandir);
+            const jaAssinado = (t?.status === "CONCLUIDO");
+            const wrapCls = jaAssinado
+                ? "p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 space-y-2"
+                : "p-2.5 rounded-xl bg-sky-50/90 border border-sky-200 space-y-2";
+            const txtCls = jaAssinado ? "text-amber-950" : "text-sky-950";
+            const subCls = jaAssinado ? "text-amber-800" : "text-sky-700";
+
+            box.className = wrapCls;
+            box.innerHTML = `
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-[10.5px] font-black ${txtCls} flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            <span>${diffs.length} ${diffs.length === 1 ? "item tem descrição atualizada" : "itens têm descrição atualizada"} no ERP</span>
+                        </div>
+                        <p class="text-[10px] font-semibold ${subCls} mt-0.5 leading-snug">
+                            ${jaAssinado
+                                ? "Termo já assinado — confira e sincronize apenas se for reemitir."
+                                : "Os nomes no catálogo/ERP mudaram após a emissão deste termo."}
+                        </p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="toggleDiffDescricoesTermo()" class="flex-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border ${jaAssinado ? "border-amber-300 text-amber-900" : "border-sky-300 text-sky-900"} text-[10px] font-extrabold transition">
+                        ${diffDescricoesTermoExpandido ? "Ocultar Antes → Depois" : "Conferir Antes → Depois"}
+                    </button>
+                    ${!jaAssinado ? `<button type="button" onclick="sincronizarDescricoesTermoAtual(false)" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-extrabold transition">Sincronizar Tudo</button>` : ""}
+                </div>
+                ${diffDescricoesTermoExpandido ? `
+                    <div class="space-y-1.5 pt-1.5 border-t ${jaAssinado ? "border-amber-200/80" : "border-sky-200/80"} max-h-48 overflow-y-auto pr-0.5">
+                        ${diffs.map(d => `
+                            <label class="flex items-start gap-2 p-2 rounded-lg bg-white/95 border border-slate-200/90 cursor-pointer text-[10px]">
+                                <input type="checkbox" class="chk-sync-desc-termo mt-0.5 rounded border-slate-300 text-violet-700" data-item-idx="${d.idx}" checked>
+                                <div class="min-w-0 flex-1 leading-snug">
+                                    <div class="flex items-center justify-between gap-1">
+                                        <span class="font-mono font-extrabold text-slate-700">Cód. ${escapeHtml(d.codigo)}</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[9px] font-bold">${escapeHtml(d.fonte)}</span>
+                                    </div>
+                                    <div class="text-rose-600 line-through truncate" title="${escapeHtml(d.tituloAntigo)}">${escapeHtml(d.tituloAntigo)}${d.unidadeAntiga !== d.unidadeNova ? ` (${escapeHtml(d.unidadeAntiga)})` : ""}</div>
+                                    <div class="text-emerald-800 font-extrabold break-words">→ ${escapeHtml(d.tituloNovo)}${d.unidadeAntiga !== d.unidadeNova ? ` (${escapeHtml(d.unidadeNova)})` : ""}</div>
+                                </div>
+                            </label>
+                        `).join("")}
+                    </div>
+                    <button type="button" onclick="sincronizarDescricoesTermoAtual(true)" class="w-full py-1.5 px-3 rounded-lg ${jaAssinado ? "bg-amber-600 hover:bg-amber-700" : "bg-emerald-600 hover:bg-emerald-700"} text-white text-[10.5px] font-extrabold transition">
+                        Aplicar Selecionados e Salvar no Termo
+                    </button>
+                ` : ""}
+            `;
+        }
+
+        window.toggleDiffDescricoesTermo = () => {
+            atualizarBannerSyncDescricoesTermo(!diffDescricoesTermoExpandido);
+        };
+
+        window.sincronizarDescricoesTermoAtual = async (somenteSelecionados = false) => {
+            if (!termoAtualEditando || !Array.isArray(termoAtualEditando.itens)) return;
+            const diffs = detectarDesatualizacoesTermo(termoAtualEditando);
+            if (!diffs.length) return;
+
+            let idxsPermitidos = new Set(diffs.map(d => d.idx));
+            if (somenteSelecionados) {
+                idxsPermitidos = new Set(
+                    Array.from(document.querySelectorAll(".chk-sync-desc-termo:checked"))
+                        .map(el => Number(el.dataset.itemIdx))
+                );
+            }
+            const aplicar = diffs.filter(d => idxsPermitidos.has(d.idx));
+            if (!aplicar.length) {
+                showToast("Selecione pelo menos 1 item para sincronizar.", "warn");
+                return;
+            }
+
+            const agora = new Date().toISOString();
+            const novosItens = termoAtualEditando.itens.map((it, idx) => {
+                const found = aplicar.find(d => d.idx === idx);
+                if (!found) return it;
+                return {
+                    ...it,
+                    titulo: found.tituloNovo,
+                    unidade: found.unidadeNova || it.unidade || "UN"
+                };
+            });
+            termoAtualEditando.itens = novosItens;
+
+            // Persiste no Termo (gp_termos) — atualiza automaticamente o Termo A4 e a Caixa/Bolsa 3D
+            if (termoAtualEditando.id) {
+                try {
+                    await updateDoc(doc(db, "gp_termos", termoAtualEditando.id), {
+                        itens: novosItens,
+                        atualizado_em: agora
+                    });
+                    const tMem = termos.find(x => x.id === termoAtualEditando.id);
+                    if (tMem) tMem.itens = JSON.parse(JSON.stringify(novosItens));
+                } catch (err) {
+                    console.error(err);
+                    showToast("Preview atualizado, mas erro ao gravar na nuvem. Tente Salvar Edições.", "warn");
+                }
+            }
+
+            // Mantém catálogo PCM (gp_ferramentas) alinhado se algum item estiver com descrição antiga lá também
+            for (const d of aplicar) {
+                const fr = ferramentasByCod.get(limparCodigo(d.codigo)) || ferramentasByCod.get(d.codigo);
+                if (fr && fr.id && (String(fr.titulo || "").trim() !== d.tituloNovo || String(fr.unidade || "UN").trim().toUpperCase() !== d.unidadeNova)) {
+                    try {
+                        await updateDoc(doc(db, "gp_ferramentas", fr.id), {
+                            titulo: d.tituloNovo,
+                            unidade: d.unidadeNova || fr.unidade || "UN",
+                            atualizado_em: agora
+                        });
+                    } catch (_) {}
+                }
+            }
+
+            atualizarBannerSyncDescricoesTermo(false);
+            atualizarPreviewTermoEmTempoReal();
+            showToast(`${aplicar.length} ${aplicar.length === 1 ? "item sincronizado" : "itens sincronizados"} com o ERP/Catálogo atual!`, "success");
+        };
 
         window.atualizarPreviewTermoEmTempoReal = () => {
             if (!termoAtualEditando) return;
@@ -5517,6 +5691,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     funcionario_equipe: termoAtualEditando.funcionario_equipe,
                     texto_declaracao: termoAtualEditando.texto_declaracao,
                     observacoes: termoAtualEditando.observacoes,
+                    itens: termoAtualEditando.itens || [],
                     cabecalho_img_fit: normalizarFitCabecalhoTermo(termoAtualEditando.cabecalho_img_fit),
                     cabecalho_img_maxh: Number(termoAtualEditando.cabecalho_img_maxh || 105),
                     calibracao_a4: termoAtualEditando.calibracao_a4 || "auto",
