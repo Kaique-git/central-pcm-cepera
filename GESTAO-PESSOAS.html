@@ -179,9 +179,18 @@
             image-rendering: -webkit-optimize-contrast;
             image-rendering: crisp-edges;
         }
+        .termo-a4-sheet-single {
+            display: flex;
+            flex-direction: column;
+            min-height: 1040px;
+        }
         .termo-bloco-final {
             break-inside: avoid;
             page-break-inside: avoid;
+        }
+        .termo-a4-sheet-single .termo-bloco-final {
+            margin-top: auto;
+            padding-top: 14px;
         }
         @media print {
             body > *:not(#printAreaTermo) {
@@ -204,6 +213,11 @@
                 width: 100% !important;
                 margin: 0 !important;
                 box-shadow: none !important;
+            }
+            #printAreaTermo .termo-a4-sheet-single {
+                display: flex !important;
+                flex-direction: column !important;
+                min-height: 274mm !important;
             }
             #printAreaTermo thead {
                 display: table-header-group;
@@ -1041,6 +1055,10 @@
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                         <span>Ver Caixa / Bolsa 3D</span>
                     </button>
+                    <button type="button" id="btnAddItemDiretoTermo" onclick="abrirModalAdicionarItemTermo()" class="btn-gp bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200" title="Adicionar nova ferramenta diretamente neste termo e na caixa/bolsa do manutentor">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
+                        <span>Adicionar Item</span>
+                    </button>
                     <button type="button" id="btnToggleEditorTermo" onclick="togglePainelEditorTermo()" class="btn-gp bg-white hover:bg-slate-100 text-slate-700 border border-slate-300">Ocultar / Mostrar Editor</button>
                     <button type="button" id="btnSalvarEdicoesTermo" onclick="salvarEdicoesTermoAtual()" class="btn-gp bg-emerald-600 hover:bg-emerald-700 text-white">Salvar Edições do Termo</button>
                     <button type="button" onclick="imprimirTermoAtual()" class="btn-gp bg-violet-700 hover:bg-violet-800 text-white">
@@ -1160,6 +1178,63 @@
 
                 <!-- DIREITA: PRÉ-VISUALIZAÇÃO AO VIVO A4 -->
                 <div id="termoPreviewBody" class="lg:col-span-8 p-5 overflow-y-auto bg-slate-200/70"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: ADICIONAR ITEM DIRETO NO TERMO & BOLSA ==================== -->
+    <div id="modalAdicionarItemTermo" class="modal-backdrop-gp hidden" style="z-index: 95;">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-start justify-between gap-3 bg-slate-50">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-wider text-sky-700">Inclusão Direta no Termo &amp; Caixa / Bolsa</p>
+                    <h3 id="modalAddItemTermoSub" class="text-sm font-black text-slate-900 mt-0.5">Selecionar ferramenta do catálogo completo</h3>
+                </div>
+                <button type="button" onclick="fecharModalGp('modalAdicionarItemTermo')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-4 space-y-3 overflow-y-auto flex-1">
+                <div id="addItemTermoAvisoAssinado" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5">
+                    <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                    <div class="leading-snug">
+                        <strong class="font-black">Termo já assinado:</strong> ao adicionar um novo item, o status voltará automaticamente para <strong>Aguardando Assinatura</strong> para validação física da nova ferramenta (o histórico da assinatura anterior fica preservado).
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                    <div class="sm:col-span-7">
+                        <label for="buscaAddItemTermo" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Buscar no Catálogo Completo (Código ou Nome)</label>
+                        <input type="text" id="buscaAddItemTermo" oninput="debounceGp('addItemTermo', renderCatalogoAddItemTermo, 120)" placeholder="Ex.: alicate, chave fenda, multímetro, 1502790..." class="input-gp text-xs">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="qtdAddItemTermo" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Qtd</label>
+                        <input type="number" id="qtdAddItemTermo" min="1" step="1" value="1" class="input-gp text-xs text-center font-mono font-black">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label for="patAddItemTermo" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Nº Caixa / Obs (opc.)</label>
+                        <input type="text" id="patAddItemTermo" placeholder="Ex.: CX-04" class="input-gp text-xs">
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="fltAddItem-TODOS" onclick="setFiltroOrigemAddItemTermo('TODOS')" class="px-2.5 py-1 rounded-full text-[10.5px] font-extrabold bg-slate-900 text-white">Todos</button>
+                        <button type="button" id="fltAddItem-PCM" onclick="setFiltroOrigemAddItemTermo('PCM')" class="px-2.5 py-1 rounded-full text-[10.5px] font-extrabold bg-violet-50 text-violet-800 border border-violet-200">Catálogo PCM</button>
+                        <button type="button" id="fltAddItem-ALMOX" onclick="setFiltroOrigemAddItemTermo('ALMOX')" class="px-2.5 py-1 rounded-full text-[10.5px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200">Almoxarifado</button>
+                        <button type="button" id="fltAddItem-SANKHYA" onclick="setFiltroOrigemAddItemTermo('SANKHYA')" class="px-2.5 py-1 rounded-full text-[10.5px] font-extrabold bg-sky-50 text-sky-800 border border-sky-200">ERP Sankhya</button>
+                    </div>
+                    <label class="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-slate-600 cursor-pointer">
+                        <input type="checkbox" id="chkAbaterPcmAddItem" checked class="rounded border-slate-300 text-violet-700">
+                        <span>Abater saldo PCM (se cadastrado)</span>
+                    </label>
+                </div>
+
+                <div id="listaCatalogoAddItemTermo" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden bg-white max-h-[46vh] overflow-y-auto"></div>
+            </div>
+            <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-2">
+                <span id="contadorCatalogoAddItemTermo" class="text-[11px] font-bold text-slate-500">Carregando catálogo...</span>
+                <button type="button" onclick="fecharModalGp('modalAdicionarItemTermo')" class="btn-gp bg-slate-900 hover:bg-slate-800 text-white">Concluir</button>
             </div>
         </div>
     </div>
@@ -5347,7 +5422,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             const imgPos = t.cabecalho_img_pos || "acima";
 
             return `
-                <div class="termo-a4-sheet" style="background:#ffffff; color:#0f172a; padding:${calib.sheetPad}; border:1px solid #cbd5e1; border-radius:8px; font-family:Inter,Arial,sans-serif; max-width:794px; margin:0 auto;">
+                <div class="termo-a4-sheet ${calib.ehMultipagina ? "" : "termo-a4-sheet-single"}" style="background:#ffffff; color:#0f172a; padding:${calib.sheetPad}; border:1px solid #cbd5e1; border-radius:8px; font-family:Inter,Arial,sans-serif; max-width:794px; margin:0 auto;">
                     ${imgPos === "acima" ? imgCabecalhoHtml : ""}
                     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0f172a; padding-bottom:${calib.headerPb}; margin-bottom:${calib.headerMb}; gap:12px;">
                         <div style="display:flex; align-items:center; gap:12px;">
@@ -5730,6 +5805,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 sheetProbe.style.padding = "0";
                 sheetProbe.style.border = "none";
                 sheetProbe.style.maxWidth = "none";
+                sheetProbe.style.minHeight = "0";
             }
             const ALTURA_UTIL_A4_PX = 1045; // 277mm úteis (A4 297mm - 20mm margens) @ 96dpi
             const hAtual = probe.scrollHeight;
@@ -5741,7 +5817,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     htmlFinal = montarHtmlTermoA4(termoAtualEditando, proximoNivel);
                     probe.innerHTML = htmlFinal;
                     const s2 = probe.querySelector(".termo-a4-sheet");
-                    if (s2) { s2.style.padding = "0"; s2.style.border = "none"; s2.style.maxWidth = "none"; }
+                    if (s2) { s2.style.padding = "0"; s2.style.border = "none"; s2.style.maxWidth = "none"; s2.style.minHeight = "0"; }
                 }
             }
             const hPos = probe.scrollHeight;
@@ -5754,6 +5830,257 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 sheetPrint.style.zoom = String(fator);
             }
             window.print();
+        };
+
+        // ================= ADICIONAR ITEM DIRETO NO TERMO & BOLSA =================
+        let filtroOrigemAddItemTermo = "TODOS";
+        let mapaCatalogoAddItemTermo = new Map();
+
+        function montarCatalogoUnificadoAddItemTermo() {
+            const map = new Map();
+            const addItem = (item, origem) => {
+                const codRaw = String(item.codigo || item.id || "").trim();
+                const codKey = limparCodigo(codRaw);
+                if (!codKey || !String(item.titulo || "").trim()) return;
+                if (origem === "SANKHYA" && typeof isItemSankhyaCorrompidoGp === "function" && isItemSankhyaCorrompidoGp(codRaw, item.titulo, item.tipo_peca)) return;
+                const prev = map.get(codKey);
+                if (!prev) {
+                    map.set(codKey, {
+                        codigo: codRaw,
+                        codKey,
+                        titulo: String(item.titulo).trim(),
+                        unidade: String(item.unidade || "UN").trim().toUpperCase(),
+                        foto_b64: item.foto_b64 || item.foto_url || "",
+                        origens: new Set([origem]),
+                        origemPrincipal: origem,
+                        saldoPcm: origem === "PCM" && item.quantidade_pcm !== undefined ? Number(item.quantidade_pcm || 0) : null,
+                        ferrId: origem === "PCM" ? (item.id || "") : ""
+                    });
+                } else {
+                    prev.origens.add(origem);
+                    if (!prev.foto_b64 && (item.foto_b64 || item.foto_url)) prev.foto_b64 = item.foto_b64 || item.foto_url;
+                    if (origem === "PCM") {
+                        prev.origemPrincipal = "PCM";
+                        if (item.quantidade_pcm !== undefined) prev.saldoPcm = Number(item.quantidade_pcm || 0);
+                        if (item.id) prev.ferrId = item.id;
+                    }
+                    if (origem === "SANKHYA" && String(item.titulo || "").trim()) {
+                        prev.titulo = String(item.titulo).trim();
+                        if (item.unidade) prev.unidade = String(item.unidade).trim().toUpperCase();
+                    }
+                }
+            };
+
+            (ferramentas || []).forEach(f => addItem(f, "PCM"));
+            (almEstoque || []).forEach(a => addItem(a, "ALMOX"));
+            (sankhyaList || []).forEach(s => addItem(s, "SANKHYA"));
+            mapaCatalogoAddItemTermo = map;
+            return Array.from(map.values());
+        }
+
+        window.abrirModalAdicionarItemTermo = () => {
+            if (!termoAtualEditando) return;
+            filtroOrigemAddItemTermo = "TODOS";
+            const sub = document.getElementById("modalAddItemTermoSub");
+            if (sub) sub.textContent = `${termoAtualEditando.numero_termo || termoAtualEditando.id} • ${termoAtualEditando.funcionario_nome || "Manutentor"}`;
+            const aviso = document.getElementById("addItemTermoAvisoAssinado");
+            if (aviso) aviso.classList.toggle("hidden", termoAtualEditando.status !== "CONCLUIDO");
+            const busca = document.getElementById("buscaAddItemTermo");
+            if (busca) busca.value = "";
+            const qtdEl = document.getElementById("qtdAddItemTermo");
+            if (qtdEl) qtdEl.value = "1";
+            const patEl = document.getElementById("patAddItemTermo");
+            if (patEl) patEl.value = "";
+            setFiltroOrigemAddItemTermo("TODOS");
+            document.getElementById("modalAdicionarItemTermo").classList.remove("hidden");
+            setTimeout(() => busca?.focus(), 60);
+        };
+
+        window.setFiltroOrigemAddItemTermo = (origem) => {
+            filtroOrigemAddItemTermo = origem;
+            const estilos = {
+                TODOS: ["bg-slate-900 text-white", "bg-slate-100 text-slate-700 border border-slate-200"],
+                PCM: ["bg-violet-700 text-white", "bg-violet-50 text-violet-800 border border-violet-200"],
+                ALMOX: ["bg-emerald-700 text-white", "bg-emerald-50 text-emerald-800 border border-emerald-200"],
+                SANKHYA: ["bg-sky-700 text-white", "bg-sky-50 text-sky-800 border border-sky-200"]
+            };
+            ["TODOS", "PCM", "ALMOX", "SANKHYA"].forEach(k => {
+                const btn = document.getElementById(`fltAddItem-${k}`);
+                if (!btn) return;
+                btn.className = `px-2.5 py-1 rounded-full text-[10.5px] font-extrabold transition ${k === origem ? estilos[k][0] : estilos[k][1]}`;
+            });
+            renderCatalogoAddItemTermo();
+        };
+
+        window.renderCatalogoAddItemTermo = () => {
+            const box = document.getElementById("listaCatalogoAddItemTermo");
+            const cont = document.getElementById("contadorCatalogoAddItemTermo");
+            if (!box) return;
+            const q = String(document.getElementById("buscaAddItemTermo")?.value || "").trim();
+            const todos = montarCatalogoUnificadoAddItemTermo();
+            const codsNoTermo = new Map();
+            (termoAtualEditando?.itens || []).forEach(it => {
+                const k = limparCodigo(it.codigo);
+                if (k) codsNoTermo.set(k, (codsNoTermo.get(k) || 0) + Number(it.quantidade || 1));
+            });
+
+            const filtrados = todos.filter(it => {
+                if (filtroOrigemAddItemTermo !== "TODOS" && !it.origens.has(filtroOrigemAddItemTermo)) return false;
+                if (q && !matchTermosBusca(`${it.codigo} ${it.titulo}`, q)) return false;
+                return true;
+            }).sort((a, b) => {
+                const pA = a.origens.has("PCM") ? 0 : (a.origens.has("ALMOX") ? 1 : 2);
+                const pB = b.origens.has("PCM") ? 0 : (b.origens.has("ALMOX") ? 1 : 2);
+                if (pA !== pB) return pA - pB;
+                return a.titulo.localeCompare(b.titulo, "pt-BR");
+            });
+
+            const slice = filtrados.slice(0, 80);
+            if (cont) {
+                cont.textContent = `${filtrados.length.toLocaleString("pt-BR")} item(ns) no catálogo${filtrados.length > 80 ? " (mostrando os 80 primeiros — refine na busca)" : ""}`;
+            }
+
+            if (!slice.length) {
+                box.innerHTML = `<div class="p-8 text-center text-xs font-bold text-slate-400">Nenhuma ferramenta encontrada com este filtro.</div>`;
+                return;
+            }
+
+            const badgeOrigem = (it) => {
+                const pills = [];
+                if (it.origens.has("PCM")) pills.push(`<span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 text-[9px] font-extrabold">PCM</span>`);
+                if (it.origens.has("ALMOX")) pills.push(`<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-extrabold">Almox.</span>`);
+                if (it.origens.has("SANKHYA")) pills.push(`<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[9px] font-extrabold">Sankhya</span>`);
+                return pills.join(" ");
+            };
+
+            box.innerHTML = slice.map(it => {
+                const jaQtd = codsNoTermo.get(it.codKey) || 0;
+                return `
+                    <div class="p-2.5 hover:bg-slate-50 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                            <div class="w-10 h-10 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+                                ${it.foto_b64
+                                    ? `<img src="${it.foto_b64}" alt="" class="w-full h-full object-cover">`
+                                    : `<svg class="w-5 h-5 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>`}
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-mono text-[11px] font-black text-slate-700">${escapeHtml(it.codigo)}</span>
+                                    ${badgeOrigem(it)}
+                                    ${it.saldoPcm !== null ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[9px] font-bold">Saldo PCM: ${it.saldoPcm}</span>` : ""}
+                                    ${jaQtd > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 text-[9px] font-extrabold">Já no Termo (${jaQtd}x)</span>` : ""}
+                                </div>
+                                <div class="text-xs font-extrabold text-slate-900 truncate" title="${escapeHtml(it.titulo)}">${escapeHtml(it.titulo)}</div>
+                            </div>
+                        </div>
+                        <button type="button" onclick="confirmarAdicionarItemAoTermo('${escapeHtml(it.codKey)}')" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold shrink-0 transition">
+                            + Adicionar
+                        </button>
+                    </div>`;
+            }).join("");
+        };
+
+        window.confirmarAdicionarItemAoTermo = async (codKey) => {
+            if (!termoAtualEditando) return;
+            const cat = mapaCatalogoAddItemTermo.get(String(codKey));
+            if (!cat) return;
+
+            const qtd = Math.max(1, Math.round(Number(document.getElementById("qtdAddItemTermo")?.value || 1)));
+            const pat = String(document.getElementById("patAddItemTermo")?.value || "").trim();
+            const abaterPcm = Boolean(document.getElementById("chkAbaterPcmAddItem")?.checked);
+            const agora = new Date().toISOString();
+            const estavaAssinado = termoAtualEditando.status === "CONCLUIDO";
+
+            const itensAtuais = Array.isArray(termoAtualEditando.itens) ? JSON.parse(JSON.stringify(termoAtualEditando.itens)) : [];
+            const idxExistente = itensAtuais.findIndex(x => limparCodigo(x.codigo) === cat.codKey && String(x.patrimonio || "").trim() === pat);
+            if (idxExistente >= 0) {
+                itensAtuais[idxExistente].quantidade = Number(itensAtuais[idxExistente].quantidade || 0) + qtd;
+                itensAtuais[idxExistente].titulo = cat.titulo;
+                itensAtuais[idxExistente].unidade = cat.unidade || itensAtuais[idxExistente].unidade || "UN";
+            } else {
+                itensAtuais.push({
+                    codigo: cat.codigo,
+                    titulo: cat.titulo,
+                    unidade: cat.unidade || "UN",
+                    quantidade: qtd,
+                    qtd_devolvida: 0,
+                    patrimonio: pat,
+                    obs: `Adicionado ao termo em ${formatDataHora(agora)}`,
+                    foto_b64: cat.foto_b64 || ""
+                });
+            }
+
+            const payloadTermo = {
+                itens: itensAtuais,
+                atualizado_em: agora
+            };
+
+            if (estavaAssinado) {
+                const histAss = Array.isArray(termoAtualEditando.historico_assinaturas_anteriores)
+                    ? [...termoAtualEditando.historico_assinaturas_anteriores]
+                    : [];
+                if (termoAtualEditando.assinado_em || termoAtualEditando.assinatura_anexo_url) {
+                    histAss.push({
+                        assinado_em: termoAtualEditando.assinado_em || "",
+                        assinatura_anexo_url: termoAtualEditando.assinatura_anexo_url || "",
+                        reaberto_em: agora,
+                        motivo: `Inclusão do item ${cat.codigo} — ${cat.titulo} (${qtd} ${cat.unidade})`
+                    });
+                }
+                payloadTermo.status = "AGUARDANDO_ASSINATURA";
+                payloadTermo.assinatura_pendente_motivo = `Novo item adicionado (${cat.codigo} • ${cat.titulo})`;
+                payloadTermo.reaberto_para_assinatura_em = agora;
+                payloadTermo.reaberto_por = usuarioLogado?.nome || "Admin";
+                payloadTermo.historico_assinaturas_anteriores = histAss;
+            }
+
+            try {
+                if (termoAtualEditando.id) {
+                    await updateDoc(doc(db, "gp_termos", termoAtualEditando.id), payloadTermo);
+                }
+                termoAtualEditando.itens = itensAtuais;
+                if (estavaAssinado) {
+                    termoAtualEditando.status = "AGUARDANDO_ASSINATURA";
+                    termoAtualEditando.historico_assinaturas_anteriores = payloadTermo.historico_assinaturas_anteriores;
+                }
+                const tMem = termos.find(x => x.id === termoAtualEditando.id);
+                if (tMem) {
+                    tMem.itens = JSON.parse(JSON.stringify(itensAtuais));
+                    if (estavaAssinado) tMem.status = "AGUARDANDO_ASSINATURA";
+                }
+
+                if (abaterPcm && cat.ferrId) {
+                    const fr = ferramentas.find(x => x.id === cat.ferrId);
+                    if (fr && fr.quantidade_pcm !== undefined && fr.quantidade_pcm !== null) {
+                        const novoSaldo = Math.max(0, Number(fr.quantidade_pcm || 0) - qtd);
+                        try {
+                            await updateDoc(doc(db, "gp_ferramentas", fr.id), {
+                                quantidade_pcm: novoSaldo,
+                                atualizado_em: agora
+                            });
+                            fr.quantidade_pcm = novoSaldo;
+                        } catch (_) {}
+                    }
+                }
+
+                const aviso = document.getElementById("addItemTermoAvisoAssinado");
+                if (aviso) aviso.classList.add("hidden");
+                atualizarBannerSyncDescricoesTermo(false);
+                atualizarPreviewTermoEmTempoReal();
+                renderCatalogoAddItemTermo();
+                if (typeof renderTermos === "function") renderTermos();
+                if (typeof renderManutentores === "function") renderManutentores();
+
+                showToast(
+                    estavaAssinado
+                        ? `"${cat.titulo}" adicionado ao Termo e à Bolsa! Status voltou para Aguardando Assinatura.`
+                        : `"${cat.titulo}" adicionado ao Termo e à Caixa/Bolsa do manutentor!`,
+                    "success"
+                );
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao adicionar item ao termo na nuvem.", "error");
+            }
         };
 
         // ================= ABA 3: TERMOS DE USO INDIVIDUAL + ANEXO ASSINADO =================
