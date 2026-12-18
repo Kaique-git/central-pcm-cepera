@@ -14364,15 +14364,28 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     mttr: b.quebras ? Math.round(b.minQuebra / b.quebras) : 0
                 }));
 
-            // 2 Paretos de Quebras por Máquina/Ativo
+            const obterNomeRealErpOm = (o) => {
+                const erp = String(o?.ativo_erp || o?.ativo || "").trim();
+                if (erp && erp.toUpperCase() !== "ATIVO GERAL") return erp;
+                const eq = String(o?.equipamento || "").trim();
+                if (eq && eq !== "(Linha Geral)") return eq;
+                return String(o?.maquina || "Sem Máquina").trim();
+            };
+
+            // 2 Paretos de Quebras por Máquina/Ativo (com detalhamento dos nomes reais ERP)
             const qPorMaq = new Map();
             kpiAtual.quebras.forEach(o => {
                 const mk = o.maquina || o.ativo || "Sem Máquina";
-                if (!qPorMaq.has(mk)) qPorMaq.set(mk, { maquina: mk, qtd: 0, min: 0, graves: 0, setor: o.setor || "" });
+                if (!qPorMaq.has(mk)) qPorMaq.set(mk, { maquina: mk, qtd: 0, min: 0, graves: 0, setor: o.setor || "", erpMap: new Map() });
                 const it = qPorMaq.get(mk);
                 it.qtd++;
                 it.min += Number(o.tempo_min) || 0;
                 if (o.severidade === "GRAVE") it.graves++;
+                const erpNome = obterNomeRealErpOm(o);
+                if (!it.erpMap.has(erpNome)) it.erpMap.set(erpNome, { nome: erpNome, qtd: 0, min: 0 });
+                const em = it.erpMap.get(erpNome);
+                em.qtd++;
+                em.min += Number(o.tempo_min) || 0;
             });
 
             const montarPareto = (lista, campo) => {
@@ -14382,7 +14395,8 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 let acum = 0;
                 return top.map(x => {
                     acum += x[campo];
-                    return { ...x, valor: campo === "min" ? +(x.min / 60).toFixed(1) : x.qtd, pctAcum: Math.min(100, Math.round((acum / somaTotal) * 100)) };
+                    const ativosErp = [...(x.erpMap?.values() || [])].sort((a, b) => b[campo] - a[campo] || b.qtd - a.qtd);
+                    return { ...x, ativosErp, valor: campo === "min" ? +(x.min / 60).toFixed(1) : x.qtd, pctAcum: Math.min(100, Math.round((acum / somaTotal) * 100)) };
                 });
             };
             const paretoQtd = montarPareto([...qPorMaq.values()], "qtd");
@@ -14406,11 +14420,12 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             atual.forEach(o => {
                 const mk = o.maquina || o.ativo || "Sem Máquina";
                 if (!linhasMap.has(mk)) {
-                    linhasMap.set(mk, { maquina: mk, setor: o.setor || "Produção", criticidade: o.criticidade_linha || "P2", total: 0, quebras: 0, minQuebra: 0, ajustes: 0, comps: {}, oms: [] });
+                    linhasMap.set(mk, { maquina: mk, setor: o.setor || "Produção", criticidade: o.criticidade_linha || "P2", total: 0, quebras: 0, minQuebra: 0, ajustes: 0, comps: {}, oms: [], erpNomes: new Set() });
                 }
                 const l = linhasMap.get(mk);
                 l.total++;
                 l.oms.push(o);
+                l.erpNomes.add(obterNomeRealErpOm(o));
                 if (o.categoria === "QUEBRA") { l.quebras++; l.minQuebra += Number(o.tempo_min) || 0; }
                 if (["AJUSTE", "AJUSTE POS SETUP", "ACOMPANHAMENTO"].includes(o.categoria)) l.ajustes++;
                 const cp = extrairComponenteOmPulso(o);
@@ -14433,7 +14448,8 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     ? "CRITICA"
                     : ((l.quebras >= 1 || al) ? "ATENCAO" : "ESTAVEL");
                 const topComp = Object.entries(l.comps).sort((a, b) => b[1] - a[1])[0]?.[0] || "—";
-                return { ...l, status, tendencia, alerta: al || null, topComp };
+                const ativosErpLista = [...l.erpNomes].filter(Boolean);
+                return { ...l, ativosErpLista, status, tendencia, alerta: al || null, topComp };
             }).sort((a, b) => {
                 const r = { CRITICA: 0, ATENCAO: 1, ESTAVEL: 2 };
                 return (r[a.status] - r[b.status]) || (b.minQuebra - a.minQuebra) || (b.quebras - a.quebras) || (b.total - a.total);
@@ -14534,7 +14550,12 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 if (!ds.alertas.length) {
                     radEl.innerHTML = `<div class="col-span-full p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900">✓ Nenhum padrão repetitivo pré-quebra detectado na janela atual!</div>`;
                 } else {
-                    radEl.innerHTML = ds.alertas.slice(0, 12).map(a => `
+                    radEl.innerHTML = ds.alertas.slice(0, 12).map(a => {
+                        const erpAlerta = [...new Set((a.oms || []).map(o => String(o.ativo_erp || o.ativo || o.equipamento || "").trim()).filter(x => x && x.toUpperCase() !== "ATIVO GERAL"))];
+                        const erpLine = erpAlerta.length
+                            ? `<div class="text-[10px] font-mono font-bold text-indigo-800 bg-indigo-50/80 border border-indigo-200/80 rounded-lg px-2 py-0.5 truncate" title="${escapeHtml(erpAlerta.join(" | "))}">ERP: ${escapeHtml(erpAlerta.slice(0, 2).join(", "))}${erpAlerta.length > 2 ? ` (+${erpAlerta.length - 2})` : ""}</div>`
+                            : "";
+                        return `
                         <div class="p-3.5 rounded-2xl border ${a.nivel === "ALTO" ? "bg-rose-50/60 border-rose-200" : "bg-amber-50/60 border-amber-200"} flex flex-col justify-between gap-2 text-xs">
                             <div class="space-y-1">
                                 <div class="flex items-center justify-between gap-1.5 flex-wrap">
@@ -14542,6 +14563,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                                     <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[9.5px] font-extrabold text-slate-700">${escapeHtml(a.componente)}</span>
                                 </div>
                                 <div class="font-extrabold text-slate-900 text-[12.5px] leading-snug">${escapeHtml(a.maquina)}</div>
+                                ${erpLine}
                                 <div class="text-[11px] font-bold text-slate-700">${escapeHtml(a.titulo)}</div>
                                 <div class="text-[10.5px] font-semibold text-slate-600">${escapeHtml(a.acao)}</div>
                             </div>
@@ -14549,7 +14571,8 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                                 <span class="text-[10px] font-bold text-slate-500">${escapeHtml(a.setor)} • ${escapeHtml(a.criticidade)}</span>
                                 <button type="button" onclick="abrirRaioXLinhaPulso('${escapeHtml(a.maquina).replace(/'/g, "\\'")}', '${escapeHtml(a.componente).replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-extrabold">Ver ${a.qtd} OMs →</button>
                             </div>
-                        </div>`).join("");
+                        </div>`;
+                    }).join("");
                 }
             }
 
@@ -14563,8 +14586,13 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                         const dotCls = l.status === "CRITICA" ? "bg-rose-500" : (l.status === "ATENCAO" ? "bg-amber-400" : "bg-emerald-500");
                         const borderCls = l.status === "CRITICA" ? "border-rose-200 bg-rose-50/30 hover:border-rose-400" : (l.status === "ATENCAO" ? "border-amber-200 bg-amber-50/30 hover:border-amber-400" : "border-slate-200 bg-white hover:border-sky-300");
                         const tendTxt = l.tendencia === "PIOROU" ? `<span class="text-rose-600 font-extrabold">↑ piorou</span>` : (l.tendencia === "MELHOROU" ? `<span class="text-emerald-600 font-extrabold">↓ melhorou</span>` : `<span class="text-slate-400 font-bold">→ estável</span>`);
+                        const erps = Array.isArray(l.ativosErpLista) ? l.ativosErpLista : [];
+                        const erpTip = erps.length ? `Ativos ERP: ${erps.join(" | ")}` : l.maquina;
+                        const erpResumo = erps.length > 1
+                            ? `<div class="text-[9.5px] font-mono font-bold text-indigo-700 truncate">${erps.length} ativos ERP: ${escapeHtml(erps.slice(0, 2).join(", "))}${erps.length > 2 ? "…" : ""}</div>`
+                            : (erps.length === 1 && normKey(erps[0]) !== normKey(l.maquina) ? `<div class="text-[9.5px] font-mono font-bold text-slate-500 truncate">ERP: ${escapeHtml(erps[0])}</div>` : "");
                         return `
-                            <button type="button" onclick="abrirRaioXLinhaPulso('${escapeHtml(l.maquina).replace(/'/g, "\\'")}')" class="text-left p-3 rounded-2xl border ${borderCls} transition-all space-y-1.5 shadow-2xs">
+                            <button type="button" onclick="abrirRaioXLinhaPulso('${escapeHtml(l.maquina).replace(/'/g, "\\'")}')" title="${escapeHtml(erpTip)}" class="text-left p-3 rounded-2xl border ${borderCls} transition-all space-y-1.5 shadow-2xs">
                                 <div class="flex items-center justify-between gap-1.5">
                                     <span class="inline-flex items-center gap-1.5 min-w-0">
                                         <span class="w-2.5 h-2.5 rounded-full ${dotCls} shrink-0"></span>
@@ -14572,6 +14600,7 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                                     </span>
                                     <span class="text-[10px] shrink-0">${tendTxt}</span>
                                 </div>
+                                ${erpResumo}
                                 <div class="flex items-center gap-2 text-[10.5px] font-bold text-slate-600 flex-wrap">
                                     <span class="${l.quebras ? "text-rose-700 font-extrabold" : ""}">${l.quebras} quebra(s)</span>
                                     <span>•</span>
@@ -14668,7 +14697,22 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                                 abrirRaioXLinhaPulso(ds.paretoQtd[els[0].index].maquina);
                             }
                         },
-                        plugins: { legend: { position: "bottom", labels: { font: fontePadrao, boxWidth: 12 } } },
+                        plugins: {
+                            legend: { position: "bottom", labels: { font: fontePadrao, boxWidth: 12 } },
+                            tooltip: {
+                                callbacks: {
+                                    afterBody: (items) => {
+                                        const idx = items?.[0]?.dataIndex;
+                                        const row = ds.paretoQtd[idx];
+                                        if (!row?.ativosErp?.length) return [];
+                                        const linhas = ["Ativos ERP:"];
+                                        row.ativosErp.slice(0, 5).forEach(a => linhas.push(`• ${a.nome} (${a.qtd}x)`));
+                                        if (row.ativosErp.length > 5) linhas.push(`• +${row.ativosErp.length - 5} outro(s)...`);
+                                        return linhas;
+                                    }
+                                }
+                            }
+                        },
                         scales: {
                             y: { beginAtZero: true, title: { display: true, text: "Quebras", font: fontePadrao }, ticks: { precision: 0, font: fontePadrao } },
                             y1: { position: "right", min: 0, max: 100, grid: { drawOnChartArea: false }, ticks: { callback: v => `${v}%`, font: fontePadrao } },
@@ -14699,7 +14743,22 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                                 abrirRaioXLinhaPulso(ds.paretoHoras[els[0].index].maquina);
                             }
                         },
-                        plugins: { legend: { position: "bottom", labels: { font: fontePadrao, boxWidth: 12 } } },
+                        plugins: {
+                            legend: { position: "bottom", labels: { font: fontePadrao, boxWidth: 12 } },
+                            tooltip: {
+                                callbacks: {
+                                    afterBody: (items) => {
+                                        const idx = items?.[0]?.dataIndex;
+                                        const row = ds.paretoHoras[idx];
+                                        if (!row?.ativosErp?.length) return [];
+                                        const linhas = ["Ativos ERP:"];
+                                        row.ativosErp.slice(0, 5).forEach(a => linhas.push(`• ${a.nome} (${formatarHorasMinPulso(a.min)})`));
+                                        if (row.ativosErp.length > 5) linhas.push(`• +${row.ativosErp.length - 5} outro(s)...`);
+                                        return linhas;
+                                    }
+                                }
+                            }
+                        },
                         scales: {
                             y: { beginAtZero: true, title: { display: true, text: "Horas (h)", font: fontePadrao }, ticks: { font: fontePadrao } },
                             y1: { position: "right", min: 0, max: 100, grid: { drawOnChartArea: false }, ticks: { callback: v => `${v}%`, font: fontePadrao } },
@@ -14789,19 +14848,46 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             }
         }
 
-        window.abrirRaioXLinhaPulso = (maquinaNome, filtroComp = "") => {
+        let _raioXEstadoPulso = { maquinaNome: "", filtroComp: "", filtroErp: "" };
+
+        function getNomeErpOmPulso(o) {
+            const erp = String(o?.ativo_erp || o?.ativo || "").trim();
+            if (erp && erp.toUpperCase() !== "ATIVO GERAL") return erp;
+            const eq = String(o?.equipamento || "").trim();
+            if (eq && eq !== "(Linha Geral)") return eq;
+            return String(o?.maquina || "—").trim();
+        }
+
+        window.filtrarRaioXPorErpPulso = (erpNome) => {
+            _raioXEstadoPulso.filtroErp = erpNome || "";
+            window.abrirRaioXLinhaPulso(_raioXEstadoPulso.maquinaNome, _raioXEstadoPulso.filtroComp, _raioXEstadoPulso.filtroErp);
+        };
+
+        window.abrirRaioXLinhaPulso = (maquinaNome, filtroComp = "", filtroErp = "") => {
             if (!pulsoUltimoDataset) return;
-            const oms = pulsoUltimoDataset.atual
+            _raioXEstadoPulso = { maquinaNome, filtroComp, filtroErp };
+
+            const omsBase = pulsoUltimoDataset.atual
                 .filter(o => (o.maquina || o.ativo || "Sem Máquina") === maquinaNome)
                 .filter(o => !filtroComp || extrairComponenteOmPulso(o) === filtroComp)
                 .sort((a, b) => (b._dt?.getTime() || 0) - (a._dt?.getTime() || 0));
+
+            // Contagem por nome real do equipamento no ERP (ex: quais bombas compõem "Bombas")
+            const erpCounts = new Map();
+            omsBase.forEach(o => {
+                const nm = getNomeErpOmPulso(o);
+                erpCounts.set(nm, (erpCounts.get(nm) || 0) + 1);
+            });
+            const erpLista = [...erpCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR"));
+
+            const oms = filtroErp ? omsBase.filter(o => getNomeErpOmPulso(o) === filtroErp) : omsBase;
 
             const tit = document.getElementById("raioXPulsoTitulo");
             const sub = document.getElementById("raioXPulsoSub");
             const kpis = document.getElementById("raioXPulsoKpis");
             const lista = document.getElementById("raioXPulsoLista");
             if (tit) tit.innerText = filtroComp ? `${maquinaNome} — ${filtroComp}` : maquinaNome;
-            if (sub) sub.innerText = `${pulsoUltimoDataset.labelPeriodo} • ${oms.length} OM(s) listadas`;
+            if (sub) sub.innerText = `${pulsoUltimoDataset.labelPeriodo} • ${oms.length} OM(s) listadas${erpLista.length > 1 ? ` • ${erpLista.length} equipamentos ERP` : ""}`;
 
             const qbs = oms.filter(o => o.categoria === "QUEBRA");
             const minQ = qbs.reduce((s, o) => s + (Number(o.tempo_min) || 0), 0);
@@ -14814,11 +14900,25 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                     <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200"><div class="text-[9.5px] font-extrabold text-amber-700 uppercase">Ajustes / Sinais</div><div class="text-base font-extrabold text-amber-800 font-mono">${aj}</div></div>`;
             }
             if (lista) {
-                lista.innerHTML = oms.length ? oms.map(o => `
+                const pillsErpHtml = erpLista.length > 1 ? `
+                    <div class="p-2.5 rounded-2xl bg-indigo-50/60 border border-indigo-200/80 space-y-1.5">
+                        <div class="text-[9.5px] font-extrabold uppercase tracking-wider text-indigo-800">Equipamentos Reais (ERP) neste grupo — clique para filtrar:</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="filtrarRaioXPorErpPulso('')" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold border transition ${!filtroErp ? "bg-indigo-700 text-white border-indigo-700" : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300"}">Todos (${omsBase.length})</button>
+                            ${erpLista.map(([nm, q]) => `
+                                <button type="button" onclick="filtrarRaioXPorErpPulso('${escapeHtml(nm).replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold border transition ${filtroErp === nm ? "bg-indigo-700 text-white border-indigo-700" : "bg-white text-indigo-900 border-indigo-200 hover:bg-indigo-100"}">${escapeHtml(nm)} <span class="opacity-75 font-mono">(${q})</span></button>
+                            `).join("")}
+                        </div>
+                    </div>` : "";
+
+                const cardsOmsHtml = oms.length ? oms.map(o => {
+                    const nomeErp = getNomeErpOmPulso(o);
+                    return `
                     <div class="p-3 rounded-2xl border ${o.categoria === "QUEBRA" ? "border-rose-200 bg-rose-50/35" : "border-slate-200 bg-white"} text-xs space-y-1">
                         <div class="flex flex-wrap items-center justify-between gap-1.5">
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <span class="px-2 py-0.5 rounded bg-slate-900 text-white font-mono text-[10px] font-extrabold">OM #${escapeHtml(o.om)}</span>
+                                <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-900 border border-indigo-200 font-extrabold text-[10px]" title="Nome real do equipamento no ERP">${escapeHtml(nomeErp)}</span>
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${o.categoria === "QUEBRA" ? "bg-rose-100 text-rose-800" : "bg-sky-100 text-sky-800"}">${escapeHtml(o.categoria)}</span>
                                 ${o.severidade && o.severidade !== "NA" ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold">${escapeHtml(o.severidade)}</span>` : ""}
                                 <span class="text-[10px] font-bold text-slate-500">${escapeHtml(o.equipe || "")} • ${escapeHtml(o.data || "")}</span>
@@ -14827,7 +14927,10 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                         </div>
                         <div class="font-bold text-slate-800">${escapeHtml(o.problema || "—")}</div>
                         <div class="text-[11px] text-slate-600"><strong>Serviço:</strong> ${escapeHtml(o.servico || "—")}</div>
-                    </div>`).join("") : `<div class="p-4 text-center text-xs font-bold text-slate-500">Sem OMs nesse filtro.</div>`;
+                    </div>`;
+                }).join("") : `<div class="p-4 text-center text-xs font-bold text-slate-500">Sem OMs nesse filtro.</div>`;
+
+                lista.innerHTML = pillsErpHtml + cardsOmsHtml;
             }
             abrirModal("modalRaioXLinhaPulso");
         };
