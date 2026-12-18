@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estúdio de Exportação Executiva — Pulso da Fábrica | PCM Cepêra</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f1f5f9;
+            color: #0f172a;
+            margin: 0;
+        }
+        .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+        /* Slide Card 16:9 */
+        .slide-card {
+            border-radius: 20px;
+            overflow: hidden;
+            transition: box-shadow 0.2s ease, transform 0.15s ease;
+        }
+        .slide-light {
+            background: #ffffff;
+            color: #0f172a;
+            border: 1px solid #cbd5e1;
+            box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.12);
+        }
+        .slide-dark {
+            background: #0f172a;
+            color: #f8fafc;
+            border: 1px solid #334155;
+            box-shadow: 0 14px 36px -12px rgba(2, 6, 23, 0.45);
+        }
+        .slide-header-light {
+            background: linear-gradient(135deg, #f8fafc 0%, #f0fdf4 100%);
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .slide-header-dark {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            border-bottom: 1px solid #334155;
+        }
+
+        /* Impressão 16:9 Widescreen (Deck de Slides / PDF) */
+        @media print {
+            body {
+                background: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print { display: none !important; }
+            #studioMain {
+                display: block !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            #studioPreviewCol {
+                padding: 0 !important;
+                max-width: none !important;
+            }
+            #slidesContainer {
+                display: block !important;
+                gap: 0 !important;
+            }
+            .slide-card {
+                width: 297mm !important;
+                min-height: 166mm !important;
+                max-height: 167mm !important;
+                border-radius: 0 !important;
+                border: none !important;
+                box-shadow: none !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
+            }
+            .slide-card:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+            @page {
+                size: 297mm 167mm;
+                margin: 0;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- TOPBAR DO ESTÚDIO (OCULTA NA IMPRESSÃO) -->
+    <header class="no-print sticky top-0 z-40 bg-slate-900 text-white border-b border-slate-800 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="bg-white rounded-xl px-2 py-1 shrink-0">
+                <img id="topbarLogoCepera" src="CEPERA_LOGO.png" onerror="this.src='https://raw.githubusercontent.com/Kaique-git/central-pcm-cepera/main/CEPERA_LOGO.png'" alt="Cepêra" class="h-6 w-auto object-contain block">
+            </div>
+            <div class="min-w-0">
+                <div class="text-[10px] font-extrabold uppercase tracking-widest text-sky-400">Estúdio de Exportação Executiva • Somente Admin</div>
+                <h1 class="text-sm sm:text-base font-black tracking-tight truncate">Pulso da Fábrica — Exportar p/ Slides &amp; Diretoria</h1>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="copiarResumoTextoDeck()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-extrabold transition">
+                Copiar Resumo Texto
+            </button>
+            <button type="button" onclick="baixarTodosPngsSelecionados()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition shadow-xs">
+                Baixar Todos os PNGs
+            </button>
+            <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-extrabold transition shadow-sm flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                <span>Salvar Deck 16:9 (PDF / Slides)</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- CORPO PRINCIPAL (2 COLUNAS) -->
+    <div id="studioMain" class="flex-1 flex flex-col lg:flex-row min-h-0">
+
+        <!-- SIDEBAR DE CONTROLE DINÂMICO -->
+        <aside class="no-print w-full lg:w-[340px] xl:w-[370px] shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-4 sm:p-5 space-y-5 overflow-y-auto lg:max-h-[calc(100vh-61px)] lg:sticky lg:top-[61px]">
+
+            <div class="space-y-2.5">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Identidade da Apresentação</div>
+                <div>
+                    <label for="inpTituloDeck" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Título Principal</label>
+                    <input type="text" id="inpTituloDeck" oninput="renderEstudioSlides()" value="Pulso da Fábrica — Indicadores PCM" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold focus:outline-none focus:border-sky-500">
+                </div>
+                <div>
+                    <label for="inpNotaDeck" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Destaque / Nota Executiva (Opcional)</label>
+                    <textarea id="inpNotaDeck" rows="2" oninput="renderEstudioSlides()" placeholder="Ex: Foco da semana em redução de quebras nas linhas críticas..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:outline-none focus:border-sky-500"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="btnTemaClaro" onclick="setTemaSlide('light')" class="py-2 px-3 rounded-xl border text-xs font-extrabold transition bg-slate-900 text-white border-slate-900">Claro Corporativo</button>
+                    <button type="button" id="btnTemaEscuro" onclick="setTemaSlide('dark')" class="py-2 px-3 rounded-xl border text-xs font-extrabold transition bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">Escuro Executivo</button>
+                </div>
+                <label class="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 cursor-pointer">
+                    <span class="text-xs font-extrabold text-emerald-950">Incluir Logo Oficial Cepêra</span>
+                    <input type="checkbox" id="chkLogoCepera" checked onchange="renderEstudioSlides()" class="w-4 h-4 accent-emerald-600 rounded">
+                </label>
+            </div>
+
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Blocos para Exportar</span>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="marcarTodosBlocos(true)" class="text-[10px] font-extrabold text-sky-700 hover:underline">Todos</button>
+                        <span class="text-slate-300">•</span>
+                        <button type="button" onclick="marcarTodosBlocos(false)" class="text-[10px] font-extrabold text-slate-500 hover:underline">Limpar</button>
+                    </div>
+                </div>
+                <div id="checklistBlocos" class="space-y-1.5"></div>
+            </div>
+
+            <div class="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-[11px] font-semibold text-sky-900 space-y-1">
+                <div class="font-extrabold text-sky-950">Dica rápida para PowerPoint / Google Slides:</div>
+                <div>Clique em <strong>"Copiar p/ Slide"</strong> em qualquer gráfico ao lado e aperte <strong>Ctrl + V</strong> direto no seu slide — já vai em alta resolução com a logo da Cepêra!</div>
+            </div>
+        </aside>
+
+        <!-- PALCO DIREITO: PRÉVIA AO VIVO DOS SLIDES -->
+        <main id="studioPreviewCol" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full">
+            <div id="estadoVazioWrap" class="hidden p-10 rounded-3xl bg-white border border-slate-200 text-center space-y-3">
+                <div class="text-lg font-black text-slate-900">Nenhum dado carregado do Pulso da Fábrica</div>
+                <p class="text-xs font-semibold text-slate-500 max-w-md mx-auto">Abra a aba <strong>5. Pulso da Fábrica &amp; Paretos</strong> no módulo Auditoria &amp; AQF (MAESTRI-PCM) e clique em <strong>"Exportar p/ Slide ↗"</strong> para enviar suas métricas para este estúdio.</p>
+            </div>
+            <div id="slidesContainer" class="space-y-6"></div>
+        </main>
+    </div>
+
+    <!-- TOAST -->
+    <div id="studioToast" class="no-print fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-extrabold shadow-xl border border-slate-700"></div>
+
+    <script>
+        const CEPERA_LOGO_LOCAL = "CEPERA_LOGO.png";
+        const CEPERA_LOGO_FALLBACK = "https://raw.githubusercontent.com/Kaique-git/central-pcm-cepera/main/CEPERA_LOGO.png";
+
+        const BLOCOS_DEFS = [
+            { id: "capa_kpis",   label: "Capa Executiva + 6 KPIs",                     defaultOn: true },
+            { id: "pareto_qtd",  label: "Pareto #1 — Top 10 Qtd. Quebras (80/20)",       defaultOn: true },
+            { id: "pareto_hrs",  label: "Pareto #2 — Top 10 Horas Paradas (80/20)",      defaultOn: true },
+            { id: "tend_oms",    label: "Linha #1 — Tendência Semanal (OMs vs Quebras)", defaultOn: true },
+            { id: "tend_hrs",    label: "Linha #2 — Horas Paradas por Semana",           defaultOn: true },
+            { id: "pizzas",      label: "Pizzas — Mix de Categorias & Equipes",          defaultOn: true },
+            { id: "radar",       label: "Radar Pré-Quebra (Tendências + ERP)",           defaultOn: true },
+            { id: "semaforo",    label: "Semáforo das Linhas (Críticas & Atenção)",      defaultOn: false }
+        ];
+
+        let payload = null;
+        let temaSlide = "light"; // 'light' | 'dark'
+        let blocosAtivos = new Set(BLOCOS_DEFS.filter(b => b.defaultOn).map(b => b.id));
+        const chartInstances = new Map();
+        let cachedLogoImg = null;
+
+        function escapeHtml(s) {
+            return String(s ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function showToast(msg, erro = false) {
+            const el = document.getElementById("studioToast");
+            if (!el) return;
+            el.textContent = msg;
+            el.className = `no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-2xl text-xs font-extrabold shadow-xl border ${erro ? "bg-rose-700 text-white border-rose-500" : "bg-slate-900 text-white border-slate-700"}`;
+            clearTimeout(window.__stToastT);
+            window.__stToastT = setTimeout(() => el.classList.add("hidden"), 3200);
+        }
+
+        function formatarHorasMin(min) {
+            const m = Math.max(0, Math.round(Number(min) || 0));
+            const h = Math.floor(m / 60);
+            const r = m % 60;
+            return h > 0 ? (r > 0 ? `${h}h ${r}m` : `${h}h`) : `${r}m`;
+        }
+
+        function carregarLogoImagem() {
+            return new Promise((resolve) => {
+                if (cachedLogoImg && cachedLogoImg.complete && cachedLogoImg.naturalWidth > 0) {
+                    resolve(cachedLogoImg);
+                    return;
+                }
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.onload = () => { cachedLogoImg = img; resolve(img); };
+                img.onerror = () => {
+                    const img2 = new Image();
+                    img2.crossOrigin = "anonymous";
+                    img2.onload = () => { cachedLogoImg = img2; resolve(img2); };
+                    img2.onerror = () => resolve(null);
+                    img2.src = CEPERA_LOGO_FALLBACK;
+                };
+                img.src = CEPERA_LOGO_LOCAL;
+            });
+        }
+
+        function carregarPayloadStorage() {
+            try {
+                const raw = localStorage.getItem("cepera_pulso_export_payload");
+                if (!raw) return null;
+                return JSON.parse(raw);
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function renderChecklist() {
+            const box = document.getElementById("checklistBlocos");
+            if (!box) return;
+            box.innerHTML = BLOCOS_DEFS.map(b => {
+                const on = blocosAtivos.has(b.id);
+                return `
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition text-xs font-bold ${on ? "bg-sky-50/70 border-sky-200 text-slate-900" : "bg-slate-50 border-slate-200 text-slate-500"}">
+                        <input type="checkbox" ${on ? "checked" : ""} onchange="toggleBlocoExport('${b.id}', this.checked)" class="w-4 h-4 accent-sky-600 rounded shrink-0">
+                        <span class="truncate">${escapeHtml(b.label)}</span>
+                    </label>`;
+            }).join("");
+        }
+
+        window.toggleBlocoExport = (id, checked) => {
+            if (checked) blocosAtivos.add(id); else blocosAtivos.delete(id);
+            renderChecklist();
+            renderEstudioSlides();
+        };
+
+        window.marcarTodosBlocos = (todos) => {
+            if (todos) blocosAtivos = new Set(BLOCOS_DEFS.map(b => b.id));
+            else blocosAtivos = new Set();
+            renderChecklist();
+            renderEstudioSlides();
+        };
+
+        window.setTemaSlide = (t) => {
+            temaSlide = t === "dark" ? "dark" : "light";
+            const bC = document.getElementById("btnTemaClaro");
+            const bE = document.getElementById("btnTemaEscuro");
+            if (bC) bC.className = temaSlide === "light"
+                ? "py-2 px-3 rounded-xl border text-xs font-extrabold transition bg-slate-900 text-white border-slate-900"
+                : "py-2 px-3 rounded-xl border text-xs font-extrabold transition bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100";
+            if (bE) bE.className = temaSlide === "dark"
+                ? "py-2 px-3 rounded-xl border text-xs font-extrabold transition bg-slate-900 text-white border-slate-900"
+                : "py-2 px-3 rounded-xl border text-xs font-extrabold transition bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100";
+            renderEstudioSlides();
+        };
+
+        function destruirTodosGraficos() {
+            chartInstances.forEach(inst => { try { inst.destroy(); } catch (_) {} });
+            chartInstances.clear();
+        }
+
+        function slideHeaderHtml(blocoId, kicker, titulo, sub, podeCopiarCanvas = false) {
+            const dark = temaSlide === "dark";
+            const comLogo = Boolean(document.getElementById("chkLogoCepera")?.checked);
+            return `
+                <div class="px-6 py-4 flex items-center justify-between gap-4 ${dark ? "slide-header-dark" : "slide-header-light"}">
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-extrabold uppercase tracking-widest ${dark ? "text-sky-400" : "text-emerald-700"}">${escapeHtml(kicker)}</div>
+                        <h2 class="text-lg sm:text-xl font-black tracking-tight mt-0.5 truncate ${dark ? "text-white" : "text-slate-900"}">${escapeHtml(titulo)}</h2>
+                        <div class="text-[11px] font-semibold mt-0.5 ${dark ? "text-slate-400" : "text-slate-500"}">${escapeHtml(sub)}</div>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0">
+                        <div class="no-print flex items-center gap-1.5">
+                            <button type="button" onclick="exportarBlocoPng('${blocoId}', 'clipboard')" class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold transition shadow-xs" title="Copiar imagem em alta resolução para colar direto no PowerPoint/Slides (Ctrl+V)">Copiar p/ Slide</button>
+                            <button type="button" onclick="exportarBlocoPng('${blocoId}', 'download')" class="px-2.5 py-1.5 rounded-xl ${dark ? "bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700" : "bg-white hover:bg-slate-100 text-slate-700 border-slate-200"} border text-[11px] font-extrabold transition">Baixar PNG</button>
+                        </div>
+                        ${comLogo ? `<div class="${dark ? "bg-white/95 rounded-xl px-2.5 py-1" : ""} shrink-0"><img src="${CEPERA_LOGO_LOCAL}" onerror="this.src='${CEPERA_LOGO_FALLBACK}'" alt="Cepêra" class="h-8 w-auto object-contain block"></div>` : ""}
+                    </div>
+                </div>`;
+        }
+
+        function slideFooterHtml() {
+            const dark = temaSlide === "dark";
+            return `
+                <div class="px-6 py-2.5 text-[10px] font-bold flex items-center justify-between border-t ${dark ? "border-slate-800 text-slate-400 bg-slate-900/60" : "border-slate-100 text-slate-400 bg-slate-50/70"}">
+                    <span>Central PCM Cepêra • Monitoramento Fabril</span>
+                    <span>Período: ${escapeHtml(payload.labelPeriodo || "—")} • Emitido em ${escapeHtml(payload.emitidoEm || new Date().toLocaleString("pt-BR"))}</span>
+                </div>`;
+        }
+
+        window.renderEstudioSlides = () => {
+            destruirTodosGraficos();
+            const cont = document.getElementById("slidesContainer");
+            const vazio = document.getElementById("estadoVazioWrap");
+            if (!payload) {
+                if (vazio) vazio.classList.remove("hidden");
+                if (cont) cont.innerHTML = "";
+                return;
+            }
+            if (vazio) vazio.classList.add("hidden");
+
+            const dark = temaSlide === "dark";
+            const cardCls = `slide-card ${dark ? "slide-dark" : "slide-light"}`;
+            const tituloDeck = (document.getElementById("inpTituloDeck")?.value || "Pulso da Fábrica — Indicadores PCM").trim();
+            const notaDeck = (document.getElementById("inpNotaDeck")?.value || "").trim();
+            const filtrosSub = `${payload.labelPeriodo || ""}${payload.filtroEquipe ? ` • Equipe: ${payload.filtroEquipe}` : ""}${payload.filtroSetor ? ` • Setor: ${payload.filtroSetor}` : ""}`;
+
+            const htmlSlides = [];
+
+            // 1. CAPA + 6 KPIs
+            if (blocosAtivos.has("capa_kpis")) {
+                const ka = payload.kpiAtual || {};
+                const kp = payload.kpiAnt || {};
+                const deltaStr = (a, b) => {
+                    if (!b) return "Base inicial";
+                    const p = Math.round(((a - b) / b) * 100);
+                    return `${p >= 0 ? "+" : ""}${p}% vs anterior`;
+                };
+                const kpis = [
+                    { t: "OMs no Período", v: String(ka.total || 0), s: deltaStr(ka.total || 0, kp.total || 0), accent: "#0284c7" },
+                    { t: "Quebras (Graves)", v: `${ka.qtdQuebras || 0} (${ka.graves || 0}G)`, s: deltaStr(ka.qtdQuebras || 0, kp.qtdQuebras || 0), accent: "#e11d48" },
+                    { t: "Horas Paradas", v: formatarHorasMin(ka.minQuebra || 0), s: deltaStr(ka.minQuebra || 0, kp.minQuebra || 0), accent: "#be123c" },
+                    { t: "MTTR Médio", v: `${ka.mttr || 0} min`, s: deltaStr(ka.mttr || 0, kp.mttr || 0), accent: "#4f46e5" },
+                    { t: "Índice Proativo", v: `${ka.pctProativo || 0}%`, s: deltaStr(ka.pctProativo || 0, kp.pctProativo || 0), accent: "#059669" },
+                    { t: "Alertas Pré-Quebra", v: String((payload.alertas || []).length), s: `${(payload.alertas || []).filter(a => a.nivel === "ALTO").length} alto risco`, accent: "#d97706" }
+                ];
+                htmlSlides.push(`
+                    <section class="${cardCls}" data-slide-id="capa_kpis">
+                        ${slideHeaderHtml("capa_kpis", "Resumo Executivo • PCM Cepêra", tituloDeck, filtrosSub)}
+                        <div class="p-6 space-y-5 flex-1 flex flex-col justify-center">
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                                ${kpis.map(k => `
+                                    <div class="p-4 rounded-2xl border ${dark ? "bg-slate-800/80 border-slate-700" : "bg-slate-50 border-slate-200"}" style="border-top:4px solid ${k.accent};">
+                                        <div class="text-[10px] font-extrabold uppercase tracking-wider ${dark ? "text-slate-400" : "text-slate-500"}">${k.t}</div>
+                                        <div class="text-2xl sm:text-3xl font-black font-mono mt-1" style="color:${dark ? "#ffffff" : k.accent}">${k.v}</div>
+                                        <div class="text-[11px] font-bold mt-1 ${dark ? "text-slate-400" : "text-slate-500"}">${k.s}</div>
+                                    </div>`).join("")}
+                            </div>
+                            ${notaDeck ? `<div class="p-4 rounded-2xl border ${dark ? "bg-sky-950/50 border-sky-800 text-sky-100" : "bg-sky-50 border-sky-200 text-sky-950"} text-xs font-bold"><span class="uppercase text-[10px] tracking-wider block opacity-75 mb-0.5">Destaque Executivo</span>${escapeHtml(notaDeck)}</div>` : ""}
+                        </div>
+                        ${slideFooterHtml()}
+                    </section>`);
+            }
+
+            // 2. PARETO QTD
+            if (blocosAtivos.has("pareto_qtd")) {
+                htmlSlides.push(`
+                    <section class="${cardCls}" data-slide-id="pareto_qtd">
+                        ${slideHeaderHtml("pareto_qtd", "Pareto #1 • Frequência (80/20)", "Top 10 Máquinas por Quantidade de Quebras", filtrosSub)}
+                        <div class="p-6 flex-1"><div class="relative h-[340px] w-full"><canvas id="cv_pareto_qtd"></canvas></div></div>
+                        ${slideFooterHtml()}
+                    </section>`);
+            }
+
+            // 3. PARETO HORAS
+            if (blocosAtivos.has("pareto_hrs")) {
+                htmlSlides.push(`
+                    <section class="${cardCls}" data-slide-id="pareto_hrs">
+                        ${slideHeaderHtml("pareto_hrs", "Pareto #2 • Severidade / OEE (80/20)", "Top 10 Máquinas por Horas Paradas em Quebra", filtrosSub)}
+                        <div class="p-6 flex-1"><div class="relative h-[340px] w-full"><canvas id="cv_pareto_hrs"></canvas></div></div>
+                        ${slideFooterHtml()}
+                    </section>`);
+            }
+
+            // 4. TENDÊNCIA OMs vs QUEBRAS
+            if (blocosAtivos.has("tend_oms")) {
+                htmlSlides.push(`
+                    <section class="${cardCls}" data-slide-id="tend_oms">
+                        ${slideHeaderHtml("tend_oms", "Evolução Semanal • Confiabilidade", "Total de OMs vs Quebras por Semana", filtrosSub)}
+                        <div class="p-6 flex-1"><div class="relative h-[340px] w-full"><canvas id="cv_tend_oms"></canvas></div></div>
+                        ${slideFooterHtml()}
+                    </section>`);
+            }
+
+            // 5. TENDÊNCIA HORAS PARADAS
+            if (blocosAtivos.has("tend_hrs")) {
+                htmlSlides.push(`
+                    <section class="${cardCls}" data-slide-id="tend_hrs">
+                        ${slideHeaderHtml("tend_hrs", "Impacto Produtivo • OEE", "Horas Paradas em Quebra por Semana", filtrosSub)}
+                        <div class="p-6 flex-1"><div class="relative h-[340px] w-full"><canvas id="cv_tend_hrs"></canvas></div></div>
+                        ${slideFooterHtml()}
+                    </section>`);
+            }
+
+            // 6. PIZZAS
+            if (blocosAtivos.has("pizzas")) {
+                htmlSlides.push(`
+                    <section class="${cardCls}" data-slide-id="pizzas">
+                        ${slideHeaderHtml("pizzas", "Composição Operacional", "Mix de Categorias & Distribuição por Equipe", filtrosSub)}
+                        <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6 flex-1 items-center">
+                            <div class="relative h-[310px] w-full"><canvas id="cv_pizza_mix"></canvas></div>
+                            <div class="relative h-[310px] w-full"><canvas id="cv_pizza_eq"></canvas></div>
+                        </div>
+                        ${slideFooterHtml()}
+                    </section>`);
+            }
+
+            // 7. RADAR PRÉ-QUEBRA
+            if (blocosAtivos.has("radar")) {
+                const als = (payload.alertas || []).slice(0, 6);
+                htmlSlides.push(`
+                    <section class="${cardCls}" data-slide-id="radar">
+                        ${slideHeaderHtml("radar", "Manutenção Preditiva & Sinais Fracos", "Radar Pré-Quebra — Principais Tendências Detectadas", filtrosSub)}
+                        <div class="p-6 flex-1">
+                            ${als.length ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">${als.map(a => `
+                                <div class="p-4 rounded-2xl border ${dark ? "bg-slate-800/80 border-slate-700" : (a.nivel === "ALTO" ? "bg-rose-50/70 border-rose-200" : "bg-amber-50/70 border-amber-200")} space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase ${a.nivel === "ALTO" ? "bg-rose-600 text-white" : "bg-amber-500 text-white"}">${a.nivel === "ALTO" ? "Alto Risco" : "Atenção"}</span>
+                                        <span class="text-[10px] font-extrabold ${dark ? "text-slate-300" : "text-slate-600"}">${escapeHtml(a.componente)} • ${a.qtd} OMs</span>
+                                    </div>
+                                    <div class="font-black text-sm ${dark ? "text-white" : "text-slate-900"}">${escapeHtml(a.maquina)}</div>
+                                    ${a.erps?.length ? `<div class="text-[10px] font-mono font-bold ${dark ? "text-sky-300" : "text-indigo-800"} truncate">ERP: ${escapeHtml(a.erps.slice(0, 3).join(", "))}</div>` : ""}
+                                    <div class="text-xs font-bold ${dark ? "text-slate-200" : "text-slate-700"}">${escapeHtml(a.titulo)}</div>
+                                    <div class="text-[11px] font-semibold ${dark ? "text-slate-400" : "text-slate-600"}">${escapeHtml(a.acao)}</div>
+                                </div>`).join("")}</div>`
+                            : `<div class="p-8 text-center text-sm font-bold text-emerald-600">✓ Nenhum padrão crítico pré-quebra detectado neste período.</div>`}
+                        </div>
+                        ${slideFooterHtml()}
+                    </section>`);
+            }
+
+            // 8. SEMÁFORO DAS LINHAS
+            if (blocosAtivos.has("semaforo")) {
+                const lins = (payload.semaforoLinhas || []).slice(0, 12);
+                htmlSlides.push(`
+                    <section class="${cardCls}" data-slide-id="semaforo">
+                        ${slideHeaderHtml("semaforo", "Visão de Planta • Criticidade", "Semáforo das Linhas — Top 12 Prioridades", filtrosSub)}
+                        <div class="p-6 flex-1 grid grid-cols-2 md:grid-cols-3 gap-3">
+                            ${lins.map(l => {
+                                const dot = l.status === "CRITICA" ? "#e11d48" : (l.status === "ATENCAO" ? "#f59e0b" : "#10b981");
+                                return `
+                                <div class="p-3.5 rounded-2xl border ${dark ? "bg-slate-800/80 border-slate-700" : "bg-slate-50 border-slate-200"} space-y-1">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${dot}"></span>
+                                        <span class="font-black text-xs truncate ${dark ? "text-white" : "text-slate-900"}">${escapeHtml(l.maquina)}</span>
+                                    </div>
+                                    <div class="text-[11px] font-bold ${dark ? "text-slate-300" : "text-slate-600"}">${l.quebras} quebra(s) • ${formatarHorasMin(l.minQuebra)} • ${l.ajustes} aj.</div>
+                                    <div class="text-[10px] font-semibold ${dark ? "text-slate-400" : "text-slate-500"} truncate">Sintoma: ${escapeHtml(l.topComp || "—")}</div>
+                                </div>`;
+                            }).join("")}
+                        </div>
+                        ${slideFooterHtml()}
+                    </section>`);
+            }
+
+            cont.innerHTML = htmlSlides.length
+                ? htmlSlides.join("")
+                : `<div class="p-10 rounded-3xl bg-white border border-dashed border-slate-300 text-center text-xs font-bold text-slate-500">Selecione ao menos 1 bloco na barra lateral esquerda para visualizar e exportar.</div>`;
+
+            montarGraficosEstudio();
+        };
+
+        function getChartConfigParaBloco(id) {
+            const dark = temaSlide === "dark";
+            const txtColor = dark ? "#e2e8f0" : "#334155";
+            const gridColor = dark ? "rgba(148,163,184,0.16)" : "#e2e8f0";
+            const fontBase = { family: "Plus Jakarta Sans", weight: "700", size: 11 };
+
+            if (id === "pareto_qtd") {
+                const arr = payload.paretoQtd || [];
+                return {
+                    data: {
+                        labels: arr.map(x => x.maquina.length > 18 ? x.maquina.slice(0, 17) + "…" : x.maquina),
+                        datasets: [
+                            { type: "bar", label: "Qtd. Quebras", data: arr.map(x => x.valor), yAxisID: "y", backgroundColor: "#4f46e5", borderRadius: 6, maxBarThickness: 38 },
+                            { type: "line", label: "% Acumulado", data: arr.map(x => x.pctAcum), yAxisID: "y1", borderColor: "#f59e0b", backgroundColor: "#f59e0b", tension: 0.25, borderWidth: 3, pointRadius: 4 }
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, animation: false,
+                        plugins: { legend: { position: "bottom", labels: { color: txtColor, font: fontBase, boxWidth: 12 } } },
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0, color: txtColor, font: fontBase }, title: { display: true, text: "Quebras", color: txtColor, font: fontBase } },
+                            y1: { position: "right", min: 0, max: 100, grid: { drawOnChartArea: false }, ticks: { callback: v => `${v}%`, color: txtColor, font: fontBase } },
+                            x: { grid: { display: false }, ticks: { color: txtColor, font: { ...fontBase, size: 10 } } }
+                        }
+                    }
+                };
+            }
+            if (id === "pareto_hrs") {
+                const arr = payload.paretoHoras || [];
+                return {
+                    data: {
+                        labels: arr.map(x => x.maquina.length > 18 ? x.maquina.slice(0, 17) + "…" : x.maquina),
+                        datasets: [
+                            { type: "bar", label: "Horas Paradas (h)", data: arr.map(x => x.valor), yAxisID: "y", backgroundColor: "#e11d48", borderRadius: 6, maxBarThickness: 38 },
+                            { type: "line", label: "% Acumulado", data: arr.map(x => x.pctAcum), yAxisID: "y1", borderColor: dark ? "#38bdf8" : "#0f172a", backgroundColor: dark ? "#38bdf8" : "#0f172a", tension: 0.25, borderWidth: 3, pointRadius: 4 }
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, animation: false,
+                        plugins: { legend: { position: "bottom", labels: { color: txtColor, font: fontBase, boxWidth: 12 } } },
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: txtColor, font: fontBase }, title: { display: true, text: "Horas (h)", color: txtColor, font: fontBase } },
+                            y1: { position: "right", min: 0, max: 100, grid: { drawOnChartArea: false }, ticks: { callback: v => `${v}%`, color: txtColor, font: fontBase } },
+                            x: { grid: { display: false }, ticks: { color: txtColor, font: { ...fontBase, size: 10 } } }
+                        }
+                    }
+                };
+            }
+            if (id === "tend_oms") {
+                const s = payload.seriesSemanais || [];
+                return {
+                    type: "line",
+                    data: {
+                        labels: s.map(x => x.label),
+                        datasets: [
+                            { label: "Total OMs", data: s.map(x => x.total), borderColor: "#0284c7", backgroundColor: "rgba(2,132,199,0.14)", fill: true, tension: 0.3, borderWidth: 3, pointRadius: 4 },
+                            { label: "Quebras", data: s.map(x => x.quebras), borderColor: "#e11d48", backgroundColor: "rgba(225,29,72,0.12)", fill: true, tension: 0.3, borderWidth: 3, pointRadius: 4 }
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, animation: false,
+                        plugins: { legend: { position: "bottom", labels: { color: txtColor, font: fontBase, boxWidth: 12 } } },
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: gridColor }, ticks: { precision: 0, color: txtColor, font: fontBase } },
+                            x: { grid: { display: false }, ticks: { color: txtColor, font: fontBase } }
+                        }
+                    }
+                };
+            }
+            if (id === "tend_hrs") {
+                const s = payload.seriesSemanais || [];
+                return {
+                    type: "line",
+                    data: {
+                        labels: s.map(x => x.label),
+                        datasets: [
+                            { label: "Horas Paradas (h)", data: s.map(x => x.horasQuebra), borderColor: "#f59e0b", backgroundColor: "rgba(245,158,11,0.18)", fill: true, tension: 0.3, borderWidth: 3, pointRadius: 4 }
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, animation: false,
+                        plugins: { legend: { position: "bottom", labels: { color: txtColor, font: fontBase, boxWidth: 12 } } },
+                        scales: {
+                            y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: txtColor, font: fontBase }, title: { display: true, text: "Horas (h)", color: txtColor, font: fontBase } },
+                            x: { grid: { display: false }, ticks: { color: txtColor, font: fontBase } }
+                        }
+                    }
+                };
+            }
+            if (id === "pizza_mix") {
+                const ents = Object.entries(payload.mixCat || {}).sort((a, b) => b[1] - a[1]);
+                const pals = ["#e11d48", "#0284c7", "#059669", "#f59e0b", "#7c3aed", "#64748b", "#0891b2"];
+                return {
+                    type: "doughnut",
+                    data: {
+                        labels: ents.map(([k, v]) => `${k} (${v})`),
+                        datasets: [{ data: ents.map(([, v]) => v), backgroundColor: ents.map((_, i) => pals[i % pals.length]), borderWidth: 2, borderColor: dark ? "#0f172a" : "#ffffff" }]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, animation: false, cutout: "52%",
+                        plugins: {
+                            title: { display: true, text: "Mix de Categorias", color: txtColor, font: { ...fontBase, size: 13 } },
+                            legend: { position: "bottom", labels: { color: txtColor, font: { ...fontBase, size: 10 }, boxWidth: 11 } }
+                        }
+                    }
+                };
+            }
+            if (id === "pizza_eq") {
+                const ents = Object.entries(payload.porEquipe || {}).sort((a, b) => b[1] - a[1]);
+                const pals = ["#4f46e5", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444"];
+                return {
+                    type: "doughnut",
+                    data: {
+                        labels: ents.map(([k, v]) => `${k} (${v})`),
+                        datasets: [{ data: ents.map(([, v]) => v), backgroundColor: ents.map((_, i) => pals[i % pals.length]), borderWidth: 2, borderColor: dark ? "#0f172a" : "#ffffff" }]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, animation: false, cutout: "52%",
+                        plugins: {
+                            title: { display: true, text: "Distribuição por Equipe", color: txtColor, font: { ...fontBase, size: 13 } },
+                            legend: { position: "bottom", labels: { color: txtColor, font: { ...fontBase, size: 10 }, boxWidth: 11 } }
+                        }
+                    }
+                };
+            }
+            return null;
+        }
+
+        function montarGraficosEstudio() {
+            const mapa = [
+                ["cv_pareto_qtd", "pareto_qtd"],
+                ["cv_pareto_hrs", "pareto_hrs"],
+                ["cv_tend_oms", "tend_oms"],
+                ["cv_tend_hrs", "tend_hrs"],
+                ["cv_pizza_mix", "pizza_mix"],
+                ["cv_pizza_eq", "pizza_eq"]
+            ];
+            mapa.forEach(([cvId, cfgId]) => {
+                const cv = document.getElementById(cvId);
+                if (!cv) return;
+                const cfg = getChartConfigParaBloco(cfgId);
+                if (!cfg) return;
+                chartInstances.set(cfgId, new Chart(cv.getContext("2d"), cfg));
+            });
+        }
+
+        // Compõe um slide 16:9 PNG 2x HD (1600x900) com moldura, título, período, Logo Cepêra e conteúdo nítido
+        async function comporSlidePngCanvas(blocoId) {
+            const W = 1600, H = 900;
+            const canvas = document.createElement("canvas");
+            canvas.width = W;
+            canvas.height = H;
+            const ctx = canvas.getContext("2d");
+
+            const dark = temaSlide === "dark";
+            const comLogo = Boolean(document.getElementById("chkLogoCepera")?.checked);
+            const tituloDeck = (document.getElementById("inpTituloDeck")?.value || "Pulso da Fábrica — Indicadores PCM").trim();
+            const notaDeck = (document.getElementById("inpNotaDeck")?.value || "").trim();
+            const metaDef = BLOCOS_DEFS.find(b => b.id === blocoId);
+
+            // Fundo
+            ctx.fillStyle = dark ? "#0f172a" : "#ffffff";
+            ctx.fillRect(0, 0, W, H);
+
+            // Faixa superior Cepêra
+            ctx.fillStyle = "#15803d";
+            ctx.fillRect(0, 0, W, 10);
+
+            // Cabeçalho
+            ctx.fillStyle = dark ? "#1e293b" : "#f8fafc";
+            ctx.fillRect(0, 10, W, 126);
+            ctx.strokeStyle = dark ? "#334155" : "#e2e8f0";
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(0, 136); ctx.lineTo(W, 136); ctx.stroke();
+
+            ctx.fillStyle = dark ? "#38bdf8" : "#15803d";
+            ctx.font = "800 18px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText("CENTRAL PCM CEPÊRA • PULSO DA FÁBRICA", 52, 50);
+
+            ctx.fillStyle = dark ? "#ffffff" : "#0f172a";
+            ctx.font = "800 34px 'Plus Jakarta Sans', sans-serif";
+            const tituloSlide = blocoId === "capa_kpis" ? tituloDeck : (metaDef?.label || tituloDeck);
+            ctx.fillText(tituloSlide.slice(0, 62), 52, 92);
+
+            ctx.fillStyle = dark ? "#94a3b8" : "#64748b";
+            ctx.font = "600 18px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(`Período: ${payload.labelPeriodo || "—"}`, 52, 122);
+
+            // Logo Cepêra no canto superior direito
+            if (comLogo) {
+                const logo = await carregarLogoImagem();
+                if (logo) {
+                    const lh = 66;
+                    const lw = Math.round((logo.naturalWidth / Math.max(1, logo.naturalHeight)) * lh);
+                    if (dark) {
+                        ctx.fillStyle = "#ffffff";
+                        ctx.beginPath();
+                        ctx.roundRect(W - lw - 72, 34, lw + 28, lh + 16, 14);
+                        ctx.fill();
+                        ctx.drawImage(logo, W - lw - 58, 42, lw, lh);
+                    } else {
+                        ctx.drawImage(logo, W - lw - 52, 42, lw, lh);
+                    }
+                }
+            }
+
+            // Conteúdo do bloco
+            const chartMap = { pareto_qtd: "cv_pareto_qtd", pareto_hrs: "cv_pareto_hrs", tend_oms: "cv_tend_oms", tend_hrs: "cv_tend_hrs" };
+            if (chartMap[blocoId]) {
+                const srcCv = document.getElementById(chartMap[blocoId]);
+                if (srcCv) {
+                    ctx.drawImage(srcCv, 60, 175, W - 120, 640);
+                }
+            } else if (blocoId === "pizzas") {
+                const cv1 = document.getElementById("cv_pizza_mix");
+                const cv2 = document.getElementById("cv_pizza_eq");
+                if (cv1) ctx.drawImage(cv1, 60, 185, 700, 610);
+                if (cv2) ctx.drawImage(cv2, 840, 185, 700, 610);
+            } else if (blocoId === "capa_kpis") {
+                const ka = payload.kpiAtual || {};
+                const kpis = [
+                    { t: "OMs no Período", v: String(ka.total || 0), c: "#0284c7" },
+                    { t: "Quebras (Graves)", v: `${ka.qtdQuebras || 0} (${ka.graves || 0}G)`, c: "#e11d48" },
+                    { t: "Horas Paradas", v: formatarHorasMin(ka.minQuebra || 0), c: "#be123c" },
+                    { t: "MTTR Médio", v: `${ka.mttr || 0} min`, c: "#4f46e5" },
+                    { t: "Índice Proativo", v: `${ka.pctProativo || 0}%`, c: "#059669" },
+                    { t: "Alertas Pré-Quebra", v: String((payload.alertas || []).length), c: "#d97706" }
+                ];
+                kpis.forEach((k, idx) => {
+                    const col = idx % 3, row = Math.floor(idx / 3);
+                    const x = 60 + col * 505, y = 195 + row * 265, bw = 475, bh = 230;
+                    ctx.fillStyle = dark ? "#1e293b" : "#f8fafc";
+                    ctx.strokeStyle = dark ? "#334155" : "#cbd5e1";
+                    ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.roundRect(x, y, bw, bh, 22); ctx.fill(); ctx.stroke();
+                    ctx.fillStyle = k.c;
+                    ctx.fillRect(x + 2, y, bw - 4, 8);
+                    ctx.fillStyle = dark ? "#94a3b8" : "#64748b";
+                    ctx.font = "800 20px 'Plus Jakarta Sans', sans-serif";
+                    ctx.fillText(k.t.toUpperCase(), x + 28, y + 58);
+                    ctx.fillStyle = dark ? "#ffffff" : k.c;
+                    ctx.font = "800 62px 'JetBrains Mono', monospace";
+                    ctx.fillText(k.v, x + 28, y + 150);
+                });
+                if (notaDeck) {
+                    ctx.fillStyle = dark ? "#0c4a6e" : "#f0f9ff";
+                    ctx.beginPath(); ctx.roundRect(60, 745, W - 120, 72, 16); ctx.fill();
+                    ctx.fillStyle = dark ? "#e0f2fe" : "#0c4a6e";
+                    ctx.font = "700 20px 'Plus Jakarta Sans', sans-serif";
+                    ctx.fillText(`Destaque: ${notaDeck.slice(0, 115)}`, 84, 788);
+                }
+            } else if (blocoId === "radar") {
+                const als = (payload.alertas || []).slice(0, 6);
+                als.forEach((a, idx) => {
+                    const col = idx % 2, row = Math.floor(idx / 2);
+                    const x = 60 + col * 755, y = 175 + row * 215, bw = 725, bh = 192;
+                    ctx.fillStyle = dark ? "#1e293b" : (a.nivel === "ALTO" ? "#fff1f2" : "#fffbeb");
+                    ctx.strokeStyle = dark ? "#334155" : (a.nivel === "ALTO" ? "#fecdd3" : "#fde68a");
+                    ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.roundRect(x, y, bw, bh, 18); ctx.fill(); ctx.stroke();
+                    ctx.fillStyle = a.nivel === "ALTO" ? "#e11d48" : "#d97706";
+                    ctx.font = "800 16px 'Plus Jakarta Sans', sans-serif";
+                    ctx.fillText(`${a.nivel === "ALTO" ? "ALTO RISCO" : "ATENÇÃO"} • ${a.componente} (${a.qtd} OMs)`, x + 24, y + 38);
+                    ctx.fillStyle = dark ? "#ffffff" : "#0f172a";
+                    ctx.font = "800 24px 'Plus Jakarta Sans', sans-serif";
+                    ctx.fillText(String(a.maquina || "").slice(0, 44), x + 24, y + 76);
+                    if (a.erps?.length) {
+                        ctx.fillStyle = dark ? "#7dd3fc" : "#3730a3";
+                        ctx.font = "700 15px 'JetBrains Mono', monospace";
+                        ctx.fillText(`ERP: ${a.erps.slice(0, 2).join(", ")}`.slice(0, 62), x + 24, y + 108);
+                    }
+                    ctx.fillStyle = dark ? "#cbd5e1" : "#334155";
+                    ctx.font = "600 17px 'Plus Jakarta Sans', sans-serif";
+                    ctx.fillText(String(a.titulo || "").slice(0, 64), x + 24, y + 144);
+                    ctx.fillStyle = dark ? "#94a3b8" : "#64748b";
+                    ctx.font = "600 15px 'Plus Jakarta Sans', sans-serif";
+                    ctx.fillText(String(a.acao || "").slice(0, 74), x + 24, y + 172);
+                });
+            } else if (blocoId === "semaforo") {
+                const lins = (payload.semaforoLinhas || []).slice(0, 12);
+                lins.forEach((l, idx) => {
+                    const col = idx % 3, row = Math.floor(idx / 3);
+                    const x = 60 + col * 505, y = 175 + row * 165, bw = 475, bh = 142;
+                    ctx.fillStyle = dark ? "#1e293b" : "#f8fafc";
+                    ctx.strokeStyle = dark ? "#334155" : "#cbd5e1";
+                    ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.roundRect(x, y, bw, bh, 18); ctx.fill(); ctx.stroke();
+                    const dot = l.status === "CRITICA" ? "#e11d48" : (l.status === "ATENCAO" ? "#f59e0b" : "#10b981");
+                    ctx.fillStyle = dot;
+                    ctx.beginPath(); ctx.arc(x + 28, y + 40, 8, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = dark ? "#ffffff" : "#0f172a";
+                    ctx.font = "800 22px 'Plus Jakarta Sans', sans-serif";
+                    ctx.fillText(String(l.maquina || "").slice(0, 28), x + 48, y + 48);
+                    ctx.fillStyle = dark ? "#cbd5e1" : "#334155";
+                    ctx.font = "700 17px 'Plus Jakarta Sans', sans-serif";
+                    ctx.fillText(`${l.quebras} quebra(s) • ${formatarHorasMin(l.minQuebra)} • ${l.ajustes} aj.`, x + 24, y + 88);
+                    ctx.fillStyle = dark ? "#94a3b8" : "#64748b";
+                    ctx.font = "600 15px 'Plus Jakarta Sans', sans-serif";
+                    ctx.fillText(`Sintoma: ${String(l.topComp || "—").slice(0, 36)}`, x + 24, y + 118);
+                });
+            }
+
+            // Rodapé
+            ctx.fillStyle = dark ? "#64748b" : "#94a3b8";
+            ctx.font = "700 15px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(`Central PCM Cepêra • ${payload.labelPeriodo || ""}`, 52, H - 24);
+            ctx.textAlign = "right";
+            ctx.fillText(`Emitido em ${payload.emitidoEm || new Date().toLocaleString("pt-BR")}`, W - 52, H - 24);
+            ctx.textAlign = "left";
+
+            return canvas;
+        }
+
+        window.exportarBlocoPng = async (blocoId, modo = "download") => {
+            if (!payload) return;
+            try {
+                const canvas = await comporSlidePngCanvas(blocoId);
+                const blob = await new Promise(res => canvas.toBlob(res, "image/png", 1.0));
+                if (!blob) throw new Error("Falha ao gerar PNG");
+
+                if (modo === "clipboard" && navigator.clipboard && window.ClipboardItem) {
+                    try {
+                        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+                        showToast("Slide copiado! Aperte Ctrl + V direto no PowerPoint ou Google Slides.");
+                        return;
+                    } catch (_) {
+                        // Fallback automático para download se o navegador restringir clipboard
+                    }
+                }
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `PCM_Cepera_${blocoId}_${new Date().toISOString().slice(0, 10)}.png`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                showToast(modo === "clipboard" ? "PNG em alta resolução baixado (cole no seu slide)!" : `PNG "${blocoId}" baixado com sucesso!`);
+            } catch (err) {
+                showToast("Erro ao exportar imagem PNG.", true);
+            }
+        };
+
+        window.baixarTodosPngsSelecionados = async () => {
+            const lista = BLOCOS_DEFS.filter(b => blocosAtivos.has(b.id));
+            if (!lista.length) { showToast("Selecione ao menos 1 bloco.", true); return; }
+            for (let i = 0; i < lista.length; i++) {
+                await window.exportarBlocoPng(lista[i].id, "download");
+                await new Promise(r => setTimeout(r, 220));
+            }
+            showToast(`${lista.length} slide(s) PNG baixados em alta resolução!`);
+        };
+
+        window.copiarResumoTextoDeck = async () => {
+            if (!payload) return;
+            const ka = payload.kpiAtual || {};
+            const txt = [
+                `PULSO DA FÁBRICA — PCM CEPÊRA (${payload.labelPeriodo || "—"})`,
+                `• OMs no período: ${ka.total || 0} | Quebras: ${ka.qtdQuebras || 0} (${ka.graves || 0} graves)`,
+                `• Horas Paradas: ${formatarHorasMin(ka.minQuebra || 0)} | MTTR: ${ka.mttr || 0} min | Proativo: ${ka.pctProativo || 0}%`,
+                ``,
+                `TOP 5 PARETO (QTD QUEBRAS):`,
+                ...(payload.paretoQtd || []).slice(0, 5).map((x, i) => `  ${i + 1}. ${x.maquina}: ${x.qtd} quebra(s) (${x.pctAcum}% acum.)`),
+                ``,
+                `TOP 5 PARETO (HORAS PARADAS):`,
+                ...(payload.paretoHoras || []).slice(0, 5).map((x, i) => `  ${i + 1}. ${x.maquina}: ${formatarHorasMin(x.min)} (${x.pctAcum}% acum.)`)
+            ].join("\n");
+            try {
+                await navigator.clipboard.writeText(txt);
+                showToast("Resumo executivo copiado para a área de transferência!");
+            } catch (_) {
+                showToast("Não foi possível acessar a área de transferência.", true);
+            }
+        };
+
+        // Boot do Estúdio
+        payload = carregarPayloadStorage();
+        renderChecklist();
+        renderEstudioSlides();
+    </script>
+</body>
+</html>
