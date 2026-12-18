@@ -1089,9 +1089,12 @@
             <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden min-h-0">
                 <!-- ESQUERDA: EDITOR DO RELATÓRIO -->
                 <div id="painelEditorTermo" class="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-50/70 p-4 overflow-y-auto space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-[11px] font-black uppercase tracking-wider text-violet-800">Campos Editáveis do Relatório</span>
-                        <button type="button" onclick="salvarPerfilPadraoTermo()" class="px-2.5 py-1 rounded-lg bg-violet-100 hover:bg-violet-200 text-violet-900 border border-violet-300 text-[10px] font-extrabold" title="Salva estas opções como padrão para os próximos termos">Salvar Perfil Padrão</button>
+                    <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                        <span class="text-[11px] font-black uppercase tracking-wider text-violet-800">Campos Editáveis</span>
+                        <div class="flex items-center gap-1">
+                            <button type="button" onclick="aplicarPerfilPadraoAoTermoAtual()" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-extrabold" title="Aplica o perfil padrão salvo na nuvem neste termo">Aplicar Padrão</button>
+                            <button type="button" id="btnSalvarPerfilPadraoTermo" onclick="salvarPerfilPadraoTermo()" class="px-2 py-1 rounded-lg bg-violet-100 hover:bg-violet-200 text-violet-900 border border-violet-300 text-[10px] font-extrabold" title="Salva globalmente na nuvem para todos os usuários e próximos termos">Salvar Perfil Padrão</button>
+                        </div>
                     </div>
                     <div id="boxSyncDescricoesTermo" class="hidden"></div>
                     <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1.5">
@@ -1118,10 +1121,11 @@
                         <p id="hintCalibracaoTermoA4" class="text-[10px] font-semibold text-slate-500 leading-snug">Ajusta espaçamento e fonte conforme a quantidade de itens e protege assinaturas + rodapé contra cortes.</p>
                     </div>
                     <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-[10px] font-extrabold uppercase text-slate-500">Imagem de Cabeçalho (Anexo)</span>
+                        <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                            <span class="text-[10px] font-extrabold uppercase text-slate-500">Imagem de Cabeçalho</span>
                             <div class="flex items-center gap-2">
-                                <button type="button" id="btnRecortarCabecalhoImgTermo" onclick="recortarBordasCabecalhoTermo()" class="hidden text-[10px] font-extrabold text-violet-700 hover:underline" title="Remove margens brancas sobrando ao redor do cabeçalho">Recortar Bordas</button>
+                                <button type="button" id="btnNitidezCabecalhoImgTermo" onclick="melhorarNitidezCabecalhoTermo()" class="hidden text-[10px] font-extrabold text-emerald-700 hover:underline" title="Aumenta nitidez (2x HD) e limpa fundo sem distorcer o texto">Melhorar Nitidez</button>
+                                <button type="button" id="btnRecortarCabecalhoImgTermo" onclick="recortarBordasCabecalhoTermo()" class="hidden text-[10px] font-extrabold text-violet-700 hover:underline" title="Remove margens brancas sobrando ao redor do cabeçalho">Recortar</button>
                                 <button type="button" id="btnRemoverCabecalhoImgTermo" onclick="removerImagemCabecalhoTermo()" class="hidden text-[10px] font-extrabold text-rose-600 hover:underline">Remover</button>
                             </div>
                         </div>
@@ -1803,7 +1807,9 @@
         const refCatalogoMeta = doc(db, "alm_config", "catalogo_meta");
         const refMasterCfgGp = doc(db, "pcm_config", "admin_master");
         const refGpGovernanca = doc(db, "alm_config", "gp_governanca");
+        const refPerfilPadraoTermoGp = doc(db, "alm_config", "gp_termo_perfil_padrao");
         const refProgFdsGp = doc(db, "alm_config", "gp_programacoes_fds");
+        let perfilPadraoTermoCloud = null;
         const refCentralNotifGlobalGp = doc(db, "pcm_config", "central_notificacoes");
         const refAgendaNotifCompatGp = doc(db, "config", "agenda_notificacoes");
         const colObLinhasGp = collection(db, "ob_linhas");
@@ -4883,13 +4889,26 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     }
                 }
 
-                // 2. Cria o Termo de Uso Individual em gp_termos
+                // 2. Cria o Termo de Uso Individual em gp_termos herdando o Perfil Padrão Global da Nuvem
+                const perfilGlobal = lerPerfilPadraoTermo();
                 const tipoRecipiente = `${nomeRecipientePorEquipe(inferirEquipeFunc(func))} Individual`;
                 const termoPayload = {
                     numero_termo: numeroTermo,
-                    titulo_relatorio: TITULO_PADRAO_TERMO,
-                    subtitulo_relatorio: SUBTITULO_PADRAO_TERMO,
-                    texto_declaracao: DECLARACAO_PADRAO_TERMO,
+                    titulo_relatorio: perfilGlobal.titulo_relatorio || TITULO_PADRAO_TERMO,
+                    subtitulo_relatorio: perfilGlobal.subtitulo_relatorio || SUBTITULO_PADRAO_TERMO,
+                    texto_declaracao: perfilGlobal.texto_declaracao || DECLARACAO_PADRAO_TERMO,
+                    exibir_emitido_em: perfilGlobal.exibir_emitido_em ?? true,
+                    exibir_dotacao: perfilGlobal.exibir_dotacao ?? true,
+                    exibir_horario: perfilGlobal.exibir_horario ?? true,
+                    exibir_col_caixa: perfilGlobal.exibir_col_caixa ?? true,
+                    exibir_logo: perfilGlobal.exibir_logo ?? true,
+                    cabecalho_img_data: perfilGlobal.cabecalho_img_data || "",
+                    cabecalho_img_pos: perfilGlobal.cabecalho_img_pos || "acima",
+                    cabecalho_img_fit: normalizarFitCabecalhoTermo(perfilGlobal.cabecalho_img_fit || "largura"),
+                    cabecalho_img_maxh: Number(perfilGlobal.cabecalho_img_maxh || 105),
+                    cabecalho_img_w: Number(perfilGlobal.cabecalho_img_w || 0),
+                    cabecalho_img_h: Number(perfilGlobal.cabecalho_img_h || 0),
+                    calibracao_a4: perfilGlobal.calibracao_a4 || "auto",
                     tipo_recipiente: tipoRecipiente,
                     funcionario_id: func.id,
                     funcionario_nome: func.nome,
@@ -4907,7 +4926,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                         obs: it.obs || ""
                     })),
                     status: "AGUARDANDO_ASSINATURA",
-                    observacoes: obs,
+                    observacoes: obs || perfilGlobal.observacoes_padrao || "",
                     entregue_por: respNome,
                     entregue_por_cargo: respCargo,
                     termo_assinado_b64: "",
@@ -4943,38 +4962,115 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
 
         // ================= EDITOR + PRÉ-VISUALIZAÇÃO DO TERMO A4 =================
         function lerPerfilPadraoTermo() {
+            if (perfilPadraoTermoCloud && typeof perfilPadraoTermoCloud === "object") {
+                return perfilPadraoTermoCloud;
+            }
             try {
                 const raw = localStorage.getItem("cepera_termo_perfil_padrao_v1");
                 if (raw) return JSON.parse(raw);
             } catch (_) {}
-            return { exibir_emitido_em: true, exibir_dotacao: true, exibir_horario: true, exibir_col_caixa: true };
+            return { exibir_emitido_em: true, exibir_dotacao: true, exibir_horario: true, exibir_col_caixa: true, exibir_logo: true };
         }
 
-        window.salvarPerfilPadraoTermo = () => {
-            const perfil = {
-                exibir_emitido_em: Boolean(document.getElementById("chkTermoEmitidoEm")?.checked),
-                exibir_dotacao: Boolean(document.getElementById("chkTermoDotacao")?.checked),
-                exibir_horario: Boolean(document.getElementById("chkTermoHorario")?.checked),
-                exibir_col_caixa: Boolean(document.getElementById("chkTermoColCaixa")?.checked),
-                exibir_logo: Boolean(document.getElementById("chkTermoLogo")?.checked),
-                titulo_relatorio: document.getElementById("edTermoTitulo")?.value ?? TITULO_PADRAO_TERMO,
-                subtitulo_relatorio: document.getElementById("edTermoSubtitulo")?.value ?? SUBTITULO_PADRAO_TERMO,
-                texto_declaracao: document.getElementById("edTermoDeclaracao")?.value ?? DECLARACAO_PADRAO_TERMO,
-                observacoes_padrao: document.getElementById("edTermoObs")?.value ?? "",
-                cabecalho_img_data: termoAtualEditando?.cabecalho_img_data || "",
-                cabecalho_img_pos: termoAtualEditando?.cabecalho_img_pos || "acima",
-                cabecalho_img_fit: normalizarFitCabecalhoTermo(termoAtualEditando?.cabecalho_img_fit),
-                cabecalho_img_maxh: Number(termoAtualEditando?.cabecalho_img_maxh || 105),
-                cabecalho_img_w: Number(termoAtualEditando?.cabecalho_img_w || 0),
-                cabecalho_img_h: Number(termoAtualEditando?.cabecalho_img_h || 0),
-                calibracao_a4: termoAtualEditando?.calibracao_a4 || "auto"
-            };
+        function prepararImagemParaFirestoreTermo(dataUrl) {
+            return new Promise((resolve) => {
+                if (!dataUrl || dataUrl.length <= 680000) {
+                    resolve(dataUrl || "");
+                    return;
+                }
+                const img = new Image();
+                img.onload = () => {
+                    const maxW = 1600;
+                    const sc = img.width > maxW ? maxW / img.width : 1;
+                    const c = document.createElement("canvas");
+                    c.width = Math.round(img.width * sc);
+                    c.height = Math.round(img.height * sc);
+                    const ctx = c.getContext("2d");
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(0, 0, c.width, c.height);
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = "high";
+                    ctx.drawImage(img, 0, 0, c.width, c.height);
+                    const webp = c.toDataURL("image/webp", 0.92);
+                    resolve(webp.length < dataUrl.length ? webp : c.toDataURL("image/jpeg", 0.92));
+                };
+                img.onerror = () => resolve(dataUrl);
+                img.src = dataUrl;
+            });
+        }
+
+        window.salvarPerfilPadraoTermo = async () => {
+            const btn = document.getElementById("btnSalvarPerfilPadraoTermo");
+            if (btn) { btn.disabled = true; btn.textContent = "Salvando..."; }
             try {
-                localStorage.setItem("cepera_termo_perfil_padrao_v1", JSON.stringify(perfil));
-                showToast("Perfil padrão do Termo salvo! Escritas, cabeçalho e calibração A4 serão usados nos próximos termos.", "success");
-            } catch (_) {
-                showToast("Não foi possível salvar no navegador (imagem muito grande?).", "error");
+                const imgSafe = await prepararImagemParaFirestoreTermo(termoAtualEditando?.cabecalho_img_data || "");
+                const perfil = {
+                    exibir_emitido_em: Boolean(document.getElementById("chkTermoEmitidoEm")?.checked),
+                    exibir_dotacao: Boolean(document.getElementById("chkTermoDotacao")?.checked),
+                    exibir_horario: Boolean(document.getElementById("chkTermoHorario")?.checked),
+                    exibir_col_caixa: Boolean(document.getElementById("chkTermoColCaixa")?.checked),
+                    exibir_logo: Boolean(document.getElementById("chkTermoLogo")?.checked),
+                    titulo_relatorio: document.getElementById("edTermoTitulo")?.value ?? TITULO_PADRAO_TERMO,
+                    subtitulo_relatorio: document.getElementById("edTermoSubtitulo")?.value ?? SUBTITULO_PADRAO_TERMO,
+                    texto_declaracao: document.getElementById("edTermoDeclaracao")?.value ?? DECLARACAO_PADRAO_TERMO,
+                    observacoes_padrao: document.getElementById("edTermoObs")?.value ?? "",
+                    cabecalho_img_data: imgSafe,
+                    cabecalho_img_pos: termoAtualEditando?.cabecalho_img_pos || "acima",
+                    cabecalho_img_fit: normalizarFitCabecalhoTermo(termoAtualEditando?.cabecalho_img_fit),
+                    cabecalho_img_maxh: Number(termoAtualEditando?.cabecalho_img_maxh || 105),
+                    cabecalho_img_w: Number(termoAtualEditando?.cabecalho_img_w || 0),
+                    cabecalho_img_h: Number(termoAtualEditando?.cabecalho_img_h || 0),
+                    calibracao_a4: termoAtualEditando?.calibracao_a4 || "auto",
+                    atualizado_por: usuarioLogado?.nome || "Admin",
+                    atualizado_em: new Date().toISOString()
+                };
+
+                perfilPadraoTermoCloud = perfil;
+                try { localStorage.setItem("cepera_termo_perfil_padrao_v1", JSON.stringify(perfil)); } catch (_) {}
+
+                await setDoc(refPerfilPadraoTermoGp, perfil);
+                showToast("Perfil padrão global salvo na nuvem! Vale para todos os usuários e próximos termos.", "success");
+            } catch (err) {
+                console.error("Erro ao salvar perfil padrão na nuvem:", err);
+                showToast("Salvo localmente, mas erro ao gravar na nuvem (verifique conexão/regras Firestore).", "warn");
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = "Salvar Perfil Padrão"; }
             }
+        };
+
+        window.aplicarPerfilPadraoAoTermoAtual = () => {
+            if (!termoAtualEditando) return;
+            const perfil = lerPerfilPadraoTermo();
+            termoAtualEditando.exibir_emitido_em = perfil.exibir_emitido_em ?? true;
+            termoAtualEditando.exibir_dotacao = perfil.exibir_dotacao ?? true;
+            termoAtualEditando.exibir_horario = perfil.exibir_horario ?? true;
+            termoAtualEditando.exibir_col_caixa = perfil.exibir_col_caixa ?? true;
+            termoAtualEditando.exibir_logo = perfil.exibir_logo ?? true;
+            termoAtualEditando.cabecalho_img_data = perfil.cabecalho_img_data || "";
+            termoAtualEditando.cabecalho_img_pos = perfil.cabecalho_img_pos || "acima";
+            termoAtualEditando.cabecalho_img_fit = normalizarFitCabecalhoTermo(perfil.cabecalho_img_fit || "largura");
+            termoAtualEditando.cabecalho_img_maxh = Number(perfil.cabecalho_img_maxh || 105);
+            termoAtualEditando.cabecalho_img_w = Number(perfil.cabecalho_img_w || 0);
+            termoAtualEditando.cabecalho_img_h = Number(perfil.cabecalho_img_h || 0);
+            termoAtualEditando.calibracao_a4 = perfil.calibracao_a4 || "auto";
+
+            document.getElementById("chkTermoEmitidoEm").checked = termoAtualEditando.exibir_emitido_em !== false;
+            document.getElementById("chkTermoDotacao").checked = termoAtualEditando.exibir_dotacao !== false;
+            document.getElementById("chkTermoHorario").checked = termoAtualEditando.exibir_horario !== false;
+            document.getElementById("chkTermoColCaixa").checked = termoAtualEditando.exibir_col_caixa !== false;
+            const chkLogoEl = document.getElementById("chkTermoLogo");
+            if (chkLogoEl) chkLogoEl.checked = termoAtualEditando.exibir_logo !== false;
+
+            if (perfil.titulo_relatorio) document.getElementById("edTermoTitulo").value = perfil.titulo_relatorio;
+            if (perfil.subtitulo_relatorio) document.getElementById("edTermoSubtitulo").value = perfil.subtitulo_relatorio;
+            if (perfil.texto_declaracao) document.getElementById("edTermoDeclaracao").value = perfil.texto_declaracao;
+            if (perfil.observacoes_padrao !== undefined && !document.getElementById("edTermoObs").value.trim()) {
+                document.getElementById("edTermoObs").value = perfil.observacoes_padrao;
+            }
+
+            atualizarUiImagemCabecalhoTermo();
+            atualizarPreviewTermoEmTempoReal();
+            showToast("Perfil padrão global aplicado a este Termo! Clique em Salvar Edições se quiser gravar.", "success");
         };
 
         function normalizarFitCabecalhoTermo(fit) {
@@ -5063,6 +5159,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             const prev = document.getElementById("edTermoCabecalhoImgPreview");
             const btnRem = document.getElementById("btnRemoverCabecalhoImgTermo");
             const btnCrop = document.getElementById("btnRecortarCabecalhoImgTermo");
+            const btnNit = document.getElementById("btnNitidezCabecalhoImgTermo");
             const ctrlBox = document.getElementById("ctrlEnquadramentoCabecalhoTermo");
             const btnAcima = document.getElementById("btnPosImgAcima");
             const btnAbaixo = document.getElementById("btnPosImgAbaixo");
@@ -5077,6 +5174,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             }
             if (btnRem) btnRem.classList.toggle("hidden", !imgData);
             if (btnCrop) btnCrop.classList.toggle("hidden", !imgData);
+            if (btnNit) btnNit.classList.toggle("hidden", !imgData);
             if (ctrlBox) ctrlBox.classList.toggle("hidden", !imgData);
             if (btnAcima && btnAbaixo) {
                 btnAcima.className = pos === "acima" ? "px-2 py-1.5 bg-violet-700 text-white" : "px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
@@ -5091,6 +5189,55 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             if (lblH) lblH.textContent = `${maxH}px`;
             atualizarSugestaoCabecalhoTermo();
         }
+
+        window.melhorarNitidezCabecalhoTermo = () => {
+            if (!termoAtualEditando?.cabecalho_img_data) return;
+            const img = new Image();
+            img.onload = () => {
+                // Upscale suave 2x (até 2200px) + Unsharp Mask + limpeza de fundo quase branco
+                const fator = img.width < 1100 ? 2 : (img.width < 1650 ? 1.5 : 1);
+                const w = Math.min(2200, Math.round(img.width * fator));
+                const h = Math.max(1, Math.round(img.height * (w / img.width)));
+                const c = document.createElement("canvas");
+                c.width = w;
+                c.height = h;
+                const ctx = c.getContext("2d");
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, w, h);
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = "high";
+                ctx.drawImage(img, 0, 0, w, h);
+
+                const imgData = ctx.getImageData(0, 0, w, h);
+                const src = new Uint8ClampedArray(imgData.data);
+                const dst = imgData.data;
+                const amount = 0.55; // Nitidez controlada sem artefatos
+                for (let y = 1; y < h - 1; y++) {
+                    for (let x = 1; x < w - 1; x++) {
+                        const i = (y * w + x) * 4;
+                        for (let ch = 0; ch < 3; ch++) {
+                            const center = src[i + ch];
+                            const avg = (
+                                src[i - 4 + ch] + src[i + 4 + ch] +
+                                src[i - w * 4 + ch] + src[i + w * 4 + ch]
+                            ) * 0.25;
+                            let val = center + (center - avg) * amount;
+                            if (val > 240) val = 255; // Fundo branco puro
+                            dst[i + ch] = Math.max(0, Math.min(255, Math.round(val)));
+                        }
+                        dst[i + 3] = 255;
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+                termoAtualEditando.cabecalho_img_data = c.toDataURL("image/png");
+                termoAtualEditando.cabecalho_img_w = w;
+                termoAtualEditando.cabecalho_img_h = h;
+                atualizarUiImagemCabecalhoTermo();
+                atualizarPreviewTermoEmTempoReal();
+                showToast(`Nitidez HD aplicada (${w}×${h}px)! Salve o Perfil Padrão para fixar na nuvem.`, "success");
+            };
+            img.src = termoAtualEditando.cabecalho_img_data;
+        };
 
         window.carregarImagemCabecalhoTermo = (e) => {
             const file = e.target?.files?.[0];
@@ -5550,13 +5697,13 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             termoAtualEditando.exibir_horario = t.exibir_horario ?? perfil.exibir_horario ?? true;
             termoAtualEditando.exibir_col_caixa = t.exibir_col_caixa ?? perfil.exibir_col_caixa ?? true;
             termoAtualEditando.exibir_logo = t.exibir_logo ?? perfil.exibir_logo ?? true;
-            termoAtualEditando.cabecalho_img_data = t.cabecalho_img_data ?? perfil.cabecalho_img_data ?? "";
-            termoAtualEditando.cabecalho_img_pos = t.cabecalho_img_pos ?? perfil.cabecalho_img_pos ?? "acima";
-            termoAtualEditando.cabecalho_img_fit = normalizarFitCabecalhoTermo(t.cabecalho_img_fit ?? perfil.cabecalho_img_fit ?? "largura");
-            termoAtualEditando.cabecalho_img_maxh = Number(t.cabecalho_img_maxh ?? perfil.cabecalho_img_maxh ?? 105);
-            termoAtualEditando.cabecalho_img_w = Number(t.cabecalho_img_w ?? perfil.cabecalho_img_w ?? 0);
-            termoAtualEditando.cabecalho_img_h = Number(t.cabecalho_img_h ?? perfil.cabecalho_img_h ?? 0);
-            termoAtualEditando.calibracao_a4 = t.calibracao_a4 ?? perfil.calibracao_a4 ?? "auto";
+            termoAtualEditando.cabecalho_img_data = (t.cabecalho_img_data || "").trim() || (perfil.cabecalho_img_data || "");
+            termoAtualEditando.cabecalho_img_pos = t.cabecalho_img_pos || perfil.cabecalho_img_pos || "acima";
+            termoAtualEditando.cabecalho_img_fit = normalizarFitCabecalhoTermo(t.cabecalho_img_fit || perfil.cabecalho_img_fit || "largura");
+            termoAtualEditando.cabecalho_img_maxh = Number(t.cabecalho_img_maxh || perfil.cabecalho_img_maxh || 105);
+            termoAtualEditando.cabecalho_img_w = Number(t.cabecalho_img_w || perfil.cabecalho_img_w || 0);
+            termoAtualEditando.cabecalho_img_h = Number(t.cabecalho_img_h || perfil.cabecalho_img_h || 0);
+            termoAtualEditando.calibracao_a4 = t.calibracao_a4 || perfil.calibracao_a4 || "auto";
 
             document.getElementById("modalTermoTitulo").textContent = `Termo ${t.numero_termo || t.id} — ${t.funcionario_nome}`;
             const btnCaixa = document.getElementById("btnVerCaixa3dNoTermo");
@@ -5571,14 +5718,18 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             const chkLogoEl = document.getElementById("chkTermoLogo");
             if (chkLogoEl) chkLogoEl.checked = termoAtualEditando.exibir_logo !== false;
 
-            document.getElementById("edTermoTitulo").value = t.titulo_relatorio || perfil.titulo_relatorio || TITULO_PADRAO_TERMO;
-            document.getElementById("edTermoSubtitulo").value = t.subtitulo_relatorio || perfil.subtitulo_relatorio || SUBTITULO_PADRAO_TERMO;
+            const usarTitPerfil = !t.editado_manualmente && (!t.titulo_relatorio || t.titulo_relatorio === TITULO_PADRAO_TERMO) && perfil.titulo_relatorio;
+            const usarSubPerfil = !t.editado_manualmente && (!t.subtitulo_relatorio || t.subtitulo_relatorio === SUBTITULO_PADRAO_TERMO) && perfil.subtitulo_relatorio;
+            const usarDecPerfil = !t.editado_manualmente && (!t.texto_declaracao || t.texto_declaracao === DECLARACAO_PADRAO_TERMO) && perfil.texto_declaracao;
+
+            document.getElementById("edTermoTitulo").value = usarTitPerfil ? perfil.titulo_relatorio : (t.titulo_relatorio || perfil.titulo_relatorio || TITULO_PADRAO_TERMO);
+            document.getElementById("edTermoSubtitulo").value = usarSubPerfil ? perfil.subtitulo_relatorio : (t.subtitulo_relatorio || perfil.subtitulo_relatorio || SUBTITULO_PADRAO_TERMO);
             document.getElementById("edTermoRespNome").value = t.entregue_por || usuarioLogado?.nome || "";
             document.getElementById("edTermoRespCargo").value = t.entregue_por_cargo || "Responsável pela Entrega";
             document.getElementById("edTermoColabNome").value = t.funcionario_nome || "";
             document.getElementById("edTermoColabFuncao").value = t.funcionario_funcao || "";
             document.getElementById("edTermoColabEquipe").value = t.funcionario_equipe || "";
-            document.getElementById("edTermoDeclaracao").value = t.texto_declaracao || perfil.texto_declaracao || DECLARACAO_PADRAO_TERMO;
+            document.getElementById("edTermoDeclaracao").value = usarDecPerfil ? perfil.texto_declaracao : (t.texto_declaracao || perfil.texto_declaracao || DECLARACAO_PADRAO_TERMO);
             document.getElementById("edTermoObs").value = t.observacoes || perfil.observacoes_padrao || "";
 
             // Se a imagem já existia sem dimensões gravadas, detecta dimensões reais para alimentar o consultor de enquadramento
@@ -5810,7 +5961,8 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             const btn = document.getElementById("btnSalvarEdicoesTermo");
             btn.disabled = true;
             try {
-                await updateDoc(doc(db, "gp_termos", termoAtualEditando.id), {
+                const imgSafe = await prepararImagemParaFirestoreTermo(termoAtualEditando.cabecalho_img_data || "");
+                const payloadEd = {
                     titulo_relatorio: termoAtualEditando.titulo_relatorio,
                     subtitulo_relatorio: termoAtualEditando.subtitulo_relatorio,
                     entregue_por: resp,
@@ -5821,11 +5973,24 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     texto_declaracao: termoAtualEditando.texto_declaracao,
                     observacoes: termoAtualEditando.observacoes,
                     itens: termoAtualEditando.itens || [],
+                    exibir_emitido_em: termoAtualEditando.exibir_emitido_em !== false,
+                    exibir_dotacao: termoAtualEditando.exibir_dotacao !== false,
+                    exibir_horario: termoAtualEditando.exibir_horario !== false,
+                    exibir_col_caixa: termoAtualEditando.exibir_col_caixa !== false,
+                    exibir_logo: termoAtualEditando.exibir_logo !== false,
+                    cabecalho_img_data: imgSafe,
+                    cabecalho_img_pos: termoAtualEditando.cabecalho_img_pos || "acima",
                     cabecalho_img_fit: normalizarFitCabecalhoTermo(termoAtualEditando.cabecalho_img_fit),
                     cabecalho_img_maxh: Number(termoAtualEditando.cabecalho_img_maxh || 105),
+                    cabecalho_img_w: Number(termoAtualEditando.cabecalho_img_w || 0),
+                    cabecalho_img_h: Number(termoAtualEditando.cabecalho_img_h || 0),
                     calibracao_a4: termoAtualEditando.calibracao_a4 || "auto",
+                    editado_manualmente: true,
                     atualizado_em: new Date().toISOString()
-                });
+                };
+                await updateDoc(doc(db, "gp_termos", termoAtualEditando.id), payloadEd);
+                const tMem = termos.find(x => x.id === termoAtualEditando.id);
+                if (tMem) Object.assign(tMem, payloadEd);
                 showToast("Edições do Termo salvas na nuvem!", "success");
             } catch (err) {
                 console.error(err);
@@ -8312,6 +8477,13 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 marcarStreamGpPronto("ferramentas");
                 agendarRenderTudoGp();
             }, (err) => { console.warn("Erro gp_ferramentas:", err); marcarStreamGpPronto("ferramentas"); });
+
+            onSnapshot(refPerfilPadraoTermoGp, (snap) => {
+                if (snap.exists()) {
+                    perfilPadraoTermoCloud = snap.data() || null;
+                    try { localStorage.setItem("cepera_termo_perfil_padrao_v1", JSON.stringify(perfilPadraoTermoCloud)); } catch (_) {}
+                }
+            }, (err) => { console.warn("Erro perfil padrão termo:", err); });
 
             onSnapshot(colTermos, (snap) => {
                 termos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
