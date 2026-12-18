@@ -1292,6 +1292,10 @@
                                 <h3 class="text-base sm:text-lg font-extrabold text-slate-900">Pulso da Fábrica — Tendências, 2 Paretos de Quebras &amp; Radar Pré-Quebra</h3>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" id="btnExportarPulsoEstudio" onclick="abrirEstudioExportacaoPulso()" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-extrabold transition" title="Abrir Estúdio de Exportação Executiva em nova aba (Slides 16:9 e PNGs com Logo Cepêra — Somente Admin / Admin Master)">
+                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                    <span>Exportar p/ Slide</span>
+                                </button>
                                 <button type="button" onclick="abrirModalBoletimSemanalFabrica()" class="btn-pill-dark !bg-indigo-600 hover:!bg-indigo-700 text-xs py-2 px-4 shadow-sm">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                                     <span>Boletim Semanal (Sexta)</span>
@@ -14509,6 +14513,12 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
             const badgePer = document.getElementById("pulsoPeriodoResumoBadge");
             if (badgePer) badgePer.innerText = `${ds.labelPeriodo} • ${ds.atual.length} OM(s)`;
 
+            const btnExpSlide = document.getElementById("btnExportarPulsoEstudio");
+            if (btnExpSlide) {
+                const podeExp = Boolean(isAdminMasterAtivo() || isPerfilGestao(usuarioLogado?.role));
+                btnExpSlide.classList.toggle("hidden", !podeExp);
+            }
+
             const badgeNav = document.getElementById("badgePulsoAlertasNav");
             if (badgeNav) {
                 badgeNav.innerText = String(ds.alertas.length);
@@ -14933,6 +14943,92 @@ Responda SOMENTE JSON Array: [{"ativo_erp":"...","tipo_ativo":"ATIVO_ARVORE"|"FE
                 lista.innerHTML = pillsErpHtml + cardsOmsHtml;
             }
             abrirModal("modalRaioXLinhaPulso");
+        };
+
+        window.abrirEstudioExportacaoPulso = () => {
+            if (!isAdminMasterAtivo() && !isPerfilGestao(usuarioLogado?.role)) {
+                showToast("O Estúdio de Exportação é exclusivo para Admins e Admin Master.", "error");
+                return;
+            }
+            const ds = pulsoUltimoDataset || computarDatasetPulsoFabrica();
+            if (!ds) {
+                showToast("Carregue a base de OMs antes de abrir o Estúdio de Exportação.", "error");
+                return;
+            }
+            const payloadExport = {
+                labelPeriodo: ds.labelPeriodo || "",
+                filtroEquipe: document.getElementById("pulsoFiltroEquipe")?.value || "",
+                filtroSetor: document.getElementById("pulsoFiltroSetor")?.value || "",
+                emitidoEm: new Date().toLocaleString("pt-BR"),
+                kpiAtual: {
+                    total: ds.kpiAtual?.total || 0,
+                    qtdQuebras: ds.kpiAtual?.qtdQuebras || 0,
+                    graves: ds.kpiAtual?.graves || 0,
+                    minQuebra: ds.kpiAtual?.minQuebra || 0,
+                    mttr: ds.kpiAtual?.mttr || 0,
+                    pctProativo: ds.kpiAtual?.pctProativo || 0
+                },
+                kpiAnt: {
+                    total: ds.kpiAnt?.total || 0,
+                    qtdQuebras: ds.kpiAnt?.qtdQuebras || 0,
+                    graves: ds.kpiAnt?.graves || 0,
+                    minQuebra: ds.kpiAnt?.minQuebra || 0,
+                    mttr: ds.kpiAnt?.mttr || 0,
+                    pctProativo: ds.kpiAnt?.pctProativo || 0
+                },
+                seriesSemanais: (ds.seriesSemanais || []).map(s => ({
+                    label: s.label,
+                    total: s.total,
+                    quebras: s.quebras,
+                    horasQuebra: s.horasQuebra
+                })),
+                paretoQtd: (ds.paretoQtd || []).map(x => ({
+                    maquina: x.maquina,
+                    qtd: x.qtd,
+                    min: x.min,
+                    valor: x.valor,
+                    pctAcum: x.pctAcum,
+                    ativosErp: (x.ativosErp || []).slice(0, 6)
+                })),
+                paretoHoras: (ds.paretoHoras || []).map(x => ({
+                    maquina: x.maquina,
+                    qtd: x.qtd,
+                    min: x.min,
+                    valor: x.valor,
+                    pctAcum: x.pctAcum,
+                    ativosErp: (x.ativosErp || []).slice(0, 6)
+                })),
+                mixCat: ds.mixCat || {},
+                porEquipe: ds.porEquipe || {},
+                alertas: (ds.alertas || []).slice(0, 12).map(a => ({
+                    nivel: a.nivel,
+                    maquina: a.maquina,
+                    componente: a.componente,
+                    qtd: a.qtd,
+                    titulo: a.titulo,
+                    acao: a.acao,
+                    setor: a.setor,
+                    criticidade: a.criticidade,
+                    erps: [...new Set((a.oms || []).map(o => getNomeErpOmPulso(o)).filter(Boolean))].slice(0, 5)
+                })),
+                semaforoLinhas: (ds.semaforoLinhas || []).slice(0, 24).map(l => ({
+                    maquina: l.maquina,
+                    status: l.status,
+                    quebras: l.quebras,
+                    minQuebra: l.minQuebra,
+                    ajustes: l.ajustes,
+                    topComp: l.topComp,
+                    ativosErpLista: (l.ativosErpLista || []).slice(0, 5)
+                }))
+            };
+            try {
+                localStorage.setItem("cepera_pulso_export_payload", JSON.stringify(payloadExport));
+            } catch (_) {
+                showToast("Não foi possível preparar os dados no navegador.", "error");
+                return;
+            }
+            const win = window.open("EXPORTAR-PULSO.html", "_blank");
+            if (!win) showToast("Permita pop-ups para abrir o Estúdio de Exportação em nova aba.", "error");
         };
 
         // ==================== BOLETIM SEMANAL DE SEXTA-FEIRA ====================
