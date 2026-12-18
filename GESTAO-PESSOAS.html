@@ -1290,6 +1290,87 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL: DUPLICAR TERMO COMO NOVO (ADMIN MASTER) ==================== -->
+    <div id="modalDuplicarTermoMaster" class="modal-backdrop-gp hidden" style="z-index: 95;">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-5 py-3.5 border-b border-violet-100 bg-violet-50/70 flex items-start justify-between gap-3">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-wider text-violet-700">Admin Master • Gerar Novo Termo a partir de Modelo</p>
+                    <h3 id="dupTermoTituloModal" class="text-sm font-black text-slate-900 mt-0.5">Duplicar Termo para Novo Manutentor</h3>
+                </div>
+                <button type="button" onclick="fecharModalGp('modalDuplicarTermoMaster')" class="p-1.5 rounded-lg text-slate-400 hover:bg-violet-100 hover:text-violet-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- ETAPA 1: SELEÇÃO -->
+            <div id="dupTermoStep1" class="p-5 space-y-3.5 overflow-y-auto flex-1 text-xs">
+                <div id="dupTermoOrigemBox" class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5"></div>
+
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="dupTermoBuscaFunc" class="text-[10px] font-extrabold uppercase text-slate-500">Para quem vai o novo Termo? (selecione 1 ou mais manutentores)</label>
+                        <span id="dupTermoSelCount" class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[10px] font-extrabold">0 selecionado(s)</span>
+                    </div>
+                    <input type="text" id="dupTermoBuscaFunc" oninput="renderListaManutentoresDuplicar()" placeholder="Buscar manutentor por nome, equipe ou função..." class="input-gp text-xs">
+                    <div id="dupTermoListaFuncs" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden bg-white max-h-52 overflow-y-auto"></div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label for="dupTermoRespNome" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Responsável pela Entrega *</label>
+                        <input type="text" id="dupTermoRespNome" list="datalistResponsaveisGp" class="input-gp text-xs">
+                    </div>
+                    <div>
+                        <label for="dupTermoRespCargo" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Cargo do Responsável</label>
+                        <input type="text" id="dupTermoRespCargo" class="input-gp text-xs">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="dupTermoObs" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Observações do Novo Termo (opcional)</label>
+                    <input type="text" id="dupTermoObs" class="input-gp text-xs" placeholder="Ex.: Entrega de kit completo de ferramentas">
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-[11px] font-bold text-slate-700">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="dupTermoChkSyncErp" checked class="rounded border-slate-300 text-violet-700">
+                        <span>Usar descrições mais recentes do ERP/Catálogo nos itens copiados</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="dupTermoChkAbaterPcm" checked class="rounded border-slate-300 text-violet-700">
+                        <span>Abater saldo do estoque PCM (<code class="font-mono">gp_ferramentas</code>) para cada novo termo</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="dupTermoChkAbrirA4" checked class="rounded border-slate-300 text-violet-700">
+                        <span>Abrir pré-visualização A4 pronta para impressão ao concluir (quando for 1 destino)</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- ETAPA 2: CONFIRMAÇÃO EXPLÍCITA -->
+            <div id="dupTermoStep2" class="hidden p-5 space-y-3.5 overflow-y-auto flex-1 text-xs">
+                <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1">
+                    <div class="text-[11px] font-black uppercase tracking-wider text-amber-800">Confirmação Final — Novo(s) Termo(s) Independente(s)</div>
+                    <p class="text-[11px] font-semibold leading-relaxed">
+                        Cada destinatário abaixo receberá um <strong>novo Termo zerado</strong> (novo nº sequencial, status <strong>Aguardando Assinatura</strong>, sem assinatura antiga) e todas as ferramentas já entrarão automaticamente na <strong>Caixa / Bolsa 3D</strong> dele.
+                    </p>
+                </div>
+                <div id="dupTermoResumoConfirmacao" class="space-y-2"></div>
+            </div>
+
+            <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-2">
+                <button type="button" id="btnDupTermoVoltar" onclick="voltarSelecaoDuplicarTermo()" class="hidden btn-gp bg-white hover:bg-slate-100 text-slate-700 border border-slate-300">← Voltar e Ajustar</button>
+                <span id="dupTermoFooterHint" class="text-[11px] font-semibold text-slate-500">Será gerado como um termo 100% novo, preservando o original intacto.</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="fecharModalGp('modalDuplicarTermoMaster')" class="btn-gp bg-slate-200 hover:bg-slate-300 text-slate-700">Cancelar</button>
+                    <button type="button" id="btnDupTermoRevisar" onclick="avancarConfirmacaoDuplicarTermo()" class="btn-gp bg-violet-700 hover:bg-violet-800 text-white">Revisar e Confirmar →</button>
+                    <button type="button" id="btnDupTermoExecutar" onclick="executarDuplicacaoTermoMaster()" class="hidden btn-gp bg-emerald-600 hover:bg-emerald-700 text-white">✓ Confirmar e Gerar Novo(s) Termo(s)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== MODAL: VISUALIZAR ANEXO ASSINADO ==================== -->
     <div id="modalAnexoAssinado" class="modal-backdrop-gp hidden">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
@@ -4804,10 +4885,19 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             }).join("");
         }
 
-        function gerarNumeroTermo() {
+        function gerarNumeroTermo(offset = 0) {
             const ano = new Date().getFullYear();
-            const seq = termos.length + 1;
-            return `TF-${ano}-${String(seq).padStart(4, "0")}`;
+            const prefix = `TF-${ano}-`;
+            let maxSeq = termos.length;
+            termos.forEach(t => {
+                const num = String(t.numero_termo || "").trim();
+                if (num.startsWith(prefix)) {
+                    const n = parseInt(num.slice(prefix.length), 10);
+                    if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
+                }
+            });
+            const seq = maxSeq + 1 + Math.max(0, Number(offset) || 0);
+            return `${prefix}${String(seq).padStart(4, "0")}`;
         }
 
         window.finalizarEntregaEGerarTermo = async () => {
@@ -6506,6 +6596,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                                     <button type="button" onclick="iniciarAnexoTermoAssinado('${escapeHtml(t.id)}')" class="btn-gp bg-amber-500 hover:bg-amber-600 text-white text-[11px]">Anexar Assinado (Concluir)</button>
                                 `}
                                 ${temAtivos ? `<button type="button" onclick="abrirModalDevolucao('${escapeHtml(t.id)}')" class="btn-gp bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px]">Baixa / Substituir</button>` : ""}
+                                ${isMasterAtivoGp() ? `<button type="button" onclick="abrirModalDuplicarTermoMaster('${escapeHtml(t.id)}')" class="btn-gp bg-violet-50 hover:bg-violet-100 text-violet-900 border border-violet-200 text-[11px]" title="Duplicar itens deste termo gerando um novo termo independente para outro(s) manutentor(es)">Duplicar (Master)</button>` : ""}
                                 ${isMasterAtivoGp() ? `<button type="button" onclick="excluirTermoMasterGp('${escapeHtml(t.id)}')" class="btn-gp bg-rose-600 hover:bg-rose-700 text-white text-[11px]">Excluir (Master)</button>` : ""}
                             </div>
                         </div>
@@ -6525,6 +6616,299 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     </article>
                 `;
             }).join("");
+        };
+
+        // ================= DUPLICAR TERMO COMO NOVO (ADMIN MASTER) =================
+        let termoOrigemDuplicar = null;
+        let destinosDuplicarIds = new Set();
+
+        window.abrirModalDuplicarTermoMaster = (termoId) => {
+            if (!isMasterAtivoGp()) {
+                showToast("Ação exclusiva do Admin Master.", "warn");
+                return;
+            }
+            const t = termos.find(x => x.id === termoId);
+            if (!t) return;
+            const itensAtivos = (t.itens || []).filter(i => Number(i.quantidade || 0) > 0);
+            if (!itensAtivos.length) {
+                showToast("Este termo não possui itens para duplicar.", "warn");
+                return;
+            }
+
+            termoOrigemDuplicar = t;
+            destinosDuplicarIds = new Set();
+
+            const tit = document.getElementById("dupTermoTituloModal");
+            if (tit) tit.textContent = `Duplicar ${t.numero_termo || t.id} (${itensAtivos.length} ${itensAtivos.length === 1 ? "item" : "itens"})`;
+
+            const origBox = document.getElementById("dupTermoOrigemBox");
+            if (origBox) {
+                const resumoItens = itensAtivos.slice(0, 6).map(i => `<span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-700">${escapeHtml(i.codigo)} • ${escapeHtml(i.titulo)} (${Number(i.quantidade || 1)} ${escapeHtml(i.unidade || "UN")})</span>`).join("");
+                const extras = itensAtivos.length > 6 ? `<span class="px-2 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-extrabold">+${itensAtivos.length - 6} mais</span>` : "";
+                origBox.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-extrabold uppercase text-slate-500">Modelo de Origem</span>
+                        <span class="font-mono text-[11px] font-black text-violet-800">${escapeHtml(t.numero_termo || t.id)} • ${escapeHtml(t.funcionario_nome || "-")}</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1">${resumoItens}${extras}</div>
+                `;
+            }
+
+            const respEl = document.getElementById("dupTermoRespNome");
+            if (respEl) respEl.value = usuarioLogado?.nome || t.entregue_por || "";
+            const cargoEl = document.getElementById("dupTermoRespCargo");
+            if (cargoEl) cargoEl.value = t.entregue_por_cargo || (usuarioLogado?.role ? usuarioLogado.role : "Responsável pela Entrega");
+            const obsEl = document.getElementById("dupTermoObs");
+            if (obsEl) obsEl.value = t.observacoes || lerPerfilPadraoTermo()?.observacoes_padrao || "";
+            const buscaEl = document.getElementById("dupTermoBuscaFunc");
+            if (buscaEl) buscaEl.value = "";
+
+            voltarSelecaoDuplicarTermo();
+            renderListaManutentoresDuplicar();
+            document.getElementById("modalDuplicarTermoMaster").classList.remove("hidden");
+            setTimeout(() => buscaEl?.focus(), 60);
+        };
+
+        window.renderListaManutentoresDuplicar = () => {
+            const box = document.getElementById("dupTermoListaFuncs");
+            const cnt = document.getElementById("dupTermoSelCount");
+            if (cnt) cnt.textContent = `${destinosDuplicarIds.size} selecionado(s)`;
+            if (!box) return;
+
+            const q = String(document.getElementById("dupTermoBuscaFunc")?.value || "").trim();
+            const lista = (funcionarios || [])
+                .filter(f => f && f.ativo !== false)
+                .filter(f => !q || matchTermosBusca(`${f.nome || ""} ${f.funcao || ""} ${f.role || ""} ${inferirEquipeFunc(f)}`, q))
+                .sort((a, b) => {
+                    const selA = destinosDuplicarIds.has(a.id) ? 0 : 1;
+                    const selB = destinosDuplicarIds.has(b.id) ? 0 : 1;
+                    if (selA !== selB) return selA - selB;
+                    return String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR");
+                });
+
+            if (!lista.length) {
+                box.innerHTML = `<div class="p-6 text-center text-xs font-bold text-slate-400">Nenhum manutentor encontrado.</div>`;
+                return;
+            }
+
+            box.innerHTML = lista.map(f => {
+                const eq = inferirEquipeFunc(f);
+                const recip = nomeRecipientePorEquipe(eq);
+                const marcado = destinosDuplicarIds.has(f.id);
+                const ehOrigem = termoOrigemDuplicar && termoOrigemDuplicar.funcionario_id === f.id;
+                const qtdPosse = getFerramentasAtivasPorManutentor(f.id).length;
+                return `
+                    <label class="flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer transition ${marcado ? "bg-violet-50/80" : "hover:bg-slate-50"}">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <input type="checkbox" ${marcado ? "checked" : ""} onchange="toggleDestinoDuplicarTermo('${escapeHtml(f.id)}')" class="rounded border-slate-300 text-violet-700 shrink-0">
+                            <div class="w-8 h-8 rounded-full bg-slate-900 text-white text-[10px] font-black flex items-center justify-center shrink-0">${escapeHtml(iniciaisNome(f.nome))}</div>
+                            <div class="min-w-0">
+                                <div class="text-xs font-black text-slate-900 truncate">
+                                    ${escapeHtml(f.nome)}
+                                    ${ehOrigem ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[9px] font-extrabold">Titular original</span>` : ""}
+                                </div>
+                                <div class="text-[10.5px] font-semibold text-slate-500 truncate">${escapeHtml(f.funcao || f.role || "Manutentor")} • ${escapeHtml(eq)} → <strong>${escapeHtml(recip)}</strong></div>
+                            </div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold shrink-0 ${qtdPosse > 0 ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-slate-100 text-slate-500"}">
+                            ${qtdPosse > 0 ? `${qtdPosse} na bolsa/caixa` : "Sem itens"}
+                        </span>
+                    </label>`;
+            }).join("");
+        };
+
+        window.toggleDestinoDuplicarTermo = (funcId) => {
+            if (destinosDuplicarIds.has(funcId)) destinosDuplicarIds.delete(funcId);
+            else destinosDuplicarIds.add(funcId);
+            renderListaManutentoresDuplicar();
+        };
+
+        window.voltarSelecaoDuplicarTermo = () => {
+            document.getElementById("dupTermoStep1")?.classList.remove("hidden");
+            document.getElementById("dupTermoStep2")?.classList.add("hidden");
+            document.getElementById("btnDupTermoVoltar")?.classList.add("hidden");
+            document.getElementById("btnDupTermoRevisar")?.classList.remove("hidden");
+            document.getElementById("btnDupTermoExecutar")?.classList.add("hidden");
+            document.getElementById("dupTermoFooterHint")?.classList.remove("hidden");
+        };
+
+        window.avancarConfirmacaoDuplicarTermo = () => {
+            if (!isMasterAtivoGp() || !termoOrigemDuplicar) return;
+            if (!destinosDuplicarIds.size) {
+                showToast("Selecione pelo menos 1 manutentor de destino.", "warn");
+                return;
+            }
+            const respNome = String(document.getElementById("dupTermoRespNome")?.value || "").trim();
+            if (!respNome) {
+                showToast("Informe o Responsável pela Entrega.", "warn");
+                return;
+            }
+
+            const destinos = Array.from(destinosDuplicarIds)
+                .map(id => funcionarios.find(f => f.id === id))
+                .filter(Boolean);
+            const itensQtd = (termoOrigemDuplicar.itens || []).filter(i => Number(i.quantidade || 0) > 0).length;
+            const abaterPcm = Boolean(document.getElementById("dupTermoChkAbaterPcm")?.checked);
+            const syncErp = Boolean(document.getElementById("dupTermoChkSyncErp")?.checked);
+
+            const resumoBox = document.getElementById("dupTermoResumoConfirmacao");
+            if (resumoBox) {
+                resumoBox.innerHTML = destinos.map((f, idx) => {
+                    const numNovo = gerarNumeroTermo(idx);
+                    const eq = inferirEquipeFunc(f);
+                    const recip = `${nomeRecipientePorEquipe(eq)} Individual`;
+                    return `
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-mono text-xs font-black text-violet-800">${escapeHtml(numNovo)}</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[9.5px] font-extrabold">Novo • Aguardando Assinatura</span>
+                                </div>
+                                <div class="text-xs font-black text-slate-900 mt-1">${escapeHtml(f.nome)}</div>
+                                <div class="text-[10.5px] font-semibold text-slate-500">${escapeHtml(f.funcao || f.role || "Manutentor")} • ${escapeHtml(recip)} (${escapeHtml(eq)})</div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="text-xs font-black text-emerald-700">${itensQtd} ferramenta(s)</div>
+                                <div class="text-[10px] font-semibold text-slate-500">Entregue por ${escapeHtml(respNome)}</div>
+                            </div>
+                        </div>`;
+                }).join("") + `
+                    <div class="p-2.5 rounded-xl bg-slate-100/80 border border-slate-200 text-[10.5px] font-semibold text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
+                        <span>• Descrições ERP: <strong>${syncErp ? "Atualizadas do catálogo" : "Copiadas do modelo"}</strong></span>
+                        <span>• Estoque PCM: <strong>${abaterPcm ? "Abater saldo automaticamente" : "Não alterar saldo"}</strong></span>
+                    </div>
+                `;
+            }
+
+            document.getElementById("dupTermoStep1")?.classList.add("hidden");
+            document.getElementById("dupTermoStep2")?.classList.remove("hidden");
+            document.getElementById("btnDupTermoVoltar")?.classList.remove("hidden");
+            document.getElementById("btnDupTermoRevisar")?.classList.add("hidden");
+            document.getElementById("btnDupTermoExecutar")?.classList.remove("hidden");
+            document.getElementById("dupTermoFooterHint")?.classList.add("hidden");
+        };
+
+        window.executarDuplicacaoTermoMaster = async () => {
+            if (!isMasterAtivoGp() || !termoOrigemDuplicar) return;
+            const destinos = Array.from(destinosDuplicarIds)
+                .map(id => funcionarios.find(f => f.id === id))
+                .filter(Boolean);
+            if (!destinos.length) return;
+
+            const btn = document.getElementById("btnDupTermoExecutar");
+            if (btn) { btn.disabled = true; btn.textContent = "Gerando..."; }
+
+            try {
+                const respNome = String(document.getElementById("dupTermoRespNome")?.value || "").trim() || usuarioLogado?.nome || "Admin Master";
+                const respCargo = String(document.getElementById("dupTermoRespCargo")?.value || "").trim() || "Responsável pela Entrega";
+                const obs = String(document.getElementById("dupTermoObs")?.value || "").trim();
+                const syncErp = Boolean(document.getElementById("dupTermoChkSyncErp")?.checked);
+                const abaterPcm = Boolean(document.getElementById("dupTermoChkAbaterPcm")?.checked);
+                const abrirA4 = Boolean(document.getElementById("dupTermoChkAbrirA4")?.checked);
+                const perfilGlobal = lerPerfilPadraoTermo();
+                const agora = new Date().toISOString();
+
+                const itensLimpos = (termoOrigemDuplicar.itens || [])
+                    .filter(i => Number(i.quantidade || 0) > 0)
+                    .map(it => {
+                        const cat = syncErp ? obterDescricaoAtualCatalogoGp(it.codigo) : null;
+                        return {
+                            codigo: String(it.codigo || "").trim(),
+                            titulo: cat?.titulo || String(it.titulo || "").trim(),
+                            unidade: cat?.unidade || String(it.unidade || "UN").trim().toUpperCase(),
+                            quantidade: Math.max(1, Number(it.quantidade || 1)),
+                            qtd_devolvida: 0,
+                            patrimonio: "",
+                            obs: "",
+                            ...(it.foto_b64 ? { foto_b64: it.foto_b64 } : {})
+                        };
+                    });
+
+                const criados = [];
+                for (let idx = 0; idx < destinos.length; idx++) {
+                    const func = destinos[idx];
+                    const eq = inferirEquipeFunc(func);
+                    const tipoRecipiente = `${nomeRecipientePorEquipe(eq)} Individual`;
+                    const numeroTermo = gerarNumeroTermo(idx);
+
+                    const novoPayload = {
+                        numero_termo: numeroTermo,
+                        titulo_relatorio: perfilGlobal.titulo_relatorio || termoOrigemDuplicar.titulo_relatorio || TITULO_PADRAO_TERMO,
+                        subtitulo_relatorio: perfilGlobal.subtitulo_relatorio || termoOrigemDuplicar.subtitulo_relatorio || SUBTITULO_PADRAO_TERMO,
+                        texto_declaracao: perfilGlobal.texto_declaracao || termoOrigemDuplicar.texto_declaracao || DECLARACAO_PADRAO_TERMO,
+                        exibir_emitido_em: perfilGlobal.exibir_emitido_em ?? true,
+                        exibir_dotacao: perfilGlobal.exibir_dotacao ?? true,
+                        exibir_horario: perfilGlobal.exibir_horario ?? true,
+                        exibir_col_caixa: perfilGlobal.exibir_col_caixa ?? true,
+                        exibir_logo: perfilGlobal.exibir_logo ?? true,
+                        cabecalho_img_data: perfilGlobal.cabecalho_img_data || termoOrigemDuplicar.cabecalho_img_data || "",
+                        cabecalho_img_pos: perfilGlobal.cabecalho_img_pos || termoOrigemDuplicar.cabecalho_img_pos || "acima",
+                        cabecalho_img_fit: normalizarFitCabecalhoTermo(perfilGlobal.cabecalho_img_fit || termoOrigemDuplicar.cabecalho_img_fit || "largura"),
+                        cabecalho_img_maxh: Number(perfilGlobal.cabecalho_img_maxh || termoOrigemDuplicar.cabecalho_img_maxh || 105),
+                        cabecalho_img_w: Number(perfilGlobal.cabecalho_img_w || termoOrigemDuplicar.cabecalho_img_w || 0),
+                        cabecalho_img_h: Number(perfilGlobal.cabecalho_img_h || termoOrigemDuplicar.cabecalho_img_h || 0),
+                        calibracao_a4: perfilGlobal.calibracao_a4 || "auto",
+                        tipo_recipiente: tipoRecipiente,
+                        funcionario_id: func.id,
+                        funcionario_nome: func.nome,
+                        funcionario_funcao: func.funcao || func.role || "Manutentor",
+                        funcionario_equipe: eq,
+                        funcionario_horario: func.horario || "",
+                        funcionario_matricula: func.matricula || "",
+                        itens: JSON.parse(JSON.stringify(itensLimpos)),
+                        status: "AGUARDANDO_ASSINATURA",
+                        observacoes: obs,
+                        entregue_por: respNome,
+                        entregue_por_cargo: respCargo,
+                        termo_assinado_b64: "",
+                        termo_assinado_nome: "",
+                        termo_assinado_em: "",
+                        termo_assinado_por: "",
+                        criado_em: agora,
+                        atualizado_em: agora
+                    };
+
+                    const docRef = await addDoc(colTermos, novoPayload);
+                    const novoObj = { id: docRef.id, ...novoPayload };
+                    criados.push(novoObj);
+
+                    if (abaterPcm) {
+                        for (const it of itensLimpos) {
+                            const fr = ferramentasByCod.get(limparCodigo(it.codigo)) || ferramentasByCod.get(it.codigo);
+                            if (fr && fr.id && fr.quantidade_pcm !== undefined && fr.quantidade_pcm !== null) {
+                                const novoSaldo = Math.max(0, Number(fr.quantidade_pcm || 0) - Number(it.quantidade || 1));
+                                try {
+                                    await updateDoc(doc(db, "gp_ferramentas", fr.id), {
+                                        quantidade_pcm: novoSaldo,
+                                        atualizado_em: agora
+                                    });
+                                    fr.quantidade_pcm = novoSaldo;
+                                } catch (_) {}
+                            }
+                        }
+                    }
+                }
+
+                fecharModalGp("modalDuplicarTermoMaster");
+                if (typeof renderTermos === "function") renderTermos();
+                if (typeof renderManutentores === "function") renderManutentores();
+
+                showToast(
+                    criados.length === 1
+                        ? `Novo termo ${criados[0].numero_termo} gerado para ${criados[0].funcionario_nome} e lançado na Bolsa/Caixa!`
+                        : `${criados.length} novos termos gerados e lançados nas Bolsas/Caixas dos manutentores!`,
+                    "success"
+                );
+
+                if (abrirA4 && criados.length === 1) {
+                    abrirPreviewTermoObj(criados[0]);
+                }
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao gerar novo(s) termo(s) na nuvem.", "error");
+            } finally {
+                if (btn) { btn.disabled = false; btn.textContent = "✓ Confirmar e Gerar Novo(s) Termo(s)"; }
+            }
         };
 
         window.iniciarAnexoTermoAssinado = (termoId) => {
