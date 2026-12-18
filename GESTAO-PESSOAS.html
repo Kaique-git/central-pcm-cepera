@@ -192,7 +192,22 @@
             margin-top: auto;
             padding-top: 14px;
         }
+        .no-print-termo-btn {
+            opacity: 0.35;
+            transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+        }
+        tr:hover .no-print-termo-btn,
+        .no-print-termo-btn:hover {
+            opacity: 1;
+        }
+        .no-print-termo-btn:hover {
+            color: #e11d48 !important;
+            background: #ffe4e6 !important;
+        }
         @media print {
+            .no-print-termo-btn {
+                display: none !important;
+            }
             body > *:not(#printAreaTermo) {
                 display: none !important;
             }
@@ -1055,7 +1070,7 @@
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                         <span>Ver Caixa / Bolsa 3D</span>
                     </button>
-                    <button type="button" id="btnAddItemDiretoTermo" onclick="abrirModalAdicionarItemTermo()" class="btn-gp bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200" title="Adicionar nova ferramenta diretamente neste termo e na caixa/bolsa do manutentor">
+                    <button type="button" id="btnAddItemDiretoTermo" onclick="abrirModalAdicionarItemTermo()" class="hidden btn-gp bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200" title="Exclusivo Admin Master: adicionar nova ferramenta diretamente neste termo e na caixa/bolsa do manutentor">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
                         <span>Adicionar Item</span>
                     </button>
@@ -1235,6 +1250,38 @@
             <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-2">
                 <span id="contadorCatalogoAddItemTermo" class="text-[11px] font-bold text-slate-500">Carregando catálogo...</span>
                 <button type="button" onclick="fecharModalGp('modalAdicionarItemTermo')" class="btn-gp bg-slate-900 hover:bg-slate-800 text-white">Concluir</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CONFIRMAR EXCLUSÃO DE ITEM DO TERMO (MASTER) ==================== -->
+    <div id="modalConfirmarExcluirItemTermo" class="modal-backdrop-gp hidden" style="z-index: 96;">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-rose-100 bg-rose-50/70 flex items-start justify-between gap-2">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-wider text-rose-700">Admin Master • Remover Item do Termo &amp; Bolsa</p>
+                    <h3 class="text-sm font-black text-slate-900 mt-0.5">Confirmar exclusão do item?</h3>
+                </div>
+                <button type="button" onclick="fecharModalGp('modalConfirmarExcluirItemTermo')" class="p-1 rounded-lg text-slate-400 hover:bg-rose-100 hover:text-rose-700">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-5 space-y-3 text-xs">
+                <div id="excItemTermoResumo" class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1"></div>
+                <p class="text-[11px] font-semibold text-slate-600 leading-relaxed">
+                    Este item será removido <strong>ao vivo do Termo A4 e da Caixa/Bolsa 3D</strong> do manutentor (ideal para corrigir inclusões feitas por engano).
+                </p>
+                <div id="excItemTermoAvisoAssinado" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 font-semibold leading-snug">
+                    <strong>Termo já assinado:</strong> ao remover este item, o status voltará para <strong>Aguardando Assinatura</strong> para revalidação.
+                </div>
+                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer text-[11px] font-bold text-slate-700">
+                    <input type="checkbox" id="chkEstornarPcmExcItem" checked class="rounded border-slate-300 text-violet-700">
+                    <span>Estornar quantidade de volta ao saldo PCM (<code class="font-mono">gp_ferramentas</code>)</span>
+                </label>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="fecharModalGp('modalConfirmarExcluirItemTermo')" class="btn-gp bg-slate-100 hover:bg-slate-200 text-slate-700">Cancelar</button>
+                    <button type="button" id="btnConfirmarExcItemTermo" onclick="confirmarExcluirItemDoTermo()" class="btn-gp bg-rose-600 hover:bg-rose-700 text-white">Sim, Excluir Item</button>
+                </div>
             </div>
         </div>
     </div>
@@ -5326,7 +5373,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             }
         }
 
-        function montarHtmlTermoA4(t, overrideNivel = "") {
+        function montarHtmlTermoA4(t, overrideNivel = "", modoImpressao = false) {
             const showEmitido = t.exibir_emitido_em !== false;
             const showDotacao = t.exibir_dotacao !== false;
             const showHorario = t.exibir_horario !== false;
@@ -5362,15 +5409,20 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 overrideNivel ? { ...t, calibracao_a4: overrideNivel } : t,
                 subsColetadas.length
             );
-            if (!overrideNivel) atualizarUiCalibracaoTermoA4(calib);
+            if (!overrideNivel && !modoImpressao) atualizarUiCalibracaoTermoA4(calib);
+
+            const podeRemoverItem = !modoImpressao && typeof isMasterAtivoGp === "function" && isMasterAtivoGp();
+            const btnRemHtml = (idx) => podeRemoverItem
+                ? `<button type="button" onclick="abrirModalConfirmarExcluirItemTermo(${idx})" class="no-print-termo-btn" title="Admin Master: excluir este item do termo e da bolsa" style="position:absolute; right:3px; top:50%; transform:translateY(-50%); width:18px; height:18px; border-radius:9999px; border:none; background:transparent; color:#94a3b8; font-size:12px; font-weight:900; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">×</button>`
+                : "";
 
             const itensRows = (t.itens || []).map((it, i) => `
                 <tr>
                     <td style="border:1px solid #cbd5e1; padding:${calib.cellPad}; text-align:center; font-weight:700;">${i + 1}</td>
                     <td style="border:1px solid #cbd5e1; padding:${calib.cellPad}; font-family:monospace; font-weight:800;">${escapeHtml(it.codigo)}</td>
                     <td style="border:1px solid #cbd5e1; padding:${calib.cellPad}; font-weight:700;">${escapeHtml(it.titulo)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:${calib.cellPad}; text-align:center; font-weight:800; white-space:nowrap;">${Number(it.quantidade || 1)} ${escapeHtml(it.unidade || "UN")}</td>
-                    ${showColCaixa ? `<td style="border:1px solid #cbd5e1; padding:${calib.cellPad};">${escapeHtml(it.patrimonio || "-")}</td>` : ""}
+                    <td style="border:1px solid #cbd5e1; padding:${calib.cellPad}; text-align:center; font-weight:800; white-space:nowrap; ${!showColCaixa && podeRemoverItem ? "position:relative; padding-right:22px;" : ""}">${Number(it.quantidade || 1)} ${escapeHtml(it.unidade || "UN")}${!showColCaixa ? btnRemHtml(i) : ""}</td>
+                    ${showColCaixa ? `<td style="border:1px solid #cbd5e1; padding:${calib.cellPad}; ${podeRemoverItem ? "position:relative; padding-right:22px;" : ""}">${escapeHtml(it.patrimonio || "-")}${btnRemHtml(i)}</td>` : ""}
                 </tr>
             `).join("");
 
@@ -5509,6 +5561,8 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             document.getElementById("modalTermoTitulo").textContent = `Termo ${t.numero_termo || t.id} — ${t.funcionario_nome}`;
             const btnCaixa = document.getElementById("btnVerCaixa3dNoTermo");
             if (btnCaixa) btnCaixa.classList.toggle("hidden", !t.funcionario_id);
+            const btnAddItem = document.getElementById("btnAddItemDiretoTermo");
+            if (btnAddItem) btnAddItem.classList.toggle("hidden", !isMasterAtivoGp());
 
             document.getElementById("chkTermoEmitidoEm").checked = termoAtualEditando.exibir_emitido_em !== false;
             document.getElementById("chkTermoDotacao").checked = termoAtualEditando.exibir_dotacao !== false;
@@ -5798,7 +5852,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             document.body.appendChild(probe);
 
             const modoPref = termoAtualEditando.calibracao_a4 || "auto";
-            let htmlFinal = montarHtmlTermoA4(termoAtualEditando);
+            let htmlFinal = montarHtmlTermoA4(termoAtualEditando, "", true);
             probe.innerHTML = htmlFinal;
             const sheetProbe = probe.querySelector(".termo-a4-sheet");
             if (sheetProbe) {
@@ -5814,7 +5868,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 const calibAtual = calcularCalibracaoTermoA4(termoAtualEditando);
                 const proximoNivel = calibAtual.nivel === "confortavel" ? "compacto" : (calibAtual.nivel === "compacto" ? "ultra" : "");
                 if (proximoNivel) {
-                    htmlFinal = montarHtmlTermoA4(termoAtualEditando, proximoNivel);
+                    htmlFinal = montarHtmlTermoA4(termoAtualEditando, proximoNivel, true);
                     probe.innerHTML = htmlFinal;
                     const s2 = probe.querySelector(".termo-a4-sheet");
                     if (s2) { s2.style.padding = "0"; s2.style.border = "none"; s2.style.maxWidth = "none"; s2.style.minHeight = "0"; }
@@ -5879,6 +5933,10 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
         }
 
         window.abrirModalAdicionarItemTermo = () => {
+            if (!isMasterAtivoGp()) {
+                showToast("Ação exclusiva do Admin Master.", "warn");
+                return;
+            }
             if (!termoAtualEditando) return;
             filtroOrigemAddItemTermo = "TODOS";
             const sub = document.getElementById("modalAddItemTermoSub");
@@ -5981,6 +6039,10 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
         };
 
         window.confirmarAdicionarItemAoTermo = async (codKey) => {
+            if (!isMasterAtivoGp()) {
+                showToast("Ação exclusiva do Admin Master.", "warn");
+                return;
+            }
             if (!termoAtualEditando) return;
             const cat = mapaCatalogoAddItemTermo.get(String(codKey));
             if (!cat) return;
@@ -6080,6 +6142,130 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             } catch (err) {
                 console.error(err);
                 showToast("Erro ao adicionar item ao termo na nuvem.", "error");
+            }
+        };
+
+        // ================= EXCLUIR ITEM DIRETO DO TERMO & BOLSA (ADMIN MASTER) =================
+        let idxItemTermoParaExcluir = -1;
+
+        window.abrirModalConfirmarExcluirItemTermo = (itemIdx) => {
+            if (!isMasterAtivoGp()) {
+                showToast("Ação exclusiva do Admin Master.", "warn");
+                return;
+            }
+            if (!termoAtualEditando || !Array.isArray(termoAtualEditando.itens)) return;
+            const it = termoAtualEditando.itens[Number(itemIdx)];
+            if (!it) return;
+            idxItemTermoParaExcluir = Number(itemIdx);
+
+            const resumo = document.getElementById("excItemTermoResumo");
+            if (resumo) {
+                resumo.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-mono text-[11px] font-black text-slate-700">Cód. ${escapeHtml(it.codigo || "-")}</span>
+                        <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-extrabold">${Number(it.quantidade || 1)} ${escapeHtml(it.unidade || "UN")}</span>
+                    </div>
+                    <div class="text-xs font-black text-slate-900">${escapeHtml(it.titulo || "Item")}</div>
+                    ${it.patrimonio && it.patrimonio !== "-" ? `<div class="text-[10.5px] text-slate-500 font-semibold">Nº Caixa / Obs: ${escapeHtml(it.patrimonio)}</div>` : ""}
+                `;
+            }
+            const aviso = document.getElementById("excItemTermoAvisoAssinado");
+            if (aviso) aviso.classList.toggle("hidden", termoAtualEditando.status !== "CONCLUIDO");
+            const chkEst = document.getElementById("chkEstornarPcmExcItem");
+            if (chkEst) chkEst.checked = true;
+            document.getElementById("modalConfirmarExcluirItemTermo").classList.remove("hidden");
+        };
+
+        window.confirmarExcluirItemDoTermo = async () => {
+            if (!isMasterAtivoGp()) {
+                showToast("Ação exclusiva do Admin Master.", "warn");
+                return;
+            }
+            if (!termoAtualEditando || !Array.isArray(termoAtualEditando.itens)) return;
+            if (idxItemTermoParaExcluir < 0 || idxItemTermoParaExcluir >= termoAtualEditando.itens.length) return;
+
+            const btn = document.getElementById("btnConfirmarExcItemTermo");
+            if (btn) btn.disabled = true;
+
+            try {
+                const itRemovido = termoAtualEditando.itens[idxItemTermoParaExcluir];
+                const qtdEstorno = Math.max(0, Number(itRemovido.quantidade || 1) - Number(itRemovido.qtd_devolvida || 0));
+                const estornarPcm = Boolean(document.getElementById("chkEstornarPcmExcItem")?.checked);
+                const agora = new Date().toISOString();
+                const estavaAssinado = termoAtualEditando.status === "CONCLUIDO";
+
+                const novosItens = termoAtualEditando.itens.filter((_, idx) => idx !== idxItemTermoParaExcluir);
+                const payload = {
+                    itens: novosItens,
+                    atualizado_em: agora
+                };
+
+                if (estavaAssinado) {
+                    const histAss = Array.isArray(termoAtualEditando.historico_assinaturas_anteriores)
+                        ? [...termoAtualEditando.historico_assinaturas_anteriores]
+                        : [];
+                    if (termoAtualEditando.assinado_em || termoAtualEditando.assinatura_anexo_url) {
+                        histAss.push({
+                            assinado_em: termoAtualEditando.assinado_em || "",
+                            assinatura_anexo_url: termoAtualEditando.assinatura_anexo_url || "",
+                            reaberto_em: agora,
+                            motivo: `Exclusão do item ${itRemovido.codigo} — ${itRemovido.titulo}`
+                        });
+                    }
+                    payload.status = "AGUARDANDO_ASSINATURA";
+                    payload.assinatura_pendente_motivo = `Item removido pelo Admin Master (${itRemovido.codigo} • ${itRemovido.titulo})`;
+                    payload.reaberto_para_assinatura_em = agora;
+                    payload.reaberto_por = usuarioLogado?.nome || "Admin Master";
+                    payload.historico_assinaturas_anteriores = histAss;
+                }
+
+                if (termoAtualEditando.id) {
+                    await updateDoc(doc(db, "gp_termos", termoAtualEditando.id), payload);
+                }
+
+                termoAtualEditando.itens = novosItens;
+                if (estavaAssinado) {
+                    termoAtualEditando.status = "AGUARDANDO_ASSINATURA";
+                    termoAtualEditando.historico_assinaturas_anteriores = payload.historico_assinaturas_anteriores;
+                }
+                const tMem = termos.find(x => x.id === termoAtualEditando.id);
+                if (tMem) {
+                    tMem.itens = JSON.parse(JSON.stringify(novosItens));
+                    if (estavaAssinado) tMem.status = "AGUARDANDO_ASSINATURA";
+                }
+
+                if (estornarPcm && qtdEstorno > 0 && itRemovido.codigo) {
+                    const fr = ferramentasByCod.get(limparCodigo(itRemovido.codigo)) || ferramentasByCod.get(String(itRemovido.codigo).trim());
+                    if (fr && fr.id && fr.quantidade_pcm !== undefined && fr.quantidade_pcm !== null) {
+                        const novoSaldo = Number(fr.quantidade_pcm || 0) + qtdEstorno;
+                        try {
+                            await updateDoc(doc(db, "gp_ferramentas", fr.id), {
+                                quantidade_pcm: novoSaldo,
+                                atualizado_em: agora
+                            });
+                            fr.quantidade_pcm = novoSaldo;
+                        } catch (_) {}
+                    }
+                }
+
+                idxItemTermoParaExcluir = -1;
+                fecharModalGp("modalConfirmarExcluirItemTermo");
+                atualizarBannerSyncDescricoesTermo(false);
+                atualizarPreviewTermoEmTempoReal();
+                if (typeof renderTermos === "function") renderTermos();
+                if (typeof renderManutentores === "function") renderManutentores();
+
+                showToast(
+                    estavaAssinado
+                        ? `"${itRemovido.titulo}" removido do Termo e da Bolsa! Status voltou para Aguardando Assinatura.`
+                        : `"${itRemovido.titulo}" removido do Termo e da Caixa/Bolsa!`,
+                    "success"
+                );
+            } catch (err) {
+                console.error(err);
+                showToast("Erro ao excluir item do termo na nuvem.", "error");
+            } finally {
+                if (btn) btn.disabled = false;
             }
         };
 
