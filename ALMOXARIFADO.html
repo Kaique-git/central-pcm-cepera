@@ -457,7 +457,14 @@
                                         <button type="button" onclick="document.getElementById('pedEmpresaTerceira').value='WJJ'" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 hover:bg-emerald-50">WJJ</button>
                                         <button type="button" onclick="document.getElementById('pedEmpresaTerceira').value='QUALIRON'" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 hover:bg-emerald-50">QUALIRON</button>
                                         <button type="button" onclick="document.getElementById('pedEmpresaTerceira').value='SERV CORT'" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 hover:bg-emerald-50">SERV CORT</button>
-                                        <button type="button" onclick="document.getElementById('pedEmpresaTerceira').value='FACILITADOR'" class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-600 hover:bg-emerald-50">FACILITADOR</button>
+                                    </div>
+                                </div>
+                                <div id="pedProducaoFuncaoWrap" hidden class="hidden space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-[10px] font-extrabold uppercase text-slate-500">Função na Produção</span>
+                                        <button type="button" id="btnPedFacilitadorChip" onclick="toggleFacilitadorProducaoPedido()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 transition">
+                                            <span>Facilitador</span>
+                                        </button>
                                     </div>
                                 </div>
                                 <div>
@@ -1410,6 +1417,10 @@
                             <option value="ERRO_MINMAX">Erros de Cadastro (Máx &lt; Mín)</option>
                             <option value="SOB_DEMANDA">Sob Demanda (Mín=0 e Máx=0)</option>
                         </select>
+                        <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200 cursor-pointer text-[11px] font-extrabold text-emerald-900 shrink-0" title="Mostrar apenas itens com Localização e Quantidades verificadas no Estoque">
+                            <input type="checkbox" id="mmFiltroVerificado" onchange="mmPaginaAtual=1; renderDashboardMinMax()" class="w-4 h-4 accent-emerald-600 rounded">
+                            <span>Apenas Verificados ✓</span>
+                        </label>
                     </div>
 
                     <div class="overflow-x-auto rounded-2xl border border-slate-200">
@@ -1881,6 +1892,7 @@
                             <option value="INTERNO">Funcionário Interno</option>
                             <option value="TERCEIRO">Terceiro / Prestador</option>
                             <option value="PRODUCAO">Produção</option>
+                            <option value="PRODUCAO_FACILITADOR">Produção — Facilitador</option>
                         </select>
                     </div>
                     <div>
@@ -2413,6 +2425,7 @@
                         <label class="text-[10px] font-extrabold uppercase text-slate-500 block mb-1">Urgência</label>
                         <select id="scNovaUrgencia" class="input-clean py-2 text-xs font-bold">
                             <option value="NORMAL">Normal (Reposição)</option>
+                            <option value="PROGRAMADA">Programada / Preventiva</option>
                             <option value="ALTA">Alta (Abaixo Mínimo)</option>
                             <option value="CRITICA">Crítica (Máquina Parada / Zerada)</option>
                         </select>
@@ -4443,6 +4456,20 @@
         }
 
         // ================= ABA 1: PEDIR PEÇAS & CARRINHO =================
+        let pedProducaoFacilitadorAtivo = false;
+        window.toggleFacilitadorProducaoPedido = (forcar) => {
+            pedProducaoFacilitadorAtivo = typeof forcar === "boolean" ? forcar : !pedProducaoFacilitadorAtivo;
+            const btn = document.getElementById("btnPedFacilitadorChip");
+            if (btn) {
+                btn.className = pedProducaoFacilitadorAtivo
+                    ? "inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-600 border border-emerald-700 text-[10px] font-extrabold text-white shadow-2xs transition"
+                    : "inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-700 hover:bg-emerald-50 hover:border-emerald-300 transition";
+                btn.innerHTML = pedProducaoFacilitadorAtivo
+                    ? `<span>✓ Facilitador</span>`
+                    : `<span>Facilitador</span>`;
+            }
+        };
+
         window.setTipoRetirantePedido = (tipo) => {
             tipoRetirantePedido = tipo;
             document.querySelectorAll(".btn-ret-tipo").forEach(btn => {
@@ -4453,11 +4480,18 @@
             });
             const empWrap = document.getElementById("pedEmpresaTerceiraWrap");
             const empInp = document.getElementById("pedEmpresaTerceira");
+            const prodWrap = document.getElementById("pedProducaoFuncaoWrap");
             const isTerc = tipo === "TERCEIRO";
+            const isProd = tipo === "PRODUCAO";
             if (empWrap) {
                 empWrap.classList.toggle("hidden", !isTerc);
                 empWrap.toggleAttribute("hidden", !isTerc);
             }
+            if (prodWrap) {
+                prodWrap.classList.toggle("hidden", !isProd);
+                prodWrap.toggleAttribute("hidden", !isProd);
+            }
+            if (!isProd && pedProducaoFacilitadorAtivo) window.toggleFacilitadorProducaoPedido(false);
             if (empInp) empInp.required = isTerc;
             const retInp = document.getElementById("pedRetiranteNome");
             if (retInp && tipo === "INTERNO" && !totemModeAtivo && !retInp.value) {
@@ -4901,7 +4935,9 @@
             const maquina = document.getElementById("pedMaquinaArvore")?.value || "";
             const conjunto = document.getElementById("pedConjuntoArvore")?.value || "";
             const retirante = (document.getElementById("pedRetiranteNome")?.value || "").trim();
-            const empresa = tipoRetirantePedido === "TERCEIRO" ? (document.getElementById("pedEmpresaTerceira")?.value || "").trim() : "";
+            const empresa = tipoRetirantePedido === "TERCEIRO"
+                ? (document.getElementById("pedEmpresaTerceira")?.value || "").trim()
+                : (tipoRetirantePedido === "PRODUCAO" && pedProducaoFacilitadorAtivo ? "FACILITADOR (Produção)" : "");
             const prioridade = document.getElementById("pedPrioridade")?.value || "NORMAL";
             const obs = (document.getElementById("pedObs")?.value || "").trim();
 
@@ -5621,7 +5657,9 @@
             const osNum = (document.getElementById("sdOsNumero").value || "").trim();
             const setor = document.getElementById("sdSetor").value || "";
             const maq = document.getElementById("sdMaquina").value || "";
-            const retTipo = document.getElementById("sdRetiranteTipo").value || "INTERNO";
+            const retTipoRaw = document.getElementById("sdRetiranteTipo").value || "INTERNO";
+            const isSdFac = retTipoRaw === "PRODUCAO_FACILITADOR";
+            const retTipo = isSdFac ? "PRODUCAO" : retTipoRaw;
             const retNome = (document.getElementById("sdRetiranteNome").value || "").trim();
             const just = (document.getElementById("sdJustificativaNeg").value || "").trim();
 
@@ -5671,6 +5709,7 @@
                     maquina: maq,
                     retirante_tipo: retTipo,
                     retirante_nome: retNome,
+                    ...(isSdFac ? { empresa_terceira: "FACILITADOR (Produção)" } : {}),
                     almoxarife_nome: usuarioLogado?.nome || "Almoxarife",
                     mes_key: getMesKey(dataMov),
                     data_mov: dataMov,
@@ -7221,7 +7260,20 @@
                 DEVOLUCAO: "DEVOLUÇÃO",
                 AJUSTE_INVENTARIO: "AJUSTE / INV."
             };
-            tbody.innerHTML = slice.map(m => `
+            tbody.innerHTML = slice.map(m => {
+                const obsMov = String(m.justificativa || m.observacao || "").trim();
+                const obsBadgeHtml = obsMov ? `
+                    <div class="relative inline-block group shrink-0">
+                        <button type="button" onclick="abrirObsMovimentacaoAlm('${escapeHtml(m.id)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${m.ocorrencia_saldo_negativo ? "bg-rose-100 text-rose-800 border-rose-300" : "bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200"} border text-[10px] font-extrabold transition" aria-label="Ver observação da movimentação">
+                            <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h6m-8 8l4-4h10a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            <span>Obs.</span>
+                        </button>
+                        <div class="hidden group-hover:block pointer-events-none absolute right-0 bottom-full mb-1.5 z-40 w-64 sm:w-72 p-3 rounded-2xl bg-slate-900 text-white text-[11px] font-medium shadow-xl border border-slate-700 leading-relaxed whitespace-normal text-left">
+                            <div class="text-[9.5px] font-extrabold uppercase tracking-wider text-amber-300 mb-1">Observação da Movimentação</div>
+                            <div>${escapeHtml(obsMov)}</div>
+                        </div>
+                    </div>` : "";
+                return `
                 <tr class="${m.ocorrencia_saldo_negativo ? "bg-rose-50/50" : "hover:bg-slate-50/70"}">
                     <td class="py-2 px-3 font-mono text-[11px] font-bold text-slate-600 whitespace-nowrap">${formatarDataHoraBr(m.data_mov || m.criado_em)}</td>
                     <td class="py-2 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${tCls[m.tipo] || "bg-slate-100"}">${escapeHtml(tLbl[m.tipo] || m.tipo)}</span></td>
@@ -7242,15 +7294,55 @@
                         ${m.empresa_terceira ? `<div class="text-[10px] font-extrabold text-indigo-700">${escapeHtml(m.empresa_terceira)}</div>` : ""}
                     </td>
                     <td class="py-2 px-3 text-[11px] font-medium text-slate-600">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <div>${escapeHtml(m.almoxarife_nome || "—")}</div>
-                                ${m.justificativa ? `<div class="text-[10px] font-bold ${m.ocorrencia_saldo_negativo ? "text-rose-700" : "text-slate-500"}">${escapeHtml(m.justificativa)}</div>` : ""}
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="truncate">${escapeHtml(m.almoxarife_nome || "—")}</div>
+                                ${obsMov ? `<div class="text-[10px] font-semibold ${m.ocorrencia_saldo_negativo ? "text-rose-700" : "text-slate-500"} truncate max-w-[180px]">${escapeHtml(obsMov)}</div>` : ""}
                             </div>
-                            ${(isAdminRole(usuarioLogado?.role) || isAdminMasterAtivo()) ? `<button type="button" onclick="excluirMovimentacaoAlm('${escapeHtml(m.id)}')" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold shrink-0" title="Excluir movimentação (com opção de estornar saldo)">Excluir</button>` : ""}
+                            <div class="inline-flex items-center gap-1 shrink-0">
+                                ${obsBadgeHtml}
+                                ${(isAdminRole(usuarioLogado?.role) || isAdminMasterAtivo()) ? `<button type="button" onclick="excluirMovimentacaoAlm('${escapeHtml(m.id)}')" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold shrink-0" title="Excluir movimentação (com opção de estornar saldo)">Excluir</button>` : ""}
+                            </div>
                         </div>
                     </td>
-                </tr>`).join("");
+                </tr>`;
+            }).join("");
+        };
+
+        window.abrirObsMovimentacaoAlm = (movId) => {
+            const m = movsList.find(x => x.id === movId);
+            if (!m) return;
+            const obsTxt = String(m.justificativa || m.observacao || "").trim();
+            if (!obsTxt) return;
+            let modal = document.getElementById("modalVerObsMovAlm");
+            if (!modal) {
+                modal = document.createElement("div");
+                modal.id = "modalVerObsMovAlm";
+                modal.className = "fixed inset-0 z-[95] bg-slate-900/60 flex items-center justify-center p-4";
+                modal.addEventListener("click", (ev) => { if (ev.target === modal) modal.remove(); });
+                document.body.appendChild(modal);
+            }
+            modal.innerHTML = `
+                <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-3 text-xs">
+                    <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Observação da Movimentação</span>
+                            <h3 class="text-sm font-black text-slate-900 mt-0.5">${escapeHtml(m.titulo || m.codigo || "Movimentação")}</h3>
+                        </div>
+                        <button type="button" onclick="document.getElementById('modalVerObsMovAlm')?.remove()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black">✕</button>
+                    </div>
+                    <div class="flex flex-wrap gap-2 text-[10.5px] font-bold text-slate-500">
+                        <span>Data: <strong class="text-slate-800 font-mono">${formatarDataHoraBr(m.data_mov || m.criado_em)}</strong></span>
+                        <span>•</span>
+                        <span>Resp.: <strong class="text-slate-800">${escapeHtml(m.retirante_nome || "—")}</strong></span>
+                        <span>•</span>
+                        <span>Almox.: <strong class="text-slate-800">${escapeHtml(m.almoxarife_nome || "—")}</strong></span>
+                    </div>
+                    <div class="p-3.5 rounded-2xl ${m.ocorrencia_saldo_negativo ? "bg-rose-50 border-rose-200 text-rose-900" : "bg-amber-50/70 border-amber-200 text-slate-800"} border text-xs font-semibold leading-relaxed whitespace-pre-wrap">${escapeHtml(obsTxt)}</div>
+                    <div class="flex justify-end pt-1">
+                        <button type="button" onclick="document.getElementById('modalVerObsMovAlm')?.remove()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold">Fechar</button>
+                    </div>
+                </div>`;
         };
 
         let movIdParaExcluir = "";
@@ -8501,7 +8593,14 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
             const urgBadge = {
                 CRITICA: "bg-rose-700 text-white",
                 ALTA: "bg-amber-500 text-white",
+                PROGRAMADA: "bg-indigo-100 text-indigo-800 border border-indigo-200",
                 NORMAL: "bg-slate-100 text-slate-700"
+            };
+            const urgLabel = {
+                CRITICA: "CRÍTICA",
+                ALTA: "ALTA",
+                PROGRAMADA: "PROGRAMADA / PREVENTIVA",
+                NORMAL: "NORMAL"
             };
 
             cont.innerHTML = filtradas.map(sc => {
@@ -8533,7 +8632,7 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-black font-mono ${sc.tipo_documento === "PC" ? "bg-indigo-900 text-white" : "bg-slate-900 text-white"}">${sc.tipo_documento === "PC" ? "P.C." : "S.C."} ${escapeHtml(sc.sc_sankhya || "S/N")}</span>
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${sb.cls}">${sb.lbl}</span>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${urgBadge[sc.urgencia || "NORMAL"] || urgBadge.NORMAL}">${escapeHtml(sc.urgencia || "NORMAL")}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${urgBadge[sc.urgencia || "NORMAL"] || urgBadge.NORMAL}">${escapeHtml(urgLabel[sc.urgencia || "NORMAL"] || sc.urgencia || "NORMAL")}</span>
                                 ${aberta ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold ${atras ? "bg-rose-100 text-rose-800 border border-rose-200" : (dias > 7 ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-600")}">${dias} dia(s) em aberto${atras ? " • ATRASADA" : ""}</span>` : ""}
                             </div>
                             <div class="font-black text-slate-900 text-sm">${escapeHtml(sc.titulo)}</div>
@@ -9032,12 +9131,14 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
 
             const q = normKey(document.getElementById("mmBuscaInput")?.value || "");
             const tipo = document.getElementById("mmFiltroTipo")?.value || "CRITICOS";
+            const soVerif = Boolean(document.getElementById("mmFiltroVerificado")?.checked);
 
             const filtrados = ativos.filter(it => {
                 const mn = Number(it.minimo || 0);
                 const mx = Number(it.maximo || 0);
                 const qtd = Number(it.qtd_atual || 0);
                 const sob = Boolean(it.sem_controle_minmax || (mn === 0 && mx === 0));
+                if (soVerif && !(Boolean(it.check_localizacao_ok) && Boolean(it.check_quantidades_ok))) return false;
                 if (tipo === "CONTROLADAS" && sob) return false;
                 if (tipo === "CRITICOS" && (sob || !(qtd <= 0 || (mn > 0 && qtd < mn)))) return false;
                 if (tipo === "EXCESSO" && (sob || !(mx > 0 && qtd > mx))) return false;
@@ -9074,10 +9175,27 @@ match /gp_termos/{document=**} { allow read, write: if true; }`;
                 const barCls = sit.codigo === "EXCESSO" ? "bg-amber-500" : ((sit.codigo === "FALTA" || sit.codigo === "ZERADO" || sit.codigo === "NEGATIVO") ? "bg-rose-600" : "bg-emerald-600");
                 const sugCompra = (!it.sem_controle_minmax && mx > 0 && qtd < mx) ? Math.max(0, mx - qtd - emSc) : (mn > 0 && qtd < mn ? Math.max(0, mn - qtd - emSc) : 0);
 
+                const locOk = Boolean(it.check_localizacao_ok);
+                const qtdOk = Boolean(it.check_quantidades_ok);
+                let seloVerifHtml = "";
+                if (locOk && qtdOk) {
+                    const tip = `100% Verificado no Estoque — Loc.: ${it.check_localizacao_por || "OK"}${it.check_localizacao_em ? ` (${formatarDataHoraBr(it.check_localizacao_em)})` : ""} | Qtd.: ${it.check_quantidades_por || "OK"}${it.check_quantidades_em ? ` (${formatarDataHoraBr(it.check_quantidades_em)})` : ""}`;
+                    seloVerifHtml = `<span title="${escapeHtml(tip)}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[9.5px] font-extrabold shrink-0 cursor-default"><svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" d="M5 13l4 4L19 7"/></svg><span>Verificado</span></span>`;
+                } else if (locOk || qtdOk) {
+                    const qual = locOk ? "Loc. ✓" : "Qtd. ✓";
+                    const tip = locOk
+                        ? `Parcialmente verificado — Localização conferida por ${it.check_localizacao_por || "OK"} | Quantidades ainda pendentes na aba Estoque`
+                        : `Parcialmente verificado — Quantidades conferidas por ${it.check_quantidades_por || "OK"} | Localização ainda pendente na aba Estoque`;
+                    seloVerifHtml = `<span title="${escapeHtml(tip)}" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[9.5px] font-extrabold shrink-0 cursor-default">${qual}</span>`;
+                }
+
                 return `
                 <tr class="hover:bg-slate-50/80">
                     <td class="py-2.5 px-3">
-                        <div class="font-extrabold text-slate-900">${escapeHtml(it.titulo)}</div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="font-extrabold text-slate-900">${escapeHtml(it.titulo)}</span>
+                            ${seloVerifHtml}
+                        </div>
                         <div class="text-[10px] font-mono font-bold text-slate-500">Cód: ${escapeHtml(it.codigo)} • ${escapeHtml(it.area || "")}</div>
                     </td>
                     <td class="py-2.5 px-3 min-w-[140px]">
