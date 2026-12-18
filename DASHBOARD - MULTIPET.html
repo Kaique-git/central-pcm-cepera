@@ -657,7 +657,7 @@
         </div>
     </div>
 
-    <!-- MODAL CONFIGURAR RELATÓRIO A4 (FILTRO DE MÊS + GRÁFICOS) -->
+    <!-- MODAL CONFIGURAR RELATÓRIO A4 (PERÍODOS + MATRIZ + GRÁFICOS) -->
     <div id="modalRelatorioA4Multipet" role="dialog" aria-modal="true" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200">
             <div class="p-5 sm:px-6 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
@@ -670,8 +670,15 @@
             <div class="p-5 sm:px-6 overflow-y-auto space-y-4 text-xs">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label for="mpRelatorioMes" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Filtrar por Mês</label>
-                        <select id="mpRelatorioMes" onchange="atualizarResumoModalRelatorioA4()" class="input-clean py-2 text-xs font-extrabold bg-white"></select>
+                        <label for="mpRelatorioPeriodo" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Período do Relatório</label>
+                        <select id="mpRelatorioPeriodo" onchange="atualizarVisibilidadePeriodoRelatorioA4()" class="input-clean py-2 text-xs font-extrabold bg-white">
+                            <option value="7D">Últimos 7 dias</option>
+                            <option value="15D">Últimos 15 dias</option>
+                            <option value="30D">Últimos 30 dias</option>
+                            <option value="MES" selected>Mês Específico</option>
+                            <option value="CUSTOM">Personalizado (De → Até)</option>
+                            <option value="TODOS">Todo o Histórico</option>
+                        </select>
                     </div>
                     <div>
                         <label for="mpRelatorioMaquina" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Linha / Equipamento</label>
@@ -684,8 +691,28 @@
                     </div>
                 </div>
 
+                <div id="mpRelatorioMesWrap">
+                    <label for="mpRelatorioMes" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Selecionar Mês</label>
+                    <select id="mpRelatorioMes" onchange="atualizarResumoModalRelatorioA4()" class="input-clean py-2 text-xs font-extrabold bg-white"></select>
+                </div>
+
+                <div id="mpRelatorioCustomWrap" class="hidden grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="mpRelatorioDataIni" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Data Inicial</label>
+                        <input type="date" id="mpRelatorioDataIni" onchange="atualizarResumoModalRelatorioA4()" class="input-clean py-2 text-xs font-extrabold bg-white">
+                    </div>
+                    <div>
+                        <label for="mpRelatorioDataFim" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Data Final</label>
+                        <input type="date" id="mpRelatorioDataFim" onchange="atualizarResumoModalRelatorioA4()" class="input-clean py-2 text-xs font-extrabold bg-white">
+                    </div>
+                </div>
+
                 <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Gráficos &amp; Seções no Relatório A4</div>
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Seções &amp; Gráficos no Relatório A4</div>
+                    <label class="flex items-center gap-2.5 cursor-pointer font-bold text-slate-800">
+                        <input type="checkbox" id="mpRelChkMatriz" checked class="w-4 h-4 accent-emerald-600 rounded">
+                        <span>Matriz de Análise Detalhada por Data (Produção &amp; % Eficiência)</span>
+                    </label>
                     <label class="flex items-center gap-2.5 cursor-pointer font-bold text-slate-700">
                         <input type="checkbox" id="mpRelChkGrafEff" checked class="w-4 h-4 accent-sky-600 rounded">
                         <span>Gráfico de Linha — Eficiência Diária (%)</span>
@@ -707,8 +734,8 @@
                 <div>
                     <label for="mpRelatorioOrientacao" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Orientação da Folha A4</label>
                     <select id="mpRelatorioOrientacao" class="input-clean py-2 text-xs font-extrabold bg-white">
+                        <option value="landscape" selected>A4 Paisagem (Horizontal — ideal p/ Matriz e gráficos)</option>
                         <option value="portrait">A4 Retrato (Vertical)</option>
-                        <option value="landscape">A4 Paisagem (Horizontal — ideal p/ gráficos largos)</option>
                     </select>
                 </div>
 
@@ -1572,15 +1599,74 @@
             return `${MP_MESES_PT[idx]}/${m[1]}`;
         }
 
+        function formatarDataBrCurtaMp(iso) {
+            const p = String(iso || '').split('-');
+            return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : String(iso || '-');
+        }
+
+        function subtrairDiasIsoMp(isoDate, dias) {
+            const d = new Date(`${isoDate}T12:00:00`);
+            if (isNaN(d.getTime())) return isoDate;
+            d.setDate(d.getDate() - dias);
+            return d.toISOString().slice(0, 10);
+        }
+
+        function obterDataMaisRecenteMp() {
+            let maxD = '';
+            rawDataCache.forEach(item => {
+                const dt = String(item.date || '');
+                if (/^\d{4}-\d{2}-\d{2}$/.test(dt) && dt > maxD) maxD = dt;
+            });
+            return maxD || new Date().toISOString().slice(0, 10);
+        }
+
+        window.atualizarVisibilidadePeriodoRelatorioA4 = function() {
+            const per = document.getElementById('mpRelatorioPeriodo')?.value || 'MES';
+            const mesWrap = document.getElementById('mpRelatorioMesWrap');
+            const customWrap = document.getElementById('mpRelatorioCustomWrap');
+            if (mesWrap) mesWrap.classList.toggle('hidden', per !== 'MES');
+            if (customWrap) customWrap.classList.toggle('hidden', per !== 'CUSTOM');
+            atualizarResumoModalRelatorioA4();
+        };
+
         function obterDadosFiltradosRelatorioA4() {
+            const periodo = document.getElementById('mpRelatorioPeriodo')?.value || 'MES';
             const mes = document.getElementById('mpRelatorioMes')?.value || '';
             const maq = document.getElementById('mpRelatorioMaquina')?.value || 'TODAS';
+            const dataIniInp = document.getElementById('mpRelatorioDataIni')?.value || '';
+            const dataFimInp = document.getElementById('mpRelatorioDataFim')?.value || '';
+
+            let dataIni = '';
+            let dataFim = '';
+            let periodoLabel = 'Todo o Histórico';
+
+            if (periodo === '7D' || periodo === '15D' || periodo === '30D') {
+                const nDias = periodo === '7D' ? 7 : (periodo === '15D' ? 15 : 30);
+                dataFim = obterDataMaisRecenteMp();
+                dataIni = subtrairDiasIsoMp(dataFim, nDias - 1);
+                periodoLabel = `Últimos ${nDias} dias (${formatarDataBrCurtaMp(dataIni)} a ${formatarDataBrCurtaMp(dataFim)})`;
+            } else if (periodo === 'MES') {
+                periodoLabel = formatarMesLabelMp(mes);
+            } else if (periodo === 'CUSTOM') {
+                dataIni = dataIniInp;
+                dataFim = dataFimInp;
+                if (dataIni && dataFim) periodoLabel = `${formatarDataBrCurtaMp(dataIni)} a ${formatarDataBrCurtaMp(dataFim)}`;
+                else if (dataIni) periodoLabel = `A partir de ${formatarDataBrCurtaMp(dataIni)}`;
+                else if (dataFim) periodoLabel = `Até ${formatarDataBrCurtaMp(dataFim)}`;
+                else periodoLabel = 'Período Personalizado';
+            }
+
             const filtrados = rawDataCache.filter(d => {
-                if (mes && !String(d.date || '').startsWith(mes)) return false;
+                const dt = String(d.date || '');
+                if (periodo === 'MES' && mes && !dt.startsWith(mes)) return false;
+                if ((periodo === '7D' || periodo === '15D' || periodo === '30D' || periodo === 'CUSTOM')) {
+                    if (dataIni && dt < dataIni) return false;
+                    if (dataFim && dt > dataFim) return false;
+                }
                 if (maq !== 'TODAS' && d.machine !== maq) return false;
                 return true;
             });
-            return { mes, maq, filtrados };
+            return { periodo, mes, maq, periodoLabel, filtrados };
         }
 
         function renderChartOffscreenPngMp(width, height, chartConfig) {
@@ -1621,14 +1707,14 @@
         }
 
         window.atualizarResumoModalRelatorioA4 = function() {
-            const { mes, maq, filtrados } = obterDadosFiltradosRelatorioA4();
+            const { periodoLabel, maq, filtrados } = obterDadosFiltradosRelatorioA4();
             const box = document.getElementById('mpRelatorioResumoLive');
             if (!box) return;
             const diasSet = new Set(filtrados.map(d => d.date).filter(Boolean));
             const totalFrascos = filtrados.reduce((s, d) => s + (Number(d.production) || 0), 0);
             box.innerHTML = `
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span>Período: <strong class="text-slate-900">${formatarMesLabelMp(mes)}</strong> • Linha: <strong class="text-slate-900">${maq === 'TODAS' ? 'Todas' : maq}</strong></span>
+                    <span>Período: <strong class="text-slate-900">${periodoLabel}</strong> • Linha: <strong class="text-slate-900">${maq === 'TODAS' ? 'Todas' : maq}</strong></span>
                     <span class="px-2 py-0.5 rounded-full bg-white border border-sky-200 text-[10px] font-extrabold text-sky-800">${filtrados.length} apont. • ${diasSet.size} dia(s)</span>
                 </div>
                 <div class="mt-1 text-slate-600">Produção filtrada: <strong class="text-indigo-700">${totalFrascos.toLocaleString('pt-BR')} frascos</strong></div>`;
@@ -1640,26 +1726,33 @@
                 const meses = [...new Set(rawDataCache.map(d => String(d.date || '').slice(0, 7)).filter(x => /^\d{4}-\d{2}$/.test(x)))].sort().reverse();
                 const mesHist = document.getElementById('filtroMesMultipet')?.value || '';
                 const mesPadrao = (mesHist && meses.includes(mesHist)) ? mesHist : (meses[0] || '');
-                selMes.innerHTML = `<option value="">Todos os Meses (Histórico Completo)</option>`
-                    + meses.map(m => `<option value="${m}" ${m === mesPadrao ? 'selected' : ''}>${formatarMesLabelMp(m)}</option>`).join('');
+                selMes.innerHTML = meses.map(m => `<option value="${m}" ${m === mesPadrao ? 'selected' : ''}>${formatarMesLabelMp(m)}</option>`).join('')
+                    || `<option value="">Sem meses cadastrados</option>`;
             }
+            const maxD = obterDataMaisRecenteMp();
+            const inpFim = document.getElementById('mpRelatorioDataFim');
+            const inpIni = document.getElementById('mpRelatorioDataIni');
+            if (inpFim && !inpFim.value) inpFim.value = maxD;
+            if (inpIni && !inpIni.value) inpIni.value = subtrairDiasIsoMp(maxD, 6);
+
             const selMaq = document.getElementById('mpRelatorioMaquina');
             if (selMaq && filtroMaquinaHistorico && filtroMaquinaHistorico !== 'TODAS') {
                 selMaq.value = filtroMaquinaHistorico;
             } else if (selMaq) {
                 selMaq.value = 'TODAS';
             }
-            atualizarResumoModalRelatorioA4();
+            atualizarVisibilidadePeriodoRelatorioA4();
             document.getElementById('modalRelatorioA4Multipet')?.classList.remove('hidden');
         };
 
         window.gerarEImprimirRelatorioA4Multipet = function() {
-            const { mes, maq, filtrados } = obterDadosFiltradosRelatorioA4();
+            const { periodoLabel, maq, filtrados } = obterDadosFiltradosRelatorioA4();
             if (!filtrados.length) {
-                showToast('Sem apontamentos para o mês/linha selecionados.', 'error');
+                showToast('Sem apontamentos para o período/linha selecionados.', 'error');
                 return;
             }
 
+            const incMatriz = Boolean(document.getElementById('mpRelChkMatriz')?.checked);
             const incEff = Boolean(document.getElementById('mpRelChkGrafEff')?.checked);
             const incProd = Boolean(document.getElementById('mpRelChkGrafProd')?.checked);
             const incPizza = Boolean(document.getElementById('mpRelChkGrafPizza')?.checked);
@@ -1703,6 +1796,62 @@
             const m2Eff = calcMedia(effData['Multipet 2/5']);
             const m3Eff = calcMedia(effData['Multipet 3']);
             const totalGeral = totals['Multipet 1'] + totals['Multipet 2/5'] + totals['Multipet 3'];
+
+            // Matriz de Análise Detalhada por Data (com quebra inteligente de colunas para nunca cortar no A4)
+            let matrizHtml = '';
+            if (incMatriz && sortedDates.length) {
+                const maxColsPorBloco = orientacao === 'landscape' ? 12 : 8;
+                const blocos = [];
+                for (let i = 0; i < sortedDates.length; i += maxColsPorBloco) {
+                    blocos.push(sortedDates.slice(i, i + maxColsPorBloco));
+                }
+                const blocosHtml = blocos.map((datasBloco, bIdx) => {
+                    const thDatas = datasBloco.map(dt => `<th style="text-align:center;">${formatDate(dt)}</th>`).join('');
+                    const trMaqs = maqsAtivas.map(cfg => {
+                        const tds = datasBloco.map(dt => {
+                            const p = aggregated[dt][cfg.id] || 0;
+                            const ef = (p / CAPACITIES[cfg.id]) * 100;
+                            const efTxt = `${ef.toFixed(1)}% ef.`;
+                            const pillCls = ef >= 80 ? 'pill-ok' : (ef >= 50 ? 'pill-warn' : 'pill-crit');
+                            return `<td style="text-align:center;vertical-align:middle;">
+                                <div class="mx-vol">${p.toLocaleString('pt-BR')}</div>
+                                <span class="mx-pill ${pillCls}">${efTxt}</span>
+                            </td>`;
+                        }).join('');
+                        return `<tr>
+                            <td class="mx-eq">
+                                <span class="mx-dot" style="background:${cfg.hex};"></span>
+                                <strong>${cfg.id}</strong>
+                            </td>
+                            ${tds}
+                        </tr>`;
+                    }).join('');
+                    return `
+                        <div class="matriz-bloco">
+                            ${blocos.length > 1 ? `<div class="mx-bloco-tag">Bloco ${bIdx + 1}/${blocos.length} (${formatDate(datasBloco[0])} a ${formatDate(datasBloco[datasBloco.length - 1])})</div>` : ''}
+                            <table class="mx-table">
+                                <thead><tr><th style="text-align:left;min-width:92px;">Equipamento</th>${thDatas}</tr></thead>
+                                <tbody>${trMaqs}</tbody>
+                            </table>
+                        </div>`;
+                }).join('');
+
+                matrizHtml = `
+                    <div class="matriz-section">
+                        <div class="matriz-head">
+                            <div>
+                                <h3>Matriz de Análise Detalhada por Data</h3>
+                                <div class="mx-sub">Produção diária acumulada e índice de eficiência por equipamento</div>
+                            </div>
+                            <div class="mx-legenda">
+                                <span><i style="background:#10b981;"></i> &ge;80% Ótimo</span>
+                                <span><i style="background:#f59e0b;"></i> 50–79% Atenção</span>
+                                <span><i style="background:#f43f5e;"></i> &lt;50% Crítico</span>
+                            </div>
+                        </div>
+                        ${blocosHtml}
+                    </div>`;
+            }
 
             // Gera imagens PNG em alta resolução dos gráficos selecionados
             const chartW = orientacao === 'landscape' ? 680 : 620;
@@ -1785,8 +1934,8 @@
 
             const graficosHtml = (imgEff || imgProd || imgPizza) ? `
                 <div class="charts-section">
-                    ${imgEff ? `<div class="chart-card"><h3>Eficiência Diária por Linha (%) — ${formatarMesLabelMp(mes)}</h3><img src="${imgEff}" alt="Gráfico Eficiência"></div>` : ''}
-                    ${imgProd ? `<div class="chart-card"><h3>Produção Diária Consolidada (Frascos) — ${formatarMesLabelMp(mes)}</h3><img src="${imgProd}" alt="Gráfico Produção"></div>` : ''}
+                    ${imgEff ? `<div class="chart-card"><h3>Eficiência Diária por Linha (%) — ${periodoLabel}</h3><img src="${imgEff}" alt="Gráfico Eficiência"></div>` : ''}
+                    ${imgProd ? `<div class="chart-card"><h3>Produção Diária Consolidada (Frascos) — ${periodoLabel}</h3><img src="${imgProd}" alt="Gráfico Produção"></div>` : ''}
                     ${imgPizza ? `<div class="chart-card chart-card-pizza"><h3>Participação na Produção por Linha</h3><img src="${imgPizza}" alt="Gráfico Participação" style="max-width:360px;margin:0 auto;"></div>` : ''}
                 </div>` : '';
 
@@ -1818,20 +1967,39 @@
                     </div>`;
             }
 
-            const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Relatório Multipets (${formatarMesLabelMp(mes)}) — PCM Cepêra</title>
+            const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Relatório Multipets (${periodoLabel}) — PCM Cepêra</title>
             <style>
                 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
                 * { box-sizing: border-box; }
                 body { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 11px; color: #0f172a; padding: 20px; background: #fff; }
-                .header { border-bottom: 3px solid #0284c7; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+                .header { border-bottom: 3px solid #0284c7; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
                 h1 { margin: 0; font-size: 18px; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; }
                 .sub-filtros { margin-top: 4px; font-size: 10.5px; font-weight: 700; color: #0369a1; }
-                .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+                .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
                 .kpi { border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 12px; background: #f8fafc; }
                 .kpi span { display: block; font-size: 9px; text-transform: uppercase; color: #64748b; font-weight: 700; }
                 .kpi strong { display: block; font-size: 15px; font-weight: 800; color: #0f172a; margin-top: 2px; }
                 .kpi small { font-size: 9.5px; font-weight: 700; color: #0369a1; }
-                .charts-section { display: grid; grid-template-columns: ${orientacao === 'landscape' ? 'repeat(2, 1fr)' : '1fr'}; gap: 12px; margin-bottom: 16px; }
+                .matriz-section { border: 1px solid #cbd5e1; border-radius: 12px; padding: 11px 12px; margin-bottom: 14px; background: #fff; }
+                .matriz-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+                .matriz-head h3 { margin: 0; font-size: 11.5px; font-weight: 800; text-transform: uppercase; color: #0f172a; }
+                .mx-sub { font-size: 9.5px; color: #64748b; font-weight: 600; margin-top: 1px; }
+                .mx-legenda { display: flex; gap: 10px; font-size: 9.5px; font-weight: 700; color: #334155; }
+                .mx-legenda span { display: inline-flex; align-items: center; gap: 4px; }
+                .mx-legenda i { display: inline-block; width: 8px; height: 8px; border-radius: 99px; }
+                .matriz-bloco { margin-top: 6px; break-inside: avoid; page-break-inside: avoid; }
+                .mx-bloco-tag { font-size: 9px; font-weight: 800; color: #475569; text-transform: uppercase; margin-bottom: 3px; }
+                .mx-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+                .mx-table th { background: #f1f5f9; padding: 5px 4px; font-size: 9px; font-weight: 800; color: #334155; border: 1px solid #e2e8f0; }
+                .mx-table td { padding: 5px 3px; border: 1px solid #e2e8f0; }
+                .mx-eq { text-align: left !important; padding-left: 7px !important; white-space: nowrap; font-size: 10px; color: #0f172a; }
+                .mx-dot { display: inline-block; width: 7px; height: 7px; border-radius: 99px; margin-right: 4px; vertical-align: middle; }
+                .mx-vol { font-size: 10px; font-weight: 800; color: #0f172a; line-height: 1.2; }
+                .mx-pill { display: inline-block; margin-top: 2px; padding: 1px 5px; border-radius: 99px; font-size: 8.5px; font-weight: 800; white-space: nowrap; }
+                .pill-ok { background: #dcfce7; color: #047857; border: 1px solid #86efac; }
+                .pill-warn { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+                .pill-crit { background: #ffe4e6; color: #be123c; border: 1px solid #fda4af; }
+                .charts-section { display: grid; grid-template-columns: ${orientacao === 'landscape' ? 'repeat(2, 1fr)' : '1fr'}; gap: 12px; margin-bottom: 14px; }
                 .chart-card { border: 1px solid #cbd5e1; border-radius: 12px; padding: 10px 12px; background: #ffffff; break-inside: avoid; page-break-inside: avoid; }
                 .chart-card-pizza { ${orientacao === 'landscape' ? 'grid-column: span 2;' : ''} text-align: center; }
                 .chart-card h3, .table-section h3 { margin: 0 0 8px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: #334155; letter-spacing: 0.03em; }
@@ -1849,7 +2017,7 @@
                     <div>
                         <img src="CEPERA_LOGO.png" alt="Cepêra" style="height:34px;width:auto;object-fit:contain;margin-bottom:5px;display:block;">
                         <h1>Relatório de Produção &amp; Eficiência — Multipets</h1>
-                        <div class="sub-filtros">Período: ${formatarMesLabelMp(mes)} • Linha: ${maq === 'TODAS' ? 'Todas as Multipets' : maq} • ${sortedDates.length} dia(s) apontados</div>
+                        <div class="sub-filtros">Período: ${periodoLabel} • Linha: ${maq === 'TODAS' ? 'Todas as Multipets' : maq} • ${sortedDates.length} dia(s) apontados</div>
                     </div>
                     <div style="text-align:right;font-size:10px;color:#64748b;"><strong>PCM Cepêra Alimentos</strong><br>Base Nominal: 20,1h/dia<br>Emitido em ${dataHora}</div>
                 </div>
@@ -1859,6 +2027,7 @@
                     <div class="kpi"><span>Multipet 3</span><strong>${totals['Multipet 3'].toLocaleString('pt-BR')} un</strong><small>Ef. média: ${m3Eff}%</small></div>
                     <div class="kpi" style="background:#eef2ff;border-color:#c7d2fe;"><span>Total Consolidado</span><strong style="color:#3730a3;">${totalGeral.toLocaleString('pt-BR')} un</strong><small>${filtrados.length} apontamentos</small></div>
                 </div>
+                ${matrizHtml}
                 ${graficosHtml}
                 ${tabelaHtml}
             </body></html>`;
