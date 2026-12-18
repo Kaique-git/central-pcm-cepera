@@ -171,9 +171,17 @@
             gap: 8px;
             max-width: 390px;
         }
-        /* Impressão limpa do Termo A4 */
+        /* Impressão limpa e auto-calibrada do Termo A4 */
         #printAreaTermo {
             display: none;
+        }
+        .termo-cabecalho-img {
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: crisp-edges;
+        }
+        .termo-bloco-final {
+            break-inside: avoid;
+            page-break-inside: avoid;
         }
         @media print {
             body > *:not(#printAreaTermo) {
@@ -188,9 +196,29 @@
                 margin: 0 !important;
                 width: 100% !important;
             }
+            #printAreaTermo .termo-a4-sheet {
+                padding: 0 !important;
+                border: none !important;
+                border-radius: 0 !important;
+                max-width: none !important;
+                width: 100% !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+            }
+            #printAreaTermo thead {
+                display: table-header-group;
+            }
+            #printAreaTermo tr {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            #printAreaTermo .termo-bloco-final {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
             @page {
                 size: A4 portrait;
-                margin: 14mm;
+                margin: 10mm;
             }
         }
     </style>
@@ -1044,8 +1072,24 @@
                     </div>
                     <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
                         <div class="flex items-center justify-between gap-2">
+                            <span class="text-[10px] font-extrabold uppercase text-slate-500">Auto-Calibração de Impressão A4</span>
+                            <span id="badgeCalibracaoTermoA4" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[9.5px] font-extrabold">Auto • 1 pág. A4</span>
+                        </div>
+                        <div class="grid grid-cols-4 rounded-lg border border-slate-300 overflow-hidden text-[10px] font-extrabold">
+                            <button type="button" id="btnCalibA4-auto" onclick="setModoCalibracaoTermoA4('auto')" class="px-1.5 py-1.5 bg-violet-700 text-white">Auto</button>
+                            <button type="button" id="btnCalibA4-confortavel" onclick="setModoCalibracaoTermoA4('confortavel')" class="px-1.5 py-1.5 bg-white text-slate-600 hover:bg-slate-100">Padrão</button>
+                            <button type="button" id="btnCalibA4-compacto" onclick="setModoCalibracaoTermoA4('compacto')" class="px-1.5 py-1.5 bg-white text-slate-600 hover:bg-slate-100">Compacto</button>
+                            <button type="button" id="btnCalibA4-ultra" onclick="setModoCalibracaoTermoA4('ultra')" class="px-1.5 py-1.5 bg-white text-slate-600 hover:bg-slate-100">Ultra</button>
+                        </div>
+                        <p id="hintCalibracaoTermoA4" class="text-[10px] font-semibold text-slate-500 leading-snug">Ajusta espaçamento e fonte conforme a quantidade de itens e protege assinaturas + rodapé contra cortes.</p>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
                             <span class="text-[10px] font-extrabold uppercase text-slate-500">Imagem de Cabeçalho (Anexo)</span>
-                            <button type="button" id="btnRemoverCabecalhoImgTermo" onclick="removerImagemCabecalhoTermo()" class="hidden text-[10px] font-extrabold text-rose-600 hover:underline">Remover</button>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="btnRecortarCabecalhoImgTermo" onclick="recortarBordasCabecalhoTermo()" class="hidden text-[10px] font-extrabold text-violet-700 hover:underline" title="Remove margens brancas sobrando ao redor do cabeçalho">Recortar Bordas</button>
+                                <button type="button" id="btnRemoverCabecalhoImgTermo" onclick="removerImagemCabecalhoTermo()" class="hidden text-[10px] font-extrabold text-rose-600 hover:underline">Remover</button>
+                            </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5">
                             <label class="flex-1 min-w-[100px] cursor-pointer px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold text-center border border-slate-300">
@@ -1056,12 +1100,21 @@
                                 <button type="button" id="btnPosImgAcima" onclick="setPosicaoImagemCabecalhoTermo('acima')" class="px-2 py-1.5 bg-violet-700 text-white">Acima</button>
                                 <button type="button" id="btnPosImgAbaixo" onclick="setPosicaoImagemCabecalhoTermo('abaixo')" class="px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100">Abaixo</button>
                             </div>
-                            <div class="flex rounded-lg border border-slate-300 overflow-hidden text-[10px] font-extrabold shrink-0">
-                                <button type="button" id="btnFitImgContain" onclick="setAjusteImagemCabecalhoTermo('contain')" class="px-2 py-1.5 bg-violet-700 text-white">Padrão</button>
-                                <button type="button" id="btnFitImgFill" onclick="setAjusteImagemCabecalhoTermo('fill')" class="px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100">Estender</button>
+                        </div>
+                        <div id="ctrlEnquadramentoCabecalhoTermo" class="hidden space-y-2 pt-1">
+                            <div class="grid grid-cols-3 rounded-lg border border-slate-300 overflow-hidden text-[10px] font-extrabold">
+                                <button type="button" id="btnFitImgLargura" onclick="setAjusteImagemCabecalhoTermo('largura')" class="px-1.5 py-1.5 bg-violet-700 text-white" title="Preenche 100% da largura mantendo a proporção original sem esticar">Largura 100%</button>
+                                <button type="button" id="btnFitImgContain" onclick="setAjusteImagemCabecalhoTermo('contain')" class="px-1.5 py-1.5 bg-white text-slate-600 hover:bg-slate-100" title="Centralizado com altura controlada e proporção original">Centralizado</button>
+                                <button type="button" id="btnFitImgCompacto" onclick="setAjusteImagemCabecalhoTermo('compacto')" class="px-1.5 py-1.5 bg-white text-slate-600 hover:bg-slate-100" title="80% da largura, economiza espaço vertical para listas longas">Compacto</button>
+                            </div>
+                            <div class="flex items-center gap-2 text-[10px] font-bold text-slate-600">
+                                <span class="shrink-0">Altura máx.:</span>
+                                <input type="range" id="rngCabecalhoImgMaxH" min="55" max="155" step="5" value="105" oninput="setAlturaMaxCabecalhoTermo(this.value)" class="flex-1 accent-violet-700">
+                                <span id="lblCabecalhoImgMaxH" class="font-mono font-extrabold text-slate-800 w-10 text-right">105px</span>
                             </div>
                         </div>
                         <img id="edTermoCabecalhoImgPreview" src="" alt="Prévia Cabeçalho" class="hidden max-h-14 w-full object-contain rounded-lg border border-slate-200 bg-slate-50 p-1">
+                        <div id="boxSugestaoCabecalhoTermo" class="hidden p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 text-[10.5px] space-y-1.5"></div>
                     </div>
                     <div>
                         <label for="edTermoTitulo" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Título do Documento</label>
@@ -4787,39 +4840,133 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 observacoes_padrao: document.getElementById("edTermoObs")?.value ?? "",
                 cabecalho_img_data: termoAtualEditando?.cabecalho_img_data || "",
                 cabecalho_img_pos: termoAtualEditando?.cabecalho_img_pos || "acima",
-                cabecalho_img_fit: termoAtualEditando?.cabecalho_img_fit || "contain"
+                cabecalho_img_fit: normalizarFitCabecalhoTermo(termoAtualEditando?.cabecalho_img_fit),
+                cabecalho_img_maxh: Number(termoAtualEditando?.cabecalho_img_maxh || 105),
+                cabecalho_img_w: Number(termoAtualEditando?.cabecalho_img_w || 0),
+                cabecalho_img_h: Number(termoAtualEditando?.cabecalho_img_h || 0),
+                calibracao_a4: termoAtualEditando?.calibracao_a4 || "auto"
             };
             try {
                 localStorage.setItem("cepera_termo_perfil_padrao_v1", JSON.stringify(perfil));
-                showToast("Perfil padrão do Termo salvo! Escritas, imagem e layout serão usados nos próximos termos.", "success");
+                showToast("Perfil padrão do Termo salvo! Escritas, cabeçalho e calibração A4 serão usados nos próximos termos.", "success");
             } catch (_) {
                 showToast("Não foi possível salvar no navegador (imagem muito grande?).", "error");
             }
         };
 
+        function normalizarFitCabecalhoTermo(fit) {
+            if (fit === "fill" || fit === "largura") return "largura";
+            if (fit === "compacto") return "compacto";
+            return "contain";
+        }
+
+        function atualizarSugestaoCabecalhoTermo() {
+            const box = document.getElementById("boxSugestaoCabecalhoTermo");
+            if (!box) return;
+            const t = termoAtualEditando;
+            if (!t || !t.cabecalho_img_data) {
+                box.classList.add("hidden");
+                box.innerHTML = "";
+                return;
+            }
+            const w = Number(t.cabecalho_img_w || 0);
+            const h = Number(t.cabecalho_img_h || 0);
+            const ratio = (w > 0 && h > 0) ? (w / h) : 0;
+            const fitAtual = normalizarFitCabecalhoTermo(t.cabecalho_img_fit);
+            const itensQtd = (t.itens || []).length;
+            const dicas = [];
+            let fitRecomendado = fitAtual;
+            let maxHRecomendado = Number(t.cabecalho_img_maxh || 105);
+            let sugerirOcultarLogo = false;
+
+            if (ratio >= 3.0) {
+                if (fitAtual !== "largura") {
+                    fitRecomendado = "largura";
+                    dicas.push("Cabeçalho largo tipo formulário (ex.: FO-350): use <strong>Largura 100%</strong> para manter proporção real sem esticar.");
+                }
+                if (t.exibir_logo !== false) {
+                    sugerirOcultarLogo = true;
+                    dicas.push("O anexo já parece conter logo institucional — ocultar a <strong>Logo Cepêra</strong> evita duplicidade e libera espaço.");
+                }
+                if (itensQtd >= 14 && maxHRecomendado > 95) {
+                    maxHRecomendado = 88;
+                    dicas.push(`Com ${itensQtd} itens, reduzir a altura máxima para <strong>88px</strong> ajuda tudo a caber em 1 folha A4.`);
+                }
+            } else if (ratio > 0 && ratio < 2.2) {
+                if (fitAtual === "largura") {
+                    fitRecomendado = "compacto";
+                    maxHRecomendado = Math.min(maxHRecomendado, 85);
+                    dicas.push("Imagem alta/quadrada: use <strong>Compacto</strong> ou <strong>Centralizado</strong> para não ocupar metade da folha A4.");
+                }
+            }
+            if (w > 0 && w < 900) {
+                dicas.push(`Resolução original baixa (<strong>${w}×${h}px</strong>): evite ampliar demais ou anexe um print/PNG mais nítido para impressão perfeita.`);
+            }
+
+            if (!dicas.length) {
+                box.className = "p-2 rounded-xl bg-emerald-50/90 border border-emerald-200 text-[10px] text-emerald-900 font-semibold flex items-center justify-between gap-2";
+                box.innerHTML = `<span>✓ Enquadramento equilibrado${w && h ? ` (${w}×${h}px • proporção preservada)` : ""}.</span>`;
+                return;
+            }
+
+            const precisaAcao = (fitRecomendado !== fitAtual) || (maxHRecomendado !== Number(t.cabecalho_img_maxh || 105)) || sugerirOcultarLogo;
+            box.className = "p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 text-[10.5px] text-amber-950 space-y-1.5";
+            box.innerHTML = `
+                <div class="font-extrabold text-[10px] uppercase tracking-wider text-amber-800">Sugestão de Enquadramento</div>
+                <ul class="list-disc pl-4 space-y-0.5 text-[10px] leading-snug">${dicas.map(d => `<li>${d}</li>`).join("")}</ul>
+                ${precisaAcao ? `<button type="button" onclick="aplicarAjusteIdealCabecalhoTermo('${fitRecomendado}', ${maxHRecomendado}, ${sugerirOcultarLogo ? "true" : "false"})" class="w-full py-1.5 px-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-extrabold transition">Aplicar Ajuste Ideal</button>` : ""}
+            `;
+        }
+
+        window.aplicarAjusteIdealCabecalhoTermo = (fit, maxH, ocultarLogo) => {
+            if (!termoAtualEditando) return;
+            termoAtualEditando.cabecalho_img_fit = normalizarFitCabecalhoTermo(fit);
+            termoAtualEditando.cabecalho_img_maxh = Number(maxH || 95);
+            if (ocultarLogo) {
+                termoAtualEditando.exibir_logo = false;
+                const chkLogo = document.getElementById("chkTermoLogo");
+                if (chkLogo) chkLogo.checked = false;
+            }
+            atualizarUiImagemCabecalhoTermo();
+            atualizarPreviewTermoEmTempoReal();
+            showToast("Enquadramento ideal aplicado ao cabeçalho!", "success");
+        };
+
         function atualizarUiImagemCabecalhoTermo() {
             const imgData = termoAtualEditando?.cabecalho_img_data || "";
             const pos = termoAtualEditando?.cabecalho_img_pos || "acima";
-            const fit = termoAtualEditando?.cabecalho_img_fit || "contain";
+            const fit = normalizarFitCabecalhoTermo(termoAtualEditando?.cabecalho_img_fit);
+            const maxH = Number(termoAtualEditando?.cabecalho_img_maxh || 105);
             const prev = document.getElementById("edTermoCabecalhoImgPreview");
             const btnRem = document.getElementById("btnRemoverCabecalhoImgTermo");
+            const btnCrop = document.getElementById("btnRecortarCabecalhoImgTermo");
+            const ctrlBox = document.getElementById("ctrlEnquadramentoCabecalhoTermo");
             const btnAcima = document.getElementById("btnPosImgAcima");
             const btnAbaixo = document.getElementById("btnPosImgAbaixo");
+            const btnLarg = document.getElementById("btnFitImgLargura");
             const btnContain = document.getElementById("btnFitImgContain");
-            const btnFill = document.getElementById("btnFitImgFill");
+            const btnComp = document.getElementById("btnFitImgCompacto");
+            const rngH = document.getElementById("rngCabecalhoImgMaxH");
+            const lblH = document.getElementById("lblCabecalhoImgMaxH");
             if (prev) {
                 prev.src = imgData || "";
                 prev.classList.toggle("hidden", !imgData);
             }
             if (btnRem) btnRem.classList.toggle("hidden", !imgData);
+            if (btnCrop) btnCrop.classList.toggle("hidden", !imgData);
+            if (ctrlBox) ctrlBox.classList.toggle("hidden", !imgData);
             if (btnAcima && btnAbaixo) {
                 btnAcima.className = pos === "acima" ? "px-2 py-1.5 bg-violet-700 text-white" : "px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
                 btnAbaixo.className = pos === "abaixo" ? "px-2 py-1.5 bg-violet-700 text-white" : "px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
             }
-            if (btnContain && btnFill) {
-                btnContain.className = fit === "contain" ? "px-2 py-1.5 bg-violet-700 text-white" : "px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
-                btnFill.className = fit === "fill" ? "px-2 py-1.5 bg-violet-700 text-white" : "px-2 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
+            if (btnLarg && btnContain && btnComp) {
+                btnLarg.className = fit === "largura" ? "px-1.5 py-1.5 bg-violet-700 text-white" : "px-1.5 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
+                btnContain.className = fit === "contain" ? "px-1.5 py-1.5 bg-violet-700 text-white" : "px-1.5 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
+                btnComp.className = fit === "compacto" ? "px-1.5 py-1.5 bg-violet-700 text-white" : "px-1.5 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
             }
+            if (rngH) rngH.value = String(maxH);
+            if (lblH) lblH.textContent = `${maxH}px`;
+            atualizarSugestaoCabecalhoTermo();
         }
 
         window.carregarImagemCabecalhoTermo = (e) => {
@@ -4829,15 +4976,22 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             reader.onload = (ev) => {
                 const img = new Image();
                 img.onload = () => {
-                    const maxW = 1000;
+                    const maxW = 2200;
                     const scale = img.width > maxW ? maxW / img.width : 1;
                     const canvas = document.createElement("canvas");
                     canvas.width = Math.round(img.width * scale);
                     canvas.height = Math.round(img.height * scale);
                     const ctx = canvas.getContext("2d");
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = "high";
                     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    termoAtualEditando.cabecalho_img_data = canvas.toDataURL("image/png", 0.9);
+                    termoAtualEditando.cabecalho_img_data = canvas.toDataURL("image/png");
+                    termoAtualEditando.cabecalho_img_w = canvas.width;
+                    termoAtualEditando.cabecalho_img_h = canvas.height;
                     if (!termoAtualEditando.cabecalho_img_pos) termoAtualEditando.cabecalho_img_pos = "acima";
+                    const ratio = canvas.width / Math.max(1, canvas.height);
+                    termoAtualEditando.cabecalho_img_fit = ratio >= 3.0 ? "largura" : "contain";
+                    termoAtualEditando.cabecalho_img_maxh = ratio >= 3.0 ? 105 : 95;
                     atualizarUiImagemCabecalhoTermo();
                     atualizarPreviewTermoEmTempoReal();
                 };
@@ -4847,9 +5001,61 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             e.target.value = "";
         };
 
+        window.recortarBordasCabecalhoTermo = () => {
+            if (!termoAtualEditando?.cabecalho_img_data) return;
+            const img = new Image();
+            img.onload = () => {
+                const c = document.createElement("canvas");
+                c.width = img.width;
+                c.height = img.height;
+                const ctx = c.getContext("2d");
+                ctx.drawImage(img, 0, 0);
+                const { data, width, height } = ctx.getImageData(0, 0, c.width, c.height);
+                let top = height, left = width, right = 0, bottom = 0;
+                for (let y = 0; y < height; y++) {
+                    for (let x = 0; x < width; x++) {
+                        const idx = (y * width + x) * 4;
+                        const a = data[idx + 3];
+                        const isWhite = data[idx] > 246 && data[idx + 1] > 246 && data[idx + 2] > 246;
+                        if (a > 15 && !isWhite) {
+                            if (x < left) left = x;
+                            if (x > right) right = x;
+                            if (y < top) top = y;
+                            if (y > bottom) bottom = y;
+                        }
+                    }
+                }
+                if (right <= left || bottom <= top) {
+                    showToast("Nenhuma borda branca detectada para recortar.", "warn");
+                    return;
+                }
+                const pad = 4;
+                const sx = Math.max(0, left - pad);
+                const sy = Math.max(0, top - pad);
+                const sw = Math.min(width - sx, (right - left + 1) + pad * 2);
+                const sh = Math.min(height - sy, (bottom - top + 1) + pad * 2);
+                const out = document.createElement("canvas");
+                out.width = sw;
+                out.height = sh;
+                const octx = out.getContext("2d");
+                octx.imageSmoothingEnabled = true;
+                octx.imageSmoothingQuality = "high";
+                octx.drawImage(c, sx, sy, sw, sh, 0, 0, sw, sh);
+                termoAtualEditando.cabecalho_img_data = out.toDataURL("image/png");
+                termoAtualEditando.cabecalho_img_w = sw;
+                termoAtualEditando.cabecalho_img_h = sh;
+                atualizarUiImagemCabecalhoTermo();
+                atualizarPreviewTermoEmTempoReal();
+                showToast("Bordas brancas recortadas com nitidez preservada!", "success");
+            };
+            img.src = termoAtualEditando.cabecalho_img_data;
+        };
+
         window.removerImagemCabecalhoTermo = () => {
             if (!termoAtualEditando) return;
             termoAtualEditando.cabecalho_img_data = "";
+            termoAtualEditando.cabecalho_img_w = 0;
+            termoAtualEditando.cabecalho_img_h = 0;
             atualizarUiImagemCabecalhoTermo();
             atualizarPreviewTermoEmTempoReal();
         };
@@ -4863,28 +5069,194 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
 
         window.setAjusteImagemCabecalhoTermo = (fit) => {
             if (!termoAtualEditando) return;
-            termoAtualEditando.cabecalho_img_fit = fit === "fill" ? "fill" : "contain";
+            termoAtualEditando.cabecalho_img_fit = normalizarFitCabecalhoTermo(fit);
             atualizarUiImagemCabecalhoTermo();
             atualizarPreviewTermoEmTempoReal();
         };
 
-        function montarHtmlTermoA4(t) {
+        window.setAlturaMaxCabecalhoTermo = (val) => {
+            if (!termoAtualEditando) return;
+            const n = Math.max(55, Math.min(155, Number(val) || 105));
+            termoAtualEditando.cabecalho_img_maxh = n;
+            const lbl = document.getElementById("lblCabecalhoImgMaxH");
+            if (lbl) lbl.textContent = `${n}px`;
+            atualizarSugestaoCabecalhoTermo();
+            atualizarPreviewTermoEmTempoReal();
+        };
+
+        window.setModoCalibracaoTermoA4 = (modo) => {
+            if (!termoAtualEditando) return;
+            termoAtualEditando.calibracao_a4 = ["auto", "confortavel", "compacto", "ultra"].includes(modo) ? modo : "auto";
+            atualizarPreviewTermoEmTempoReal();
+        };
+
+        function calcularCalibracaoTermoA4(t, subsCount = 0) {
+            const itensCount = (t.itens || []).length;
+            const temImg = Boolean(t.cabecalho_img_data);
+            const temObs = Boolean((t.observacoes || "").trim());
+            const declLen = String(t.texto_declaracao || DECLARACAO_PADRAO_TERMO).length;
+            const peso = itensCount
+                + (subsCount > 0 ? (subsCount * 1.15 + 3) : 0)
+                + (temImg ? 2.5 : 0)
+                + (temObs ? 1.5 : 0)
+                + (declLen > 450 ? 2 : 0);
+
+            const modoPref = t.calibracao_a4 || "auto";
+            let nivel = modoPref;
+            let paginasEstimadas = 1;
+            let ehMultipagina = false;
+
+            if (modoPref === "auto") {
+                if (peso <= 14) {
+                    nivel = "confortavel";
+                    paginasEstimadas = 1;
+                } else if (peso <= 23) {
+                    nivel = "compacto";
+                    paginasEstimadas = 1;
+                } else if (peso <= 31) {
+                    nivel = "ultra";
+                    paginasEstimadas = 1;
+                } else {
+                    nivel = "compacto";
+                    ehMultipagina = true;
+                    paginasEstimadas = Math.max(2, Math.ceil(peso / 26));
+                }
+            } else {
+                const cap = nivel === "confortavel" ? 15 : (nivel === "compacto" ? 24 : 32);
+                paginasEstimadas = Math.max(1, Math.ceil(peso / cap));
+                ehMultipagina = paginasEstimadas > 1;
+            }
+
+            const perfis = {
+                confortavel: {
+                    label: "Padrão",
+                    sheetPad: "24px 28px",
+                    imgMb: "10px",
+                    headerPb: "11px",
+                    headerMb: "12px",
+                    titleFs: "13px",
+                    subFs: "10.5px",
+                    infoPad: "10px 12px",
+                    infoGap: "6px 14px",
+                    infoFs: "11.5px",
+                    infoMb: "12px",
+                    declFs: "11px",
+                    declLh: "1.48",
+                    declMb: "12px",
+                    tblFs: "11px",
+                    cellPad: "6px 7px",
+                    tblMb: "12px",
+                    obsPad: "7px 10px",
+                    obsMb: "14px",
+                    sigMt: "32px",
+                    sigGap: "32px",
+                    sigFs: "11px",
+                    sigSubFs: "9.5px",
+                    footerMt: "16px",
+                    footerPt: "7px",
+                    footerFs: "9.5px",
+                    imgMaxScale: 1
+                },
+                compacto: {
+                    label: "Compacto",
+                    sheetPad: "18px 22px",
+                    imgMb: "7px",
+                    headerPb: "8px",
+                    headerMb: "9px",
+                    titleFs: "12px",
+                    subFs: "10px",
+                    infoPad: "7px 10px",
+                    infoGap: "4px 12px",
+                    infoFs: "10.5px",
+                    infoMb: "9px",
+                    declFs: "10px",
+                    declLh: "1.38",
+                    declMb: "9px",
+                    tblFs: "10px",
+                    cellPad: "4px 6px",
+                    tblMb: "9px",
+                    obsPad: "6px 9px",
+                    obsMb: "10px",
+                    sigMt: "22px",
+                    sigGap: "28px",
+                    sigFs: "10.5px",
+                    sigSubFs: "9px",
+                    footerMt: "11px",
+                    footerPt: "6px",
+                    footerFs: "9px",
+                    imgMaxScale: 0.88
+                },
+                ultra: {
+                    label: "Ultra-Compacto",
+                    sheetPad: "14px 18px",
+                    imgMb: "5px",
+                    headerPb: "6px",
+                    headerMb: "7px",
+                    titleFs: "11px",
+                    subFs: "9.5px",
+                    infoPad: "5px 9px",
+                    infoGap: "3px 10px",
+                    infoFs: "9.8px",
+                    infoMb: "7px",
+                    declFs: "9.2px",
+                    declLh: "1.32",
+                    declMb: "7px",
+                    tblFs: "9.2px",
+                    cellPad: "2.8px 5px",
+                    tblMb: "7px",
+                    obsPad: "5px 8px",
+                    obsMb: "8px",
+                    sigMt: "16px",
+                    sigGap: "24px",
+                    sigFs: "9.8px",
+                    sigSubFs: "8.5px",
+                    footerMt: "8px",
+                    footerPt: "5px",
+                    footerFs: "8.5px",
+                    imgMaxScale: 0.75
+                }
+            };
+            return {
+                ...perfis[nivel],
+                modoPref,
+                nivel,
+                paginasEstimadas,
+                ehMultipagina,
+                itensCount
+            };
+        }
+
+        function atualizarUiCalibracaoTermoA4(calib) {
+            const badge = document.getElementById("badgeCalibracaoTermoA4");
+            const hint = document.getElementById("hintCalibracaoTermoA4");
+            ["auto", "confortavel", "compacto", "ultra"].forEach(m => {
+                const btn = document.getElementById(`btnCalibA4-${m}`);
+                if (!btn) return;
+                btn.className = calib.modoPref === m
+                    ? "px-1.5 py-1.5 bg-violet-700 text-white"
+                    : "px-1.5 py-1.5 bg-white text-slate-600 hover:bg-slate-100";
+            });
+            if (badge) {
+                const prefTxt = calib.modoPref === "auto" ? `Auto (${calib.label})` : calib.label;
+                badge.textContent = `${prefTxt} • ${calib.ehMultipagina ? `~${calib.paginasEstimadas} págs.` : "1 pág. A4"}`;
+                badge.className = calib.ehMultipagina
+                    ? "px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200 text-[9.5px] font-extrabold"
+                    : "px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[9.5px] font-extrabold";
+            }
+            if (hint) {
+                hint.textContent = calib.ehMultipagina
+                    ? `${calib.itensCount} itens — paginação automática com cabeçalho da tabela repetido e bloco de assinaturas + rodapé protegidos contra corte.`
+                    : `${calib.itensCount} item(ns) calibrado(s) para caber com folga em 1 folha A4 sem vazar assinatura ou rodapé.`;
+            }
+        }
+
+        function montarHtmlTermoA4(t, overrideNivel = "") {
             const showEmitido = t.exibir_emitido_em !== false;
             const showDotacao = t.exibir_dotacao !== false;
             const showHorario = t.exibir_horario !== false;
             const showColCaixa = t.exibir_col_caixa !== false;
             const showLogo = t.exibir_logo !== false;
             const isSubtermo = t.tipo_termo === "SUBTERMO_SUBSTITUICAO";
-
-            const itensRows = (t.itens || []).map((it, i) => `
-                <tr>
-                    <td style="border:1px solid #cbd5e1; padding:7px 8px; text-align:center; font-weight:700;">${i + 1}</td>
-                    <td style="border:1px solid #cbd5e1; padding:7px 8px; font-family:monospace; font-weight:800;">${escapeHtml(it.codigo)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:7px 8px; font-weight:700;">${escapeHtml(it.titulo)}</td>
-                    <td style="border:1px solid #cbd5e1; padding:7px 8px; text-align:center; font-weight:800;">${Number(it.quantidade || 1)} ${escapeHtml(it.unidade || "UN")}</td>
-                    ${showColCaixa ? `<td style="border:1px solid #cbd5e1; padding:7px 8px;">${escapeHtml(it.patrimonio || "-")}</td>` : ""}
-                </tr>
-            `).join("");
 
             // Coleta histórico de substituições dos itens do termo + caixa atual do manutentor
             const subsColetadas = [];
@@ -4910,27 +5282,43 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             }
             subsColetadas.sort((a, b) => new Date(b.data || 0) - new Date(a.data || 0));
 
+            const calib = calcularCalibracaoTermoA4(
+                overrideNivel ? { ...t, calibracao_a4: overrideNivel } : t,
+                subsColetadas.length
+            );
+            if (!overrideNivel) atualizarUiCalibracaoTermoA4(calib);
+
+            const itensRows = (t.itens || []).map((it, i) => `
+                <tr>
+                    <td style="border:1px solid #cbd5e1; padding:${calib.cellPad}; text-align:center; font-weight:700;">${i + 1}</td>
+                    <td style="border:1px solid #cbd5e1; padding:${calib.cellPad}; font-family:monospace; font-weight:800;">${escapeHtml(it.codigo)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:${calib.cellPad}; font-weight:700;">${escapeHtml(it.titulo)}</td>
+                    <td style="border:1px solid #cbd5e1; padding:${calib.cellPad}; text-align:center; font-weight:800; white-space:nowrap;">${Number(it.quantidade || 1)} ${escapeHtml(it.unidade || "UN")}</td>
+                    ${showColCaixa ? `<td style="border:1px solid #cbd5e1; padding:${calib.cellPad};">${escapeHtml(it.patrimonio || "-")}</td>` : ""}
+                </tr>
+            `).join("");
+
             const blocoSubstituicoes = subsColetadas.length ? `
-                <div style="margin-bottom:14px; border:1px solid #fcd34d; background:#fffbeb; border-radius:6px; padding:10px 12px;">
-                    <div style="font-size:10.5px; font-weight:900; text-transform:uppercase; color:#92400e; margin-bottom:6px; letter-spacing:0.3px;">
+                <div style="margin-bottom:${calib.tblMb}; border:1px solid #fcd34d; background:#fffbeb; border-radius:6px; padding:8px 10px;">
+                    <div style="font-size:10px; font-weight:900; text-transform:uppercase; color:#92400e; margin-bottom:5px; letter-spacing:0.3px;">
                         Histórico de Substituições Realizadas (${subsColetadas.length})
                     </div>
-                    <table style="width:100%; border-collapse:collapse; font-size:10.5px; background:#ffffff;">
+                    <table style="width:100%; border-collapse:collapse; font-size:${calib.tblFs}; background:#ffffff;">
                         <thead>
                             <tr style="background:#fef3c7; color:#78350f;">
-                                <th style="border:1px solid #fde68a; padding:5px 6px; text-align:left;">Data</th>
-                                <th style="border:1px solid #fde68a; padding:5px 6px; text-align:left;">Item / Código</th>
-                                <th style="border:1px solid #fde68a; padding:5px 6px; text-align:left;">Motivo &amp; Justificativa</th>
-                                <th style="border:1px solid #fde68a; padding:5px 6px; text-align:left;">Responsável</th>
+                                <th style="border:1px solid #fde68a; padding:${calib.cellPad}; text-align:left;">Data</th>
+                                <th style="border:1px solid #fde68a; padding:${calib.cellPad}; text-align:left;">Item / Código</th>
+                                <th style="border:1px solid #fde68a; padding:${calib.cellPad}; text-align:left;">Motivo &amp; Justificativa</th>
+                                <th style="border:1px solid #fde68a; padding:${calib.cellPad}; text-align:left;">Responsável</th>
                             </tr>
                         </thead>
                         <tbody>
                             ${subsColetadas.map(s => `
                                 <tr>
-                                    <td style="border:1px solid #fde68a; padding:5px 6px; white-space:nowrap; font-weight:700;">${escapeHtml(formatDataHora(s.data))}</td>
-                                    <td style="border:1px solid #fde68a; padding:5px 6px;"><span style="font-family:monospace; font-weight:800;">${escapeHtml(s.codigo)}</span> — ${escapeHtml(s.titulo)} (${Number(s.quantidade || 1)}x)</td>
-                                    <td style="border:1px solid #fde68a; padding:5px 6px;"><strong>${escapeHtml(s.motivo)}</strong>${s.justificativa ? `: ${escapeHtml(s.justificativa)}` : ""}</td>
-                                    <td style="border:1px solid #fde68a; padding:5px 6px;">${escapeHtml(s.responsavel)}</td>
+                                    <td style="border:1px solid #fde68a; padding:${calib.cellPad}; white-space:nowrap; font-weight:700;">${escapeHtml(formatDataHora(s.data))}</td>
+                                    <td style="border:1px solid #fde68a; padding:${calib.cellPad};"><span style="font-family:monospace; font-weight:800;">${escapeHtml(s.codigo)}</span> — ${escapeHtml(s.titulo)} (${Number(s.quantidade || 1)}x)</td>
+                                    <td style="border:1px solid #fde68a; padding:${calib.cellPad};"><strong>${escapeHtml(s.motivo)}</strong>${s.justificativa ? `: ${escapeHtml(s.justificativa)}` : ""}</td>
+                                    <td style="border:1px solid #fde68a; padding:${calib.cellPad};">${escapeHtml(s.responsavel)}</td>
                                 </tr>
                             `).join("")}
                         </tbody>
@@ -4944,33 +5332,40 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             const respNome = t.entregue_por || usuarioLogado?.nome || "Responsável não informado";
             const respCargo = t.entregue_por_cargo || "Responsável pela Entrega";
             const modalRecipiente = t.tipo_recipiente || `${nomeRecipientePorEquipe(t.funcionario_equipe)} de Uso Diário`;
-            const imgFit = t.cabecalho_img_fit === "fill" ? "width:100%; height:110px; object-fit:fill;" : "max-height:95px; width:100%; object-fit:contain;";
+            const fitNorm = normalizarFitCabecalhoTermo(t.cabecalho_img_fit);
+            const maxHBase = Math.max(55, Math.min(155, Number(t.cabecalho_img_maxh || 105)));
+            const maxHFinal = Math.round(maxHBase * calib.imgMaxScale);
+            const imgStyle = fitNorm === "largura"
+                ? `width:100%; height:auto; max-height:${maxHFinal}px; object-fit:contain; display:block; margin:0 auto;`
+                : (fitNorm === "compacto"
+                    ? `max-width:80%; width:auto; height:auto; max-height:${Math.round(maxHFinal * 0.85)}px; object-fit:contain; display:block; margin:0 auto;`
+                    : `max-width:100%; width:auto; height:auto; max-height:${maxHFinal}px; object-fit:contain; display:block; margin:0 auto;`);
             const imgCabecalhoHtml = t.cabecalho_img_data
-                ? `<div style="margin-bottom:12px; text-align:center;"><img src="${t.cabecalho_img_data}" alt="Cabeçalho" style="${imgFit}"></div>`
+                ? `<div style="margin-bottom:${calib.imgMb}; text-align:center;"><img class="termo-cabecalho-img" src="${t.cabecalho_img_data}" alt="Cabeçalho" style="${imgStyle}"></div>`
                 : "";
             const imgPos = t.cabecalho_img_pos || "acima";
 
             return `
-                <div style="background:#ffffff; color:#0f172a; padding:28px 32px; border:1px solid #cbd5e1; border-radius:8px; font-family:Inter,Arial,sans-serif; max-width:794px; margin:0 auto;">
+                <div class="termo-a4-sheet" style="background:#ffffff; color:#0f172a; padding:${calib.sheetPad}; border:1px solid #cbd5e1; border-radius:8px; font-family:Inter,Arial,sans-serif; max-width:794px; margin:0 auto;">
                     ${imgPos === "acima" ? imgCabecalhoHtml : ""}
-                    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0f172a; padding-bottom:14px; margin-bottom:16px;">
-                        <div style="display:flex; align-items:center; gap:14px;">
-                            ${showLogo ? `<img src="${LOGO_CEPERA_URL}" onerror="this.src='${LOGO_CEPERA_FALLBACK}'" alt="Cepêra" style="height:40px; object-fit:contain;">` : ""}
+                    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0f172a; padding-bottom:${calib.headerPb}; margin-bottom:${calib.headerMb}; gap:12px;">
+                        <div style="display:flex; align-items:center; gap:12px;">
+                            ${showLogo ? `<img src="${LOGO_CEPERA_URL}" onerror="this.src='${LOGO_CEPERA_FALLBACK}'" alt="Cepêra" style="height:${calib.nivel === "ultra" ? "30px" : "36px"}; object-fit:contain;">` : ""}
                             <div>
-                                <div style="font-size:13.5px; font-weight:900; text-transform:uppercase; letter-spacing:0.25px;">${escapeHtml(tituloDoc)}</div>
-                                <div style="font-size:11px; color:#475569; font-weight:600;">${escapeHtml(subtituloDoc)}</div>
+                                <div style="font-size:${calib.titleFs}; font-weight:900; text-transform:uppercase; letter-spacing:0.2px; line-height:1.2;">${escapeHtml(tituloDoc)}</div>
+                                <div style="font-size:${calib.subFs}; color:#475569; font-weight:600;">${escapeHtml(subtituloDoc)}</div>
                             </div>
                         </div>
                         <div style="text-align:right; flex-shrink:0;">
-                            <div style="font-size:13px; font-weight:900; font-family:monospace; color:#4c1d95;">${escapeHtml(t.numero_termo || t.id)}</div>
-                            <div style="font-size:10.5px; font-weight:800; color:#0f172a;">${isSubtermo ? "SUB-TERMO • SUBSTITUIÇÃO" : "USO INDIVIDUAL DIÁRIO"}</div>
-                            ${isSubtermo && t.termo_principal_numero ? `<div style="font-size:10px; font-weight:800; color:#b45309;">Ref. Termo Principal: ${escapeHtml(t.termo_principal_numero)}</div>` : ""}
-                            ${showEmitido ? `<div style="font-size:10.5px; color:#475569; font-weight:600;">Emitido em: ${formatDataHora(t.criado_em)}</div>` : ""}
+                            <div style="font-size:${calib.titleFs}; font-weight:900; font-family:monospace; color:#4c1d95;">${escapeHtml(t.numero_termo || t.id)}</div>
+                            <div style="font-size:${calib.subFs}; font-weight:800; color:#0f172a;">${isSubtermo ? "SUB-TERMO • SUBSTITUIÇÃO" : "USO INDIVIDUAL DIÁRIO"}</div>
+                            ${isSubtermo && t.termo_principal_numero ? `<div style="font-size:9.5px; font-weight:800; color:#b45309;">Ref. Termo Principal: ${escapeHtml(t.termo_principal_numero)}</div>` : ""}
+                            ${showEmitido ? `<div style="font-size:${calib.subFs}; color:#475569; font-weight:600;">Emitido em: ${formatDataHora(t.criado_em)}</div>` : ""}
                         </div>
                     </div>
                     ${imgPos === "abaixo" ? imgCabecalhoHtml : ""}
 
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:12px 14px; margin-bottom:16px; font-size:12px;">
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:${calib.infoGap}; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:${calib.infoPad}; margin-bottom:${calib.infoMb}; font-size:${calib.infoFs};">
                         <div><span style="color:#64748b; font-weight:700;">Manutentor Titular:</span> <strong>${escapeHtml(t.funcionario_nome)}</strong></div>
                         ${showDotacao ? `<div><span style="color:#64748b; font-weight:700;">Dotação / Recipiente:</span> <strong>${escapeHtml(modalRecipiente)} (${escapeHtml(t.funcionario_equipe || "-")})</strong></div>` : ""}
                         <div><span style="color:#64748b; font-weight:700;">Função:</span> <strong>${escapeHtml(t.funcionario_funcao || "-")}</strong></div>
@@ -4979,39 +5374,41 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                         <div><span style="color:#64748b; font-weight:700;">Cargo Responsável:</span> <strong>${escapeHtml(respCargo)}</strong></div>
                     </div>
 
-                    <p style="font-size:11.5px; line-height:1.55; color:#1e293b; margin-bottom:14px; text-align:justify; white-space:pre-line;">${escapeHtml(textoDec)}</p>
+                    <p style="font-size:${calib.declFs}; line-height:${calib.declLh}; color:#1e293b; margin-bottom:${calib.declMb}; text-align:justify; white-space:pre-line;">${escapeHtml(textoDec)}</p>
 
                     ${blocoSubstituicoes}
 
-                    <table style="width:100%; border-collapse:collapse; font-size:11.5px; margin-bottom:16px;">
+                    <table style="width:100%; border-collapse:collapse; font-size:${calib.tblFs}; margin-bottom:${calib.tblMb};">
                         <thead>
                             <tr style="background:#f1f5f9;">
-                                <th style="border:1px solid #cbd5e1; padding:7px 8px; width:40px; text-align:center;">#</th>
-                                <th style="border:1px solid #cbd5e1; padding:7px 8px; width:115px; text-align:left;">Cód. Cepêra</th>
-                                <th style="border:1px solid #cbd5e1; padding:7px 8px; text-align:left;">Ferramenta / Instrumento Entregue para Caixa/Bolsa</th>
-                                <th style="border:1px solid #cbd5e1; padding:7px 8px; width:75px; text-align:center;">Qtd</th>
-                                ${showColCaixa ? `<th style="border:1px solid #cbd5e1; padding:7px 8px; width:130px; text-align:left;">Nº Caixa / Obs</th>` : ""}
+                                <th style="border:1px solid #cbd5e1; padding:${calib.cellPad}; width:36px; text-align:center;">#</th>
+                                <th style="border:1px solid #cbd5e1; padding:${calib.cellPad}; width:105px; text-align:left;">Cód. Cepêra</th>
+                                <th style="border:1px solid #cbd5e1; padding:${calib.cellPad}; text-align:left;">Ferramenta / Instrumento Entregue para Caixa/Bolsa</th>
+                                <th style="border:1px solid #cbd5e1; padding:${calib.cellPad}; width:72px; text-align:center;">Qtd</th>
+                                ${showColCaixa ? `<th style="border:1px solid #cbd5e1; padding:${calib.cellPad}; width:120px; text-align:left;">Nº Caixa / Obs</th>` : ""}
                             </tr>
                         </thead>
                         <tbody>${itensRows}</tbody>
                     </table>
 
-                    ${t.observacoes ? `<div style="font-size:11.5px; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:8px 12px; margin-bottom:20px;"><strong>Observações:</strong> ${escapeHtml(t.observacoes)}</div>` : ""}
+                    <div class="termo-bloco-final" style="break-inside:avoid; page-break-inside:avoid;">
+                        ${t.observacoes ? `<div style="font-size:${calib.declFs}; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; padding:${calib.obsPad}; margin-bottom:${calib.obsMb};"><strong>Observações:</strong> ${escapeHtml(t.observacoes)}</div>` : ""}
 
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:36px; margin-top:44px; padding-top:8px;">
-                        <div style="text-align:center;">
-                            <div style="border-top:1px solid #0f172a; padding-top:6px; font-size:11.5px; font-weight:800;">${escapeHtml(t.funcionario_nome)}</div>
-                            <div style="font-size:10px; color:#64748b;">Assinatura do Manutentor — Responsável pela Caixa/Bolsa Individual</div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:${calib.sigGap}; margin-top:${calib.sigMt}; padding-top:4px;">
+                            <div style="text-align:center;">
+                                <div style="border-top:1px solid #0f172a; padding-top:5px; font-size:${calib.sigFs}; font-weight:800;">${escapeHtml(t.funcionario_nome)}</div>
+                                <div style="font-size:${calib.sigSubFs}; color:#64748b;">Assinatura do Manutentor — Responsável pela Caixa/Bolsa Individual</div>
+                            </div>
+                            <div style="text-align:center;">
+                                <div style="border-top:1px solid #0f172a; padding-top:5px; font-size:${calib.sigFs}; font-weight:800;">${escapeHtml(respNome)}</div>
+                                <div style="font-size:${calib.sigSubFs}; color:#64748b;">${escapeHtml(respCargo)} — Responsável pela Entrega</div>
+                            </div>
                         </div>
-                        <div style="text-align:center;">
-                            <div style="border-top:1px solid #0f172a; padding-top:6px; font-size:11.5px; font-weight:800;">${escapeHtml(respNome)}</div>
-                            <div style="font-size:10px; color:#64748b;">${escapeHtml(respCargo)} — Responsável pela Entrega</div>
-                        </div>
-                    </div>
 
-                    <div style="margin-top:26px; border-top:1px dashed #cbd5e1; padding-top:8px; display:flex; justify-content:space-between; font-size:10px; color:#64748b;">
-                        <span>Data de Recebimento: ____/____/________</span>
-                        <span>Controle de Ferramentas de Uso Individual PCM Cepêra • ${escapeHtml(t.numero_termo || t.id)}</span>
+                        <div style="margin-top:${calib.footerMt}; border-top:1px dashed #cbd5e1; padding-top:${calib.footerPt}; display:flex; justify-content:space-between; font-size:${calib.footerFs}; color:#64748b;">
+                            <span>Data de Recebimento: ____/____/________</span>
+                            <span>Controle de Ferramentas de Uso Individual PCM Cepêra • ${escapeHtml(t.numero_termo || t.id)}</span>
+                        </div>
                     </div>
                 </div>
             `;
@@ -5027,7 +5424,11 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             termoAtualEditando.exibir_logo = t.exibir_logo ?? perfil.exibir_logo ?? true;
             termoAtualEditando.cabecalho_img_data = t.cabecalho_img_data ?? perfil.cabecalho_img_data ?? "";
             termoAtualEditando.cabecalho_img_pos = t.cabecalho_img_pos ?? perfil.cabecalho_img_pos ?? "acima";
-            termoAtualEditando.cabecalho_img_fit = t.cabecalho_img_fit ?? perfil.cabecalho_img_fit ?? "contain";
+            termoAtualEditando.cabecalho_img_fit = normalizarFitCabecalhoTermo(t.cabecalho_img_fit ?? perfil.cabecalho_img_fit ?? "largura");
+            termoAtualEditando.cabecalho_img_maxh = Number(t.cabecalho_img_maxh ?? perfil.cabecalho_img_maxh ?? 105);
+            termoAtualEditando.cabecalho_img_w = Number(t.cabecalho_img_w ?? perfil.cabecalho_img_w ?? 0);
+            termoAtualEditando.cabecalho_img_h = Number(t.cabecalho_img_h ?? perfil.cabecalho_img_h ?? 0);
+            termoAtualEditando.calibracao_a4 = t.calibracao_a4 ?? perfil.calibracao_a4 ?? "auto";
 
             document.getElementById("modalTermoTitulo").textContent = `Termo ${t.numero_termo || t.id} — ${t.funcionario_nome}`;
             const btnCaixa = document.getElementById("btnVerCaixa3dNoTermo");
@@ -5049,6 +5450,18 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             document.getElementById("edTermoColabEquipe").value = t.funcionario_equipe || "";
             document.getElementById("edTermoDeclaracao").value = t.texto_declaracao || perfil.texto_declaracao || DECLARACAO_PADRAO_TERMO;
             document.getElementById("edTermoObs").value = t.observacoes || perfil.observacoes_padrao || "";
+
+            // Se a imagem já existia sem dimensões gravadas, detecta dimensões reais para alimentar o consultor de enquadramento
+            if (termoAtualEditando.cabecalho_img_data && (!termoAtualEditando.cabecalho_img_w || !termoAtualEditando.cabecalho_img_h)) {
+                const probe = new Image();
+                probe.onload = () => {
+                    if (!termoAtualEditando) return;
+                    termoAtualEditando.cabecalho_img_w = probe.naturalWidth || probe.width;
+                    termoAtualEditando.cabecalho_img_h = probe.naturalHeight || probe.height;
+                    atualizarSugestaoCabecalhoTermo();
+                };
+                probe.src = termoAtualEditando.cabecalho_img_data;
+            }
 
             atualizarUiImagemCabecalhoTermo();
             atualizarPreviewTermoEmTempoReal();
@@ -5073,6 +5486,7 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             termoAtualEditando.observacoes = document.getElementById("edTermoObs").value;
 
             document.getElementById("termoPreviewBody").innerHTML = montarHtmlTermoA4(termoAtualEditando);
+            atualizarSugestaoCabecalhoTermo();
         };
 
         window.togglePainelEditorTermo = () => {
@@ -5103,6 +5517,9 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     funcionario_equipe: termoAtualEditando.funcionario_equipe,
                     texto_declaracao: termoAtualEditando.texto_declaracao,
                     observacoes: termoAtualEditando.observacoes,
+                    cabecalho_img_fit: normalizarFitCabecalhoTermo(termoAtualEditando.cabecalho_img_fit),
+                    cabecalho_img_maxh: Number(termoAtualEditando.cabecalho_img_maxh || 105),
+                    calibracao_a4: termoAtualEditando.calibracao_a4 || "auto",
                     atualizado_em: new Date().toISOString()
                 });
                 showToast("Edições do Termo salvas na nuvem!", "success");
@@ -5124,7 +5541,43 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             if (!termoAtualEditando) return;
             const area = document.getElementById("printAreaTermo");
             if (!area) return;
-            area.innerHTML = montarHtmlTermoA4(termoAtualEditando);
+
+            // Medição real invisível em largura útil A4 (190mm ≈ 718px) para evitar estouro de 1–2 linhas para a página 2
+            const probe = document.createElement("div");
+            probe.style.cssText = "position:fixed; left:-9999px; top:0; width:718px; visibility:hidden; pointer-events:none;";
+            document.body.appendChild(probe);
+
+            const modoPref = termoAtualEditando.calibracao_a4 || "auto";
+            let htmlFinal = montarHtmlTermoA4(termoAtualEditando);
+            probe.innerHTML = htmlFinal;
+            const sheetProbe = probe.querySelector(".termo-a4-sheet");
+            if (sheetProbe) {
+                sheetProbe.style.padding = "0";
+                sheetProbe.style.border = "none";
+                sheetProbe.style.maxWidth = "none";
+            }
+            const ALTURA_UTIL_A4_PX = 1045; // 277mm úteis (A4 297mm - 20mm margens) @ 96dpi
+            const hAtual = probe.scrollHeight;
+
+            if (modoPref === "auto" && hAtual > ALTURA_UTIL_A4_PX && hAtual <= 1220) {
+                const calibAtual = calcularCalibracaoTermoA4(termoAtualEditando);
+                const proximoNivel = calibAtual.nivel === "confortavel" ? "compacto" : (calibAtual.nivel === "compacto" ? "ultra" : "");
+                if (proximoNivel) {
+                    htmlFinal = montarHtmlTermoA4(termoAtualEditando, proximoNivel);
+                    probe.innerHTML = htmlFinal;
+                    const s2 = probe.querySelector(".termo-a4-sheet");
+                    if (s2) { s2.style.padding = "0"; s2.style.border = "none"; s2.style.maxWidth = "none"; }
+                }
+            }
+            const hPos = probe.scrollHeight;
+            probe.remove();
+
+            area.innerHTML = htmlFinal;
+            const sheetPrint = area.querySelector(".termo-a4-sheet");
+            if (sheetPrint && modoPref === "auto" && hPos > ALTURA_UTIL_A4_PX && hPos <= 1135) {
+                const fator = Math.max(0.91, Number(((ALTURA_UTIL_A4_PX - 8) / hPos).toFixed(3)));
+                sheetPrint.style.zoom = String(fator);
+            }
             window.print();
         };
 
