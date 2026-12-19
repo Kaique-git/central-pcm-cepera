@@ -1057,6 +1057,47 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL: GALERIA INTERATIVA DE FERRAMENTAS ==================== -->
+    <div id="modalGaleriaFerramentas" role="dialog" aria-modal="true" aria-label="Galeria de Ferramentas" class="hidden fixed inset-0 z-[98] bg-slate-950/92 backdrop-blur-sm flex flex-col select-none">
+        <!-- Top bar -->
+        <div class="px-4 sm:px-6 py-3 flex items-center justify-between gap-3 border-b border-white/10 bg-slate-950/60 shrink-0">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span id="galeriaFerrContador" class="px-2.5 py-1 rounded-full bg-white/10 text-white font-mono text-[11px] font-black shrink-0">1 / 1</span>
+                <span id="galeriaFerrCodBadge" class="px-2.5 py-1 rounded-full bg-violet-600/90 text-white font-mono text-[11px] font-black shrink-0">Cód. -</span>
+                <span class="hidden sm:inline text-xs font-bold text-slate-300 truncate">Arraste para o lado ou use as setas (← →) para navegar</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" id="btnGaleriaFerrEditar" onclick="editarFerramentaDaGaleria()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 text-[11px] font-extrabold transition">Editar / Foto</button>
+                <button type="button" id="btnGaleriaFerrCarrinho" onclick="adicionarCarrinhoDaGaleria()" class="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-extrabold transition">+ Carrinho</button>
+                <button type="button" onclick="fecharGaleriaFerramentas()" aria-label="Fechar galeria" class="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-500/80 text-white font-black flex items-center justify-center transition">✕</button>
+            </div>
+        </div>
+
+        <!-- Stage central com swipe / drag + setas -->
+        <div id="galeriaFerrStage" class="flex-1 relative flex items-center justify-center px-3 sm:px-14 py-4 overflow-hidden min-h-0" style="touch-action: pan-y;">
+            <button type="button" id="btnGaleriaFerrPrev" onclick="navegarGaleriaFerramentas(-1)" aria-label="Ferramenta anterior" class="hidden sm:flex absolute left-3 lg:left-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/10 hover:bg-white/25 border border-white/15 text-white items-center justify-center transition active:scale-95">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+
+            <div id="galeriaFerrCardWrap" class="w-full max-w-5xl max-h-full transition-transform duration-200 ease-out will-change-transform cursor-grab active:cursor-grabbing">
+                <div id="galeriaFerrCard" class="bg-white rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden grid grid-cols-1 lg:grid-cols-12 max-h-[70vh] sm:max-h-[74vh]"></div>
+            </div>
+
+            <button type="button" id="btnGaleriaFerrNext" onclick="navegarGaleriaFerramentas(1)" aria-label="Próxima ferramenta" class="hidden sm:flex absolute right-3 lg:right-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/10 hover:bg-white/25 border border-white/15 text-white items-center justify-center transition active:scale-95">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M9 5l7 7-7 7"/></svg>
+            </button>
+        </div>
+
+        <!-- Setas mobile + faixa de miniaturas -->
+        <div class="px-4 py-2.5 border-t border-white/10 bg-slate-950/70 shrink-0 space-y-2">
+            <div class="flex sm:hidden items-center justify-between gap-3">
+                <button type="button" onclick="navegarGaleriaFerramentas(-1)" class="flex-1 py-2 rounded-xl bg-white/10 active:bg-white/25 text-white text-xs font-extrabold">← Anterior</button>
+                <button type="button" onclick="navegarGaleriaFerramentas(1)" class="flex-1 py-2 rounded-xl bg-white/10 active:bg-white/25 text-white text-xs font-extrabold">Próxima →</button>
+            </div>
+            <div id="galeriaFerrThumbs" class="flex items-center gap-2 overflow-x-auto pb-1 justify-start sm:justify-center"></div>
+        </div>
+    </div>
+
     <!-- ==================== MODAL: EDITOR + PRÉ-VISUALIZAÇÃO DO TERMO A4 ==================== -->
     <div id="modalTermoPreview" class="modal-backdrop-gp hidden">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-6xl border border-slate-200 overflow-hidden max-h-[94vh] flex flex-col">
@@ -7382,7 +7423,9 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 return;
             }
 
-            grid.innerHTML = filtradas.map(fr => {
+            ferramentasGaleriaLista = filtradas;
+
+            grid.innerHTML = filtradas.map((fr, idx) => {
                 const alm = resolverItemAlmox(fr.codigo);
                 const dist = getDistribuicaoPorCodigo(fr.codigo);
                 const qtdDisp = Math.max(0, Number(fr.quantidade_pcm ?? (alm ? Number(alm.qtd_atual ?? alm.quantidade ?? 0) : 0)));
@@ -7393,17 +7436,21 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                 return `
                     <article class="card-gp overflow-hidden flex flex-col justify-between hover:border-violet-300 transition">
                         <div>
-                            <div class="h-40 bg-slate-100 border-b border-slate-200 relative flex items-center justify-center overflow-hidden">
+                            <button type="button" onclick="abrirGaleriaFerramentas(${idx})" title="Clique para abrir em modo galeria (arraste ou use as setas)" class="group w-full h-40 bg-slate-100 border-b border-slate-200 relative flex items-center justify-center overflow-hidden cursor-zoom-in text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-violet-500">
                                 ${fr.foto_b64
-                                    ? `<img src="${fr.foto_b64}" loading="lazy" decoding="async" alt="${escapeHtml(fr.titulo)}" class="w-full h-full object-cover">`
-                                    : `<div class="flex flex-col items-center text-slate-300">
+                                    ? `<img src="${fr.foto_b64}" loading="lazy" decoding="async" alt="${escapeHtml(fr.titulo)}" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">`
+                                    : `<div class="flex flex-col items-center text-slate-300 transition group-hover:text-violet-400">
                                         <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3" stroke-width="1.6"/></svg>
                                         <span class="text-[10px] font-extrabold uppercase mt-1">Sem foto</span>
                                     </div>`
                                 }
                                 <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-mono font-black bg-slate-900/85 text-white">Cód. ${escapeHtml(fr.codigo)}</span>
                                 <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[10px] font-extrabold ${locText === "Responsabilidade de PCM" ? "bg-violet-700 text-white" : "bg-emerald-600 text-white"}">${escapeHtml(locText)}</span>
-                            </div>
+                                <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-slate-900/75 text-white text-[10px] font-extrabold inline-flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4"/></svg>
+                                    <span>Galeria</span>
+                                </span>
+                            </button>
 
                             <div class="p-4 space-y-3">
                                 <div>
@@ -7444,6 +7491,216 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     </article>
                 `;
             }).join("");
+        };
+
+        // ================= GALERIA INTERATIVA DE FERRAMENTAS (SWIPE + SETAS) =================
+        let ferramentasGaleriaLista = [];
+        let galeriaFerrIdx = 0;
+        let galeriaFerrDragInit = false;
+
+        function renderSlideGaleriaFerramentas(animDir = 0) {
+            const modal = document.getElementById("modalGaleriaFerramentas");
+            const card = document.getElementById("galeriaFerrCard");
+            const wrap = document.getElementById("galeriaFerrCardWrap");
+            const thumbs = document.getElementById("galeriaFerrThumbs");
+            if (!modal || !card || !ferramentasGaleriaLista.length) return;
+
+            const total = ferramentasGaleriaLista.length;
+            galeriaFerrIdx = ((galeriaFerrIdx % total) + total) % total;
+            const fr = ferramentasGaleriaLista[galeriaFerrIdx];
+            const alm = resolverItemAlmox(fr.codigo);
+            const dist = getDistribuicaoPorCodigo(fr.codigo);
+            const qtdDisp = Math.max(0, Number(fr.quantidade_pcm ?? (alm ? Number(alm.qtd_atual ?? alm.quantidade ?? 0) : 0)));
+            const qtdEntregue = dist.totalDistribuido;
+            const qtdTotal = qtdDisp + qtdEntregue;
+            const locText = alm?.localizacao_fmt || fr.responsabilidade || "Responsabilidade de PCM";
+            const descBreve = String(fr.observacoes || fr.descricao || "").trim();
+
+            const cntEl = document.getElementById("galeriaFerrContador");
+            if (cntEl) cntEl.textContent = `${galeriaFerrIdx + 1} / ${total}`;
+            const codEl = document.getElementById("galeriaFerrCodBadge");
+            if (codEl) codEl.textContent = `Cód. ${fr.codigo}`;
+
+            card.innerHTML = `
+                <div class="lg:col-span-7 bg-slate-100 flex items-center justify-center relative min-h-[240px] sm:min-h-[340px] lg:min-h-[460px] max-h-[45vh] lg:max-h-[74vh] overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200">
+                    ${fr.foto_b64
+                        ? `<img src="${fr.foto_b64}" draggable="false" alt="${escapeHtml(fr.titulo)}" class="w-full h-full object-contain p-3 sm:p-5 select-none pointer-events-none">`
+                        : `<div class="flex flex-col items-center text-slate-300 p-8">
+                            <svg class="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3" stroke-width="1.4"/></svg>
+                            <span class="text-xs font-extrabold uppercase mt-2">Ferramenta sem foto cadastrada</span>
+                        </div>`
+                    }
+                    <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-extrabold ${locText === "Responsabilidade de PCM" ? "bg-violet-700 text-white" : "bg-emerald-600 text-white"} shadow-sm">${escapeHtml(locText)}</span>
+                </div>
+                <div class="lg:col-span-5 p-4 sm:p-6 flex flex-col justify-between gap-4 overflow-y-auto max-h-[30vh] lg:max-h-[74vh] select-text">
+                    <div class="space-y-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[10px] font-extrabold uppercase">${escapeHtml(fr.categoria || "Geral")}</span>
+                            <span class="font-mono text-[11px] font-black text-slate-500">Cód. ${escapeHtml(fr.codigo)} • ${escapeHtml(fr.unidade || "UN")}</span>
+                        </div>
+                        <h3 class="text-base sm:text-lg font-black text-slate-900 leading-snug">${escapeHtml(fr.titulo)}</h3>
+                        <p class="text-xs leading-relaxed ${descBreve ? "text-slate-600 font-medium" : "text-slate-400 italic font-semibold"}">
+                            ${descBreve ? escapeHtml(descBreve) : "Sem observação/descrição complementar cadastrada para esta ferramenta."}
+                        </p>
+
+                        <div class="grid grid-cols-3 gap-2 text-center pt-1">
+                            <div class="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                                <p class="text-[9.5px] font-extrabold uppercase text-emerald-700">Disp. PCM</p>
+                                <p class="text-lg font-black text-emerald-900">${qtdDisp}</p>
+                            </div>
+                            <div class="p-2.5 rounded-2xl bg-violet-50 border border-violet-200">
+                                <p class="text-[9.5px] font-extrabold uppercase text-violet-700">Entregues</p>
+                                <p class="text-lg font-black text-violet-900">${qtdEntregue}</p>
+                            </div>
+                            <div class="p-2.5 rounded-2xl bg-slate-100 border border-slate-200">
+                                <p class="text-[9.5px] font-extrabold uppercase text-slate-600">Total</p>
+                                <p class="text-lg font-black text-slate-900">${qtdTotal}</p>
+                            </div>
+                        </div>
+
+                        ${dist.detentores.length > 0 ? `
+                            <div class="pt-1">
+                                <p class="text-[10px] font-extrabold uppercase text-slate-400 mb-1.5">Em posse de (${dist.detentores.length}):</p>
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${dist.detentores.map(d => `<button type="button" onclick="fecharGaleriaFerramentas(); abrirFichaManutentor('${escapeHtml(d.id)}')" class="px-2.5 py-1 rounded-full text-[10.5px] font-extrabold bg-slate-100 hover:bg-violet-100 text-slate-700 hover:text-violet-900 border border-slate-200 transition">${escapeHtml(d.nome)} (${d.qtd})</button>`).join("")}
+                                </div>
+                            </div>
+                        ` : `<p class="text-[11px] font-semibold text-slate-400 pt-1">Nenhuma unidade entregue em campo.</p>`}
+                    </div>
+                </div>
+            `;
+
+            if (wrap && animDir !== 0) {
+                wrap.style.transition = "none";
+                wrap.style.transform = `translateX(${animDir > 0 ? 48 : -48}px)`;
+                wrap.style.opacity = "0.35";
+                requestAnimationFrame(() => {
+                    wrap.style.transition = "transform 220ms cubic-bezier(.22,.61,.36,1), opacity 220ms ease";
+                    wrap.style.transform = "translateX(0px)";
+                    wrap.style.opacity = "1";
+                });
+            }
+
+            if (thumbs) {
+                thumbs.innerHTML = ferramentasGaleriaLista.map((item, idx) => {
+                    const ativo = idx === galeriaFerrIdx;
+                    return `
+                        <button type="button" data-gal-idx="${idx}" onclick="irParaGaleriaFerramentas(${idx})" title="${escapeHtml(item.titulo)}" class="w-11 h-11 rounded-xl overflow-hidden shrink-0 border-2 transition ${ativo ? "border-violet-400 scale-105 ring-2 ring-violet-500/40" : "border-white/15 opacity-55 hover:opacity-100"} bg-slate-800 flex items-center justify-center">
+                            ${item.foto_b64
+                                ? `<img src="${item.foto_b64}" draggable="false" alt="" class="w-full h-full object-cover">`
+                                : `<span class="text-[8px] font-mono font-bold text-slate-300 px-0.5 truncate">${escapeHtml(String(item.codigo || "").slice(-4))}</span>`}
+                        </button>`;
+                }).join("");
+                const activeThumb = thumbs.querySelector(`[data-gal-idx="${galeriaFerrIdx}"]`);
+                activeThumb?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+            }
+        }
+
+        function inicializarSwipeGaleriaFerramentas() {
+            if (galeriaFerrDragInit) return;
+            galeriaFerrDragInit = true;
+            const stage = document.getElementById("galeriaFerrStage");
+            const wrap = document.getElementById("galeriaFerrCardWrap");
+            const modal = document.getElementById("modalGaleriaFerramentas");
+            if (!stage || !wrap || !modal) return;
+
+            let dragging = false;
+            let startX = 0;
+            let deltaX = 0;
+
+            stage.addEventListener("pointerdown", (e) => {
+                if (e.target.closest("button") || e.target.closest("a") || e.target.closest("input")) return;
+                dragging = true;
+                startX = e.clientX;
+                deltaX = 0;
+                wrap.style.transition = "none";
+            });
+
+            window.addEventListener("pointermove", (e) => {
+                if (!dragging) return;
+                deltaX = e.clientX - startX;
+                if (Math.abs(deltaX) > 6) {
+                    const clamped = Math.max(-180, Math.min(180, deltaX));
+                    wrap.style.transform = `translateX(${clamped}px) rotate(${(clamped * 0.015).toFixed(2)}deg)`;
+                }
+            });
+
+            const finalizarArrasto = () => {
+                if (!dragging) return;
+                dragging = false;
+                if (deltaX <= -65) {
+                    window.navegarGaleriaFerramentas(1);
+                } else if (deltaX >= 65) {
+                    window.navegarGaleriaFerramentas(-1);
+                } else {
+                    wrap.style.transition = "transform 180ms ease";
+                    wrap.style.transform = "translateX(0px)";
+                }
+                deltaX = 0;
+            };
+            window.addEventListener("pointerup", finalizarArrasto);
+            window.addEventListener("pointercancel", finalizarArrasto);
+
+            modal.addEventListener("click", (e) => {
+                if (e.target === modal || e.target === stage) window.fecharGaleriaFerramentas();
+            });
+
+            document.addEventListener("keydown", (e) => {
+                if (modal.classList.contains("hidden")) return;
+                const tag = (e.target?.tagName || "").toLowerCase();
+                if (tag === "input" || tag === "textarea" || tag === "select") return;
+                if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    window.navegarGaleriaFerramentas(1);
+                } else if (e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    window.navegarGaleriaFerramentas(-1);
+                } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    window.fecharGaleriaFerramentas();
+                }
+            });
+        }
+
+        window.abrirGaleriaFerramentas = (idx = 0) => {
+            if (!ferramentasGaleriaLista.length) return;
+            inicializarSwipeGaleriaFerramentas();
+            galeriaFerrIdx = Math.max(0, Math.min(ferramentasGaleriaLista.length - 1, Number(idx) || 0));
+            const modal = document.getElementById("modalGaleriaFerramentas");
+            modal.classList.remove("hidden");
+            renderSlideGaleriaFerramentas(0);
+        };
+
+        window.fecharGaleriaFerramentas = () => {
+            document.getElementById("modalGaleriaFerramentas")?.classList.add("hidden");
+        };
+
+        window.navegarGaleriaFerramentas = (step = 1) => {
+            if (!ferramentasGaleriaLista.length) return;
+            galeriaFerrIdx += Number(step) || 1;
+            renderSlideGaleriaFerramentas(step > 0 ? 1 : -1);
+        };
+
+        window.irParaGaleriaFerramentas = (idx) => {
+            const novo = Number(idx) || 0;
+            const dir = novo === galeriaFerrIdx ? 0 : (novo > galeriaFerrIdx ? 1 : -1);
+            galeriaFerrIdx = novo;
+            renderSlideGaleriaFerramentas(dir);
+        };
+
+        window.editarFerramentaDaGaleria = () => {
+            const fr = ferramentasGaleriaLista[galeriaFerrIdx];
+            if (!fr) return;
+            window.fecharGaleriaFerramentas();
+            window.abrirModalFerramenta(fr.codigo);
+        };
+
+        window.adicionarCarrinhoDaGaleria = () => {
+            const fr = ferramentasGaleriaLista[galeriaFerrIdx];
+            if (!fr) return;
+            window.fecharGaleriaFerramentas();
+            window.adicionarAoCarrinhoEntrega(fr.codigo, fr.titulo, fr.unidade || "UN", 1);
+            window.mudarAbaGp("entrega");
         };
 
         // ================= ABA 4B: TODO O BANCO SANKHYA ERP =================
