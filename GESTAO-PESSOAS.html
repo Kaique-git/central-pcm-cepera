@@ -661,8 +661,23 @@
                                     <option value="EPI / Segurança">EPI / Segurança</option>
                                     <option value="Geral">Geral</option>
                                 </select>
-                                <div class="text-[11px] font-bold text-slate-500 ml-auto">
-                                    Itens controlados aqui recebem localização <strong>Responsabilidade de PCM</strong> no Almoxarifado.
+                                <div class="flex items-center gap-2 ml-auto w-full sm:w-auto">
+                                    <label for="filtroFerrOrdem" class="inline-flex items-center gap-1 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500 shrink-0">
+                                        <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"/></svg>
+                                        <span>Ordenar:</span>
+                                    </label>
+                                    <select id="filtroFerrOrdem" onchange="renderFerramentas()" class="input-gp w-full sm:w-auto min-w-[195px] py-2 text-xs font-bold">
+                                        <option value="az" selected>A → Z (Padrão)</option>
+                                        <option value="za">Z → A</option>
+                                        <option value="cod_asc">Código (Menor → Maior)</option>
+                                        <option value="cod_desc">Código (Maior → Menor)</option>
+                                        <option value="disp_desc">Mais Disponíveis (PCM)</option>
+                                        <option value="disp_asc">Menos Disponíveis (PCM)</option>
+                                        <option value="entregues_desc">Mais Entregues</option>
+                                        <option value="total_desc">Maior Total</option>
+                                        <option value="foto_first">Com Foto Primeiro</option>
+                                        <option value="cat_az">Categoria (A → Z)</option>
+                                    </select>
                                 </div>
                             </div>
                             <div id="gridFerramentas" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
@@ -7407,6 +7422,15 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
             const busca = normText(document.getElementById("filtroFerrBusca")?.value || "");
             const cat = document.getElementById("filtroFerrCategoria")?.value || "";
 
+            const ordem = document.getElementById("filtroFerrOrdem")?.value || "az";
+            const cmpTexto = (x, y) => String(x || "").localeCompare(String(y || ""), "pt-BR", { sensitivity: "base", numeric: true });
+            const getMetricasOrd = (fr) => {
+                const alm = resolverItemAlmox(fr.codigo);
+                const disp = Math.max(0, Number(fr.quantidade_pcm ?? (alm ? Number(alm.qtd_atual ?? alm.quantidade ?? 0) : 0)));
+                const ent = getDistribuicaoPorCodigo(fr.codigo).totalDistribuido;
+                return { disp, ent, total: disp + ent, cod: Number(String(fr.codigo || "").replace(/\D/g, "")) || 0 };
+            };
+
             const filtradas = ferramentas.filter(fr => {
                 if (cat && (fr.categoria || "Geral") !== cat) return false;
                 if (busca) {
@@ -7416,7 +7440,38 @@ match /alm_estoque/{document=**} { allow read, write: if true; }`;
                     if (!hay.includes(busca)) return false;
                 }
                 return true;
-            }).sort((a, b) => String(a.titulo || "").localeCompare(String(b.titulo || "")));
+            }).sort((a, b) => {
+                switch (ordem) {
+                    case "za":
+                        return cmpTexto(b.titulo, a.titulo);
+                    case "cod_asc": {
+                        const ma = getMetricasOrd(a), mb = getMetricasOrd(b);
+                        return (ma.cod - mb.cod) || cmpTexto(a.codigo, b.codigo);
+                    }
+                    case "cod_desc": {
+                        const ma = getMetricasOrd(a), mb = getMetricasOrd(b);
+                        return (mb.cod - ma.cod) || cmpTexto(b.codigo, a.codigo);
+                    }
+                    case "disp_desc":
+                        return (getMetricasOrd(b).disp - getMetricasOrd(a).disp) || cmpTexto(a.titulo, b.titulo);
+                    case "disp_asc":
+                        return (getMetricasOrd(a).disp - getMetricasOrd(b).disp) || cmpTexto(a.titulo, b.titulo);
+                    case "entregues_desc":
+                        return (getMetricasOrd(b).ent - getMetricasOrd(a).ent) || cmpTexto(a.titulo, b.titulo);
+                    case "total_desc":
+                        return (getMetricasOrd(b).total - getMetricasOrd(a).total) || cmpTexto(a.titulo, b.titulo);
+                    case "foto_first": {
+                        const fa = a.foto_b64 ? 0 : 1;
+                        const fb = b.foto_b64 ? 0 : 1;
+                        return (fa - fb) || cmpTexto(a.titulo, b.titulo);
+                    }
+                    case "cat_az":
+                        return cmpTexto(a.categoria || "Geral", b.categoria || "Geral") || cmpTexto(a.titulo, b.titulo);
+                    case "az":
+                    default:
+                        return cmpTexto(a.titulo, b.titulo);
+                }
+            });
 
             if (!filtradas.length) {
                 grid.innerHTML = `<div class="col-span-full card-gp p-10 text-center text-sm font-bold text-slate-400">Nenhuma ferramenta cadastrada no controle PCM. Clique em <strong>Cadastrar Ferramenta</strong> ou importe da aba <strong>Todo o Banco Sankhya ERP</strong>.</div>`;
