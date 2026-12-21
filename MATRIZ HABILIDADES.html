@@ -700,6 +700,60 @@
                         </div>
                     </section>
 
+                    <!-- ==================== PAGE 8: GOVERNANÇA & SIGILO (EXCLUSIVA ADMIN MASTER) ==================== -->
+                    <section id="view-governanca" aria-label="Governança e Sigilo da Matriz" class="hidden space-y-5 max-w-6xl mx-auto">
+                        <div class="glass-card p-6 rounded-3xl space-y-4">
+                            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                                <div>
+                                    <p class="text-xs font-bold uppercase tracking-widest text-amber-600 mb-1">Admin Master • Controle de Sigilo & Alçadas</p>
+                                    <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900">Governança de Visualização, Calibração & PDI</h1>
+                                    <p class="text-xs text-slate-500 mt-0.5">Defina exatamente quem pode ver autoavaliações de terceiros, calibrar notas e gerenciar PDIs. Por padrão, usuários (inclusive perfil Admin sem Master) só enxergam o próprio perfil.</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" onclick="aplicarPresetHierarquiaCepera()" class="btn-touch bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 py-2.5 px-4 text-xs shadow-sm">
+                                        <span>Aplicar Hierarquia Padrão Cepêra</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                                    <div id="govKpiTotal" class="text-2xl font-extrabold text-slate-900">0</div>
+                                    <div class="text-[11px] font-bold text-slate-500">Colaboradores Ativos</div>
+                                </div>
+                                <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80">
+                                    <div id="govKpiGestores" class="text-2xl font-extrabold text-emerald-700">0</div>
+                                    <div class="text-[11px] font-bold text-emerald-800">Gestores / Avaliadores</div>
+                                </div>
+                                <div class="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200/80">
+                                    <div id="govKpiVisualizadores" class="text-2xl font-extrabold text-sky-700">0</div>
+                                    <div class="text-[11px] font-bold text-sky-800">Visualizadores</div>
+                                </div>
+                                <div class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80">
+                                    <div id="govKpiProprio" class="text-2xl font-extrabold text-amber-800">0</div>
+                                    <div class="text-[11px] font-bold text-amber-900">Sigiloso (Só Próprio)</div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
+                                <input type="text" id="govFiltroBusca" oninput="renderGovernancaMatriz()" class="input-clean py-2 text-xs" placeholder="Buscar colaborador, login ou cargo...">
+                                <select id="govFiltroNivel" onchange="renderGovernancaMatriz()" class="input-clean py-2 text-xs font-bold">
+                                    <option value="">Todos os Níveis de Alçada</option>
+                                    <option value="gestor">Gestor / Avaliador</option>
+                                    <option value="visualizador">Visualizador</option>
+                                    <option value="proprio">Sigiloso (Só Próprio)</option>
+                                </select>
+                                <select id="govFiltroOrigem" onchange="renderGovernancaMatriz()" class="input-clean py-2 text-xs font-bold">
+                                    <option value="">Todas as Origens</option>
+                                    <option value="personalizado">Apenas Personalizados</option>
+                                    <option value="padrao">Apenas Regra Padrão</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="listaGovernancaContainer" class="space-y-3"></div>
+                    </section>
+
                 </main>
             </div>
         </div>
@@ -1133,13 +1187,114 @@
         </div>
     </div>
 
+    <!-- MODAL CONFIGURAR ALÇADA INDIVIDUAL (GOVERNANÇA ADMIN MASTER) -->
+    <div id="modalEditarGovernancaMh" role="dialog" aria-modal="true" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-2xl sm:rounded-3xl rounded-t-3xl p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-amber-600">Governança • Alçada & Sigilo</span>
+                    <h2 id="govModalTituloUser" class="text-lg font-extrabold text-slate-900">Configurar Permissões</h2>
+                    <div id="govModalSubUser" class="text-xs font-bold text-slate-500"></div>
+                </div>
+                <button type="button" onclick="fecharModal('modalEditarGovernancaMh')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+            </div>
+
+            <form onsubmit="salvarAlcadaUsuarioGovernanca(event)" class="space-y-4 text-xs">
+                <input type="hidden" id="govEditUserId" value="">
+
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-2">1. Nível de Acesso na Matriz *</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <label class="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 hover:border-amber-400 cursor-pointer flex items-start gap-2">
+                            <input type="radio" name="govNivelRadio" value="proprio" onchange="onGovNivelModalChange()" class="mt-0.5 accent-amber-600">
+                            <div>
+                                <div class="font-extrabold text-slate-900">🔒 Só Próprio</div>
+                                <div class="text-[10px] text-slate-500 leading-snug">Vê apenas própria Autoavaliação, próprio PDI e Radar.</div>
+                            </div>
+                        </label>
+                        <label class="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 hover:border-sky-400 cursor-pointer flex items-start gap-2">
+                            <input type="radio" name="govNivelRadio" value="visualizador" onchange="onGovNivelModalChange()" class="mt-0.5 accent-sky-600">
+                            <div>
+                                <div class="font-extrabold text-slate-900">👁️ Visualizador</div>
+                                <div class="text-[10px] text-slate-500 leading-snug">Consulta Matriz/Radar/PDI do escopo sem calibrar.</div>
+                            </div>
+                        </label>
+                        <label class="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 hover:border-emerald-400 cursor-pointer flex items-start gap-2">
+                            <input type="radio" name="govNivelRadio" value="gestor" onchange="onGovNivelModalChange()" class="mt-0.5 accent-emerald-600">
+                            <div>
+                                <div class="font-extrabold text-slate-900">✅ Gestor / Avaliador</div>
+                                <div class="text-[10px] text-slate-500 leading-snug">Vê Autoavaliações, Calibra e gera PDI do escopo.</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div id="govModalBlocoDetalhes" class="space-y-4">
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div class="text-[10px] font-extrabold uppercase text-slate-500">2. Permissões Granulares</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <label class="flex items-center gap-2 p-2 rounded-xl bg-white border border-slate-200 cursor-pointer">
+                                <input type="checkbox" id="govChkVerAuto" onchange="atualizarPreviewGovModal()" class="accent-indigo-600">
+                                <span class="font-bold text-slate-700">Ver Autoavaliação de terceiros</span>
+                            </label>
+                            <label class="flex items-center gap-2 p-2 rounded-xl bg-white border border-slate-200 cursor-pointer">
+                                <input type="checkbox" id="govChkVerMatriz" onchange="atualizarPreviewGovModal()" class="accent-sky-600">
+                                <span class="font-bold text-slate-700">Acessar Matriz Geral & Árvore (leitura)</span>
+                            </label>
+                            <label id="wrapGovChkCalibrar" class="flex items-center gap-2 p-2 rounded-xl bg-white border border-slate-200 cursor-pointer">
+                                <input type="checkbox" id="govChkCalibrar" onchange="atualizarPreviewGovModal()" class="accent-emerald-600">
+                                <span class="font-bold text-slate-700">Calibrar notas (Prática / Teórica)</span>
+                            </label>
+                            <label id="wrapGovChkPdi" class="flex items-center gap-2 p-2 rounded-xl bg-white border border-slate-200 cursor-pointer">
+                                <input type="checkbox" id="govChkPdi" onchange="atualizarPreviewGovModal()" class="accent-rose-600">
+                                <span class="font-bold text-slate-700">Criar / Gerenciar PDI (GUT)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div class="text-[10px] font-extrabold uppercase text-slate-500">3. Equipes Liberadas (Escopo Principal)</div>
+                        <div id="govModalEquipesBox" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="p-3 rounded-2xl bg-emerald-50/40 border border-emerald-200/80 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[10px] font-extrabold uppercase text-emerald-800">4A. + Liberar Pessoas Extras</span>
+                                <input type="text" id="govBuscaExtras" oninput="filtrarChipsGovModal('extras')" class="input-clean py-1 px-2 text-[11px] !w-28" placeholder="Filtrar...">
+                            </div>
+                            <div id="govModalExtrasBox" class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-1.5 rounded-xl bg-white border border-emerald-100"></div>
+                        </div>
+                        <div class="p-3 rounded-2xl bg-rose-50/40 border border-rose-200/80 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[10px] font-extrabold uppercase text-rose-800">4B. 🚫 Bloquear Pessoas (Sigilo)</span>
+                                <input type="text" id="govBuscaBloq" oninput="filtrarChipsGovModal('bloq')" class="input-clean py-1 px-2 text-[11px] !w-28" placeholder="Filtrar...">
+                            </div>
+                            <div id="govModalBloqBox" class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-1.5 rounded-xl bg-white border border-rose-100"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="govModalPreviewAlcance" class="p-3 rounded-2xl bg-sky-50 border border-sky-200 text-[11px] font-bold text-sky-900"></div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="restaurarPadraoUsuarioGovernanca()" class="btn-touch bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs">Restaurar Padrão</button>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="fecharModal('modalEditarGovernancaMh')" class="btn-touch bg-slate-100 text-slate-700 text-xs">Cancelar</button>
+                        <button type="submit" class="btn-pill-dark text-xs">Salvar Alçada</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- TOAST NOTIFICATIONS -->
     <div id="toastStack" aria-live="polite" class="fixed bottom-4 right-4 z-[9999] space-y-2 pointer-events-none"></div>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { initializeFirestore, collection, addDoc, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeFirestore, collection, addDoc, onSnapshot, doc, updateDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // ================= ARMAZENAMENTO SEGURO (IMUNE A SANDBOX DO GOOGLE SITES) =================
         const memStore = {};
@@ -1168,8 +1323,10 @@
 
         const DEFAULT_ADMIN = { id: 'default_admin', nome: 'Administrador PCM', user: 'admin', pass: 'admin', role: 'Admin' };
         const refMasterCfgMh = doc(db, "pcm_config", "admin_master");
+        const refMatrizGovMh = doc(db, "pcm_config", "matriz_governanca");
         const DEFAULT_MASTER_HASH_MH = "7c2cce436d043699877f19ad8a6aef78dc5b1f167d97fbfa5d316885c2150a59";
         let customMasterHashMh = null;
+        let matrizGovCfg = { regras: {} };
 
         const PACOTE_BASE_SKILLS = [
             // --- ELÉTRICA ---
@@ -1341,7 +1498,7 @@
 
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape') {
-                ['modalHabilidade', 'modalCalibrarCelula', 'modalPdiGUT', 'modalFunc', 'modalEspacoUsuario', 'modalAtalhos', 'modalAdminMasterMh'].forEach(fecharModal);
+                ['modalHabilidade', 'modalCalibrarCelula', 'modalPdiGUT', 'modalFunc', 'modalEspacoUsuario', 'modalAtalhos', 'modalAdminMasterMh', 'modalEditarGovernancaMh'].forEach(fecharModal);
                 return;
             }
             if ((e.ctrlKey || e.metaKey) && (e.key === '?' || e.key === '/')) {
@@ -1495,7 +1652,7 @@
 
             // Handshake de sincronização com o Portal Central (mantém tela de carregamento até o banco sincronizar)
             const _syncPortalDone = new Set();
-            const _SYNC_PORTAL_REQ = ['linhas', 'func'];
+            const _SYNC_PORTAL_REQ = ['linhas', 'func', 'gov'];
             let _syncPortalReadySent = false;
             function _postPortalSync(msg) {
                 try { if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*'); } catch (_) {}
@@ -1523,11 +1680,27 @@
                 }
                 atualizarBadgeMasterMh();
                 if (usuarioLogado) {
+                    reconstruirMenuNavegacao(false);
                     aplicarTravasVisuaisDeSeguranca();
-                    const viewCat = document.getElementById('view-catalogo');
-                    if (viewCat && !viewCat.classList.contains('hidden')) renderCatalogoArvore();
+                    rotearTelas();
                 }
             }, function() {});
+
+            onSnapshot(refMatrizGovMh, function(snap) {
+                if (snap.exists() && snap.data() && snap.data().regras && typeof snap.data().regras === 'object') {
+                    matrizGovCfg = { ...snap.data(), regras: { ...snap.data().regras } };
+                } else {
+                    matrizGovCfg = { regras: {} };
+                }
+                if (usuarioLogado) {
+                    reconstruirMenuNavegacao(false);
+                    aplicarTravasVisuaisDeSeguranca();
+                    rotearTelas();
+                }
+                marcarSyncPortal('gov', 'Governança & Sigilo', snap);
+            }, function() {
+                marcarSyncPortal('gov', 'Governança & Sigilo');
+            });
 
             onSnapshot(refLinhas, function(snap) {
                 const temp = [];
@@ -1663,10 +1836,10 @@
                 try { window.sessionStorage.setItem('cepera_admin_master_auth', hash); } catch (_) {}
                 fecharModal('modalAdminMasterMh');
                 atualizarBadgeMasterMh();
+                reconstruirMenuNavegacao(false);
                 aplicarTravasVisuaisDeSeguranca();
-                const viewCat = document.getElementById('view-catalogo');
-                if (viewCat && !viewCat.classList.contains('hidden')) renderCatalogoArvore();
-                showToast("🔓 Admin Master ativado! Gestão de perguntas liberada.");
+                rotearTelas();
+                showToast("🔓 Admin Master ativado! Governança, Equipe e Árvore liberadas.");
             } else {
                 if (err) {
                     err.innerText = 'Senha Admin Master incorreta.';
@@ -1677,10 +1850,11 @@
         window.desativarAdminMasterMh = function() {
             try { window.sessionStorage.removeItem('cepera_admin_master_auth'); } catch (_) {}
             atualizarBadgeMasterMh();
+            reconstruirMenuNavegacao(false);
             aplicarTravasVisuaisDeSeguranca();
-            const viewCat = document.getElementById('view-catalogo');
-            if (viewCat && !viewCat.classList.contains('hidden')) renderCatalogoArvore();
-            showToast("🔒 Modo Admin Master travado (Árvore em somente leitura).");
+            garantirAbaAtualPermitida();
+            rotearTelas();
+            showToast("🔒 Modo Admin Master travado (regras de sigilo aplicadas).");
         };
 
         // --- CLASSIFICAÇÃO DE EQUIPES & MOTOR DE DIRECIONAMENTO EM 3 NÍVEIS ---
@@ -1786,24 +1960,165 @@
             return mapa[esp] || 'bg-slate-100 text-slate-700';
         }
 
+        // --- MOTOR ZERO-TRUST DE GOVERNANÇA, SIGILO E ALÇADAS POR USUÁRIO ---
+        const EQUIPES_GOVERNANCA_MH = [
+            'Todas',
+            'Mecânica',
+            'Elétrica',
+            'Administrativo / PCM',
+            'Liderança / Supervisão',
+            'Almoxarifado',
+            'Utilidades / Predial'
+        ];
+
+        function getRegraPadraoParaUsuario(u) {
+            if (!u) {
+                return { nivel: 'proprio', equipes: [], pessoas_extras: [], pessoas_bloqueadas: [], ver_auto_terceiros: false, calibrar: false, gerenciar_pdi: false, ver_matriz: false, origem: 'padrao' };
+            }
+            const r = normStrMh(u.role);
+            if (r === 'gerente' || r.includes('coordenador')) {
+                return { nivel: 'gestor', equipes: ['Todas'], pessoas_extras: [], pessoas_bloqueadas: [], ver_auto_terceiros: true, calibrar: true, gerenciar_pdi: true, ver_matriz: true, origem: 'padrao' };
+            }
+            if (r === 'supervisor mecanica') {
+                return { nivel: 'gestor', equipes: ['Mecânica'], pessoas_extras: [], pessoas_bloqueadas: [], ver_auto_terceiros: true, calibrar: true, gerenciar_pdi: true, ver_matriz: true, origem: 'padrao' };
+            }
+            if (r === 'supervisor eletrica') {
+                return { nivel: 'gestor', equipes: ['Elétrica'], pessoas_extras: [], pessoas_bloqueadas: [], ver_auto_terceiros: true, calibrar: true, gerenciar_pdi: true, ver_matriz: true, origem: 'padrao' };
+            }
+            if (r.includes('supervisor') && (r.includes('utilid') || r.includes('predial'))) {
+                return { nivel: 'gestor', equipes: ['Utilidades / Predial'], pessoas_extras: [], pessoas_bloqueadas: [], ver_auto_terceiros: true, calibrar: true, gerenciar_pdi: true, ver_matriz: true, origem: 'padrao' };
+            }
+            if (r.includes('supervisor') && r.includes('pcm')) {
+                const idsGerentes = listaFunc.filter(function(f) { return normStrMh(f.role) === 'gerente'; }).map(function(f) { return f.id; });
+                return { nivel: 'gestor', equipes: ['Administrativo / PCM'], pessoas_extras: [], pessoas_bloqueadas: idsGerentes, ver_auto_terceiros: true, calibrar: true, gerenciar_pdi: true, ver_matriz: true, origem: 'padrao' };
+            }
+            // Zero Trust: Analistas (mesmo com role='Admin' sem Master), PCM, Almoxarifado e Técnicos veem APENAS o próprio perfil
+            return { nivel: 'proprio', equipes: [], pessoas_extras: [], pessoas_bloqueadas: [], ver_auto_terceiros: false, calibrar: false, gerenciar_pdi: false, ver_matriz: false, origem: 'padrao' };
+        }
+
+        function getRegraEfetivaUsuario(u, considerarMasterAtivo) {
+            const usarMaster = (considerarMasterAtivo !== false);
+            if (!u) return getRegraPadraoParaUsuario(null);
+            if (usarMaster && usuarioLogado && u.id === usuarioLogado.id && isMasterAtivoMh()) {
+                return {
+                    isMaster: true,
+                    nivel: 'gestor',
+                    equipes: ['Todas'],
+                    pessoas_extras: [],
+                    pessoas_bloqueadas: [],
+                    ver_auto_terceiros: true,
+                    calibrar: true,
+                    gerenciar_pdi: true,
+                    ver_matriz: true,
+                    origem: 'master'
+                };
+            }
+            const custom = matrizGovCfg && matrizGovCfg.regras ? matrizGovCfg.regras[u.id] : null;
+            if (custom && typeof custom === 'object') {
+                const nivel = ['proprio', 'visualizador', 'gestor'].includes(custom.nivel) ? custom.nivel : 'proprio';
+                return {
+                    isMaster: false,
+                    nivel: nivel,
+                    equipes: Array.isArray(custom.equipes) ? [...custom.equipes] : [],
+                    pessoas_extras: Array.isArray(custom.pessoas_extras) ? [...custom.pessoas_extras] : [],
+                    pessoas_bloqueadas: Array.isArray(custom.pessoas_bloqueadas) ? [...custom.pessoas_bloqueadas] : [],
+                    ver_auto_terceiros: nivel !== 'proprio' && Boolean(custom.ver_auto_terceiros),
+                    calibrar: nivel === 'gestor' && Boolean(custom.calibrar),
+                    gerenciar_pdi: nivel === 'gestor' && Boolean(custom.gerenciar_pdi),
+                    ver_matriz: nivel !== 'proprio' && Boolean(custom.ver_matriz),
+                    origem: 'personalizado'
+                };
+            }
+            return { ...getRegraPadraoParaUsuario(u), isMaster: false };
+        }
+
+        function usuarioPodeVerAlvo(avaliador, alvo, regraParam) {
+            if (!avaliador || !alvo) return false;
+            const regra = regraParam || getRegraEfetivaUsuario(avaliador, true);
+            if (regra.isMaster) return true;
+            if (alvo.id === avaliador.id) return true;
+            if (regra.nivel === 'proprio') return false;
+            if (Array.isArray(regra.pessoas_bloqueadas) && regra.pessoas_bloqueadas.includes(alvo.id)) return false;
+            if (Array.isArray(regra.pessoas_extras) && regra.pessoas_extras.includes(alvo.id)) return true;
+
+            const eqs = Array.isArray(regra.equipes) ? regra.equipes : [];
+            if (eqs.includes('Todas')) return true;
+            if (eqs.length === 0) return false;
+            const areasAlvo = getAreasDoColaborador(alvo);
+            return eqs.some(function(eq) {
+                return areasAlvo.includes(eq) || normStrMh(eq) === normStrMh(alvo.role);
+            });
+        }
+
+        function getColaboradoresPermitidosPara(avaliador, espFiltro, incluirProprio, considerarMasterAtivo) {
+            if (!avaliador) return [];
+            const regra = getRegraEfetivaUsuario(avaliador, considerarMasterAtivo !== false);
+            const todos = getColaboradoresMatriz(espFiltro || 'Todas');
+            const permitidos = todos.filter(function(f) {
+                if (incluirProprio === false && f.id === avaliador.id) return false;
+                return usuarioPodeVerAlvo(avaliador, f, regra);
+            });
+            if (incluirProprio !== false && !permitidos.some(function(f) { return f.id === avaliador.id; })) {
+                if (!espFiltro || espFiltro === 'Todas' || espFiltro === 'Geral' || getAreasDoColaborador(avaliador).includes(espFiltro) || normStrMh(avaliador.role) === normStrMh(espFiltro)) {
+                    permitidos.unshift(avaliador);
+                }
+            }
+            return permitidos;
+        }
+
+        function getRegraLogado() { return getRegraEfetivaUsuario(usuarioLogado, true); }
+        function podeVerAutoTerceiros() { const r = getRegraLogado(); return Boolean(r.isMaster || (r.nivel !== 'proprio' && r.ver_auto_terceiros)); }
+        function podeAcessarMatrizGeral() { const r = getRegraLogado(); return Boolean(r.isMaster || (r.nivel !== 'proprio' && r.ver_matriz)); }
+        function podeCalibrar() { const r = getRegraLogado(); return Boolean(r.isMaster || (r.nivel === 'gestor' && r.calibrar)); }
+        function podeGerenciarPdi() { const r = getRegraLogado(); return Boolean(r.isMaster || (r.nivel === 'gestor' && r.gerenciar_pdi)); }
+        function podeVerCatalogo() { const r = getRegraLogado(); return Boolean(r.isMaster || podeAcessarMatrizGeral() || podeCalibrar()); }
+        function podeAcessarGestao() { return Boolean(podeAcessarMatrizGeral() || podeCalibrar() || podeGerenciarPdi() || podeVerAutoTerceiros()); }
+
+        function podeVerAutoDe(idAlvo) {
+            if (!usuarioLogado) return false;
+            if (idAlvo === usuarioLogado.id) return true;
+            if (!podeVerAutoTerceiros()) return false;
+            const alvo = listaFunc.find(function(f) { return f.id === idAlvo; });
+            return Boolean(alvo && usuarioPodeVerAlvo(usuarioLogado, alvo, getRegraLogado()));
+        }
+
+        function podeCalibrarAlvo(alvoObj) {
+            if (!usuarioLogado || !alvoObj || !podeCalibrar()) return false;
+            const r = getRegraLogado();
+            if (r.isMaster) return true;
+            if (alvoObj.id === usuarioLogado.id) return false;
+            return usuarioPodeVerAlvo(usuarioLogado, alvoObj, r);
+        }
+
+        function podeGerenciarPdiDe(alvoObj) {
+            if (!usuarioLogado || !alvoObj || !podeGerenciarPdi()) return false;
+            const r = getRegraLogado();
+            if (r.isMaster) return true;
+            return usuarioPodeVerAlvo(usuarioLogado, alvoObj, r);
+        }
+
         // Oculta/exibe botões administrativos e trava de Admin Master automaticamente
         function aplicarTravasVisuaisDeSeguranca() {
             if (!usuarioLogado) return;
-            const gestor = isGestor(usuarioLogado.role);
             const admin = isPerfilAdmin(usuarioLogado.role);
             const master = isMasterAtivoMh();
+            const verCat = podeVerCatalogo();
+            const verMat = podeAcessarMatrizGeral();
+            const cal = podeCalibrar();
+            const pdiGestao = podeGerenciarPdi();
+            const temVisaoEquipe = podeAcessarGestao();
 
-            const seletoresGestor = [
-                'button[onclick="switchTab(\'catalogo\')"]',
-                'button[onclick="switchTab(\'calibracao\')"]',
-                'button[onclick="switchTab(\'matriz\')"]',
-                'button[onclick="abrirModalNovoPdiManual()"]',
-                'button[onclick="imprimirRelatorioPdiGUT()"]',
-                'button[onclick="gerarPdiAutomaticoDoTecnico()"]'
+            const mapaBotoes = [
+                { sel: 'button[onclick="switchTab(\'catalogo\')"]', ok: verCat },
+                { sel: 'button[onclick="switchTab(\'calibracao\')"]', ok: cal },
+                { sel: 'button[onclick="switchTab(\'matriz\')"]', ok: verMat },
+                { sel: 'button[onclick="abrirModalNovoPdiManual()"]', ok: pdiGestao },
+                { sel: 'button[onclick="gerarPdiAutomaticoDoTecnico()"]', ok: pdiGestao },
+                { sel: 'button[onclick="imprimirRelatorioPdiGUT()"]', ok: temVisaoEquipe }
             ];
-            seletoresGestor.forEach(function(sel) {
-                document.querySelectorAll(sel).forEach(function(el) {
-                    if (gestor) el.classList.remove('hidden');
+            mapaBotoes.forEach(function(item) {
+                document.querySelectorAll(item.sel).forEach(function(el) {
+                    if (item.ok) el.classList.remove('hidden');
                     else el.classList.add('hidden');
                 });
             });
@@ -1831,7 +2146,7 @@
 
             const selPdiTec = document.getElementById('pdiFiltroTecnico');
             if (selPdiTec) {
-                selPdiTec.disabled = !gestor;
+                selPdiTec.disabled = !temVisaoEquipe;
             }
         }
 
@@ -1899,6 +2214,73 @@
             }
         };
 
+        let abaAtualMh = null;
+
+        function abaPermitidaParaLogado(t) {
+            if (!usuarioLogado) return false;
+            if (t === 'autoavaliacao' || t === 'pdi' || t === 'dashboard') return true;
+            if (t === 'matriz') return podeAcessarMatrizGeral();
+            if (t === 'calibracao') return podeCalibrar();
+            if (t === 'catalogo') return podeVerCatalogo();
+            if (t === 'equipe' || t === 'governanca') return isMasterAtivoMh();
+            return false;
+        }
+
+        function reconstruirMenuNavegacao(abrirAbaPadrao) {
+            if (!usuarioLogado) return;
+            const rail = document.getElementById('desktopRailNav');
+            const mob = document.getElementById('mobileTabNav');
+            if (!rail || !mob) return;
+
+            const temGestao = podeAcessarGestao();
+            const verMat = podeAcessarMatrizGeral();
+            const cal = podeCalibrar();
+            const verCat = podeVerCatalogo();
+            const master = isMasterAtivoMh();
+
+            const itens = [];
+            if (temGestao) {
+                itens.push({ id: 'dashboard', railTxt: 'Painel', mobTxt: 'Painel', svg: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>' });
+                if (verMat) itens.push({ id: 'matriz', railTxt: 'Matriz', mobTxt: 'Matriz', svg: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>' });
+                if (cal) itens.push({ id: 'calibracao', railTxt: 'Calibrar', mobTxt: 'Calibrar', svg: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>' });
+                itens.push({ id: 'pdi', railTxt: 'PDI (GUT)', mobTxt: 'PDI (GUT)', svg: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>' });
+                if (verCat) itens.push({ id: 'catalogo', railTxt: 'Árvore', mobTxt: 'Árvore', svg: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>' });
+                itens.push({ id: 'autoavaliacao', railTxt: 'Autoaval.', mobTxt: 'Autoaval.', svg: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>' });
+                if (master) {
+                    itens.push({ id: 'governanca', railTxt: 'Sigilo', mobTxt: 'Governança', extraCls: '!border-amber-300', svg: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>' });
+                    itens.push({ id: 'equipe', railTxt: 'Equipe', mobTxt: 'Equipe', svg: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>' });
+                }
+            } else {
+                itens.push({ id: 'autoavaliacao', railTxt: 'Autoaval.', mobTxt: 'Minha Autoavaliação', svg: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>' });
+                itens.push({ id: 'pdi', railTxt: 'Meu PDI', mobTxt: 'Meu PDI', svg: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>' });
+                itens.push({ id: 'dashboard', railTxt: 'Meu Radar', mobTxt: 'Meu Radar 360°', svg: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/>' });
+            }
+
+            rail.innerHTML = itens.map(function(it) {
+                const act = abaAtualMh === it.id ? ' active' : '';
+                return '<button type="button" onclick="switchTab(\'' + it.id + '\')" id="rail-' + it.id + '" class="rail-btn ' + (it.extraCls || '') + act + '">' +
+                    '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">' + it.svg + '</svg>' +
+                    '<span>' + it.railTxt + '</span>' +
+                '</button>';
+            }).join('');
+
+            mob.innerHTML = itens.map(function(it) {
+                const act = abaAtualMh === it.id ? ' active' : '';
+                return '<button type="button" onclick="switchTab(\'' + it.id + '\')" id="mob-' + it.id + '" class="mob-tab' + act + '">' + it.mobTxt + '</button>';
+            }).join('');
+
+            if (abrirAbaPadrao) {
+                switchTab(temGestao ? 'dashboard' : 'autoavaliacao');
+            }
+        }
+
+        function garantirAbaAtualPermitida() {
+            if (!usuarioLogado) return;
+            if (!abaAtualMh || !abaPermitidaParaLogado(abaAtualMh)) {
+                switchTab(podeAcessarGestao() ? 'dashboard' : 'autoavaliacao');
+            }
+        }
+
         function setUsuarioLogado(u) {
             usuarioLogado = u;
             carregarPreferenciasUsuario(u);
@@ -1909,104 +2291,31 @@
             const greet = document.getElementById('dashGreetingName');
             if (greet) greet.innerText = u.nome.split(' ')[0];
 
-            const espSupInit = getEspecialidadeRestritaSupervisor();
             const selMatInit = document.getElementById('matFiltroEsp');
-            if (selMatInit) {
-                selMatInit.value = espSupInit !== 'Todas' ? espSupInit : 'Todas';
-            }
+            if (selMatInit) selMatInit.value = 'Todas';
 
             aplicarTravasVisuaisDeSeguranca();
-
-            const rail = document.getElementById('desktopRailNav');
-            const mob = document.getElementById('mobileTabNav');
-
-            if (isGestor(u.role)) {
-                const btnEquipeRail = isPerfilAdmin(u.role)
-                    ? '<button type="button" onclick="switchTab(\'equipe\')" id="rail-equipe" class="rail-btn">' +
-                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>' +
-                        '<span>Equipe</span>' +
-                      '</button>'
-                    : '';
-
-                rail.innerHTML =
-                    '<button type="button" onclick="switchTab(\'dashboard\')" id="rail-dashboard" class="rail-btn active">' +
-                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>' +
-                        '<span>Painel</span>' +
-                    '</button>' +
-                    '<button type="button" onclick="switchTab(\'matriz\')" id="rail-matriz" class="rail-btn">' +
-                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>' +
-                        '<span>Matriz</span>' +
-                    '</button>' +
-                    '<button type="button" onclick="switchTab(\'calibracao\')" id="rail-calibracao" class="rail-btn">' +
-                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' +
-                        '<span>Calibrar</span>' +
-                    '</button>' +
-                    '<button type="button" onclick="switchTab(\'pdi\')" id="rail-pdi" class="rail-btn">' +
-                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>' +
-                        '<span>PDI (GUT)</span>' +
-                    '</button>' +
-                    '<button type="button" onclick="switchTab(\'catalogo\')" id="rail-catalogo" class="rail-btn">' +
-                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>' +
-                        '<span>Árvore</span>' +
-                    '</button>' +
-                    '<button type="button" onclick="switchTab(\'autoavaliacao\')" id="rail-autoavaliacao" class="rail-btn">' +
-                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>' +
-                        '<span>Autoaval.</span>' +
-                    '</button>' +
-                    btnEquipeRail;
-
-                mob.innerHTML =
-                    '<button type="button" onclick="switchTab(\'dashboard\')" id="mob-dashboard" class="mob-tab active">Painel</button>' +
-                    '<button type="button" onclick="switchTab(\'matriz\')" id="mob-matriz" class="mob-tab">Matriz</button>' +
-                    '<button type="button" onclick="switchTab(\'calibracao\')" id="mob-calibracao" class="mob-tab">Calibrar</button>' +
-                    '<button type="button" onclick="switchTab(\'pdi\')" id="mob-pdi" class="mob-tab">PDI (GUT)</button>' +
-                    '<button type="button" onclick="switchTab(\'catalogo\')" id="mob-catalogo" class="mob-tab">Árvore</button>' +
-                    '<button type="button" onclick="switchTab(\'autoavaliacao\')" id="mob-autoavaliacao" class="mob-tab">Autoaval.</button>' +
-                    (isPerfilAdmin(u.role) ? '<button type="button" onclick="switchTab(\'equipe\')" id="mob-equipe" class="mob-tab">Equipe</button>' : '');
-
-                switchTab('dashboard');
-            } else {
-                rail.innerHTML =
-                    '<button type="button" onclick="switchTab(\'autoavaliacao\')" id="rail-autoavaliacao" class="rail-btn active">' +
-                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>' +
-                        '<span>Autoaval.</span>' +
-                    '</button>' +
-                    '<button type="button" onclick="switchTab(\'pdi\')" id="rail-pdi" class="rail-btn">' +
-                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>' +
-                        '<span>Meu PDI</span>' +
-                    '</button>' +
-                    '<button type="button" onclick="switchTab(\'dashboard\')" id="rail-dashboard" class="rail-btn">' +
-                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/></svg>' +
-                        '<span>Meu Radar</span>' +
-                    '</button>';
-
-                mob.innerHTML =
-                    '<button type="button" onclick="switchTab(\'autoavaliacao\')" id="mob-autoavaliacao" class="mob-tab active">Minha Autoavaliação</button>' +
-                    '<button type="button" onclick="switchTab(\'pdi\')" id="mob-pdi" class="mob-tab">Meu PDI</button>' +
-                    '<button type="button" onclick="switchTab(\'dashboard\')" id="mob-dashboard" class="mob-tab">Meu Radar 360°</button>';
-
-                switchTab('autoavaliacao');
-            }
+            reconstruirMenuNavegacao(true);
             rotearTelas();
         }
 
-        // TRAVA RÍGIDA DE ROTEAMENTO ENTRE TELAS
+        // TRAVA RÍGIDA DE ROTEAMENTO ENTRE TELAS (ZERO TRUST)
         window.switchTab = function(t) {
             if (!usuarioLogado) return;
 
-            // Bloqueia Manutentor de acessar abas de gestão/calibração/catálogo/matriz/equipe
-            if (!isGestor(usuarioLogado.role) && ['matriz', 'calibracao', 'catalogo', 'equipe'].indexOf(t) !== -1) {
-                return;
-            }
-            // Bloqueia Supervisor de acessar aba Equipe (exclusiva do Admin / Gerente)
-            if (t === 'equipe' && !isPerfilAdmin(usuarioLogado.role)) {
-                showToast("Acesso restrito ao Administrador / Gerente PCM.", "error");
+            if (!abaPermitidaParaLogado(t)) {
+                if (t === 'equipe' || t === 'governanca') {
+                    showToast("🔒 Aba exclusiva do Admin Master ativo.", "error");
+                } else {
+                    showToast("🔒 Sem permissão de governança para acessar esta tela.", "error");
+                }
                 return;
             }
 
+            abaAtualMh = t;
             aplicarTravasVisuaisDeSeguranca();
 
-            ['dashboard', 'matriz', 'autoavaliacao', 'calibracao', 'pdi', 'catalogo', 'equipe'].forEach(function(id) {
+            ['dashboard', 'matriz', 'autoavaliacao', 'calibracao', 'pdi', 'catalogo', 'equipe', 'governanca'].forEach(function(id) {
                 const el = document.getElementById('view-' + id);
                 if (el) el.classList.add('hidden');
                 const rb = document.getElementById('rail-' + id);
@@ -2028,10 +2337,12 @@
             if (t === 'pdi') initPdiView();
             if (t === 'catalogo') renderCatalogoArvore();
             if (t === 'equipe') renderEquipe();
+            if (t === 'governanca') renderGovernancaMatriz();
         };
 
         function rotearTelas() {
             if (!usuarioLogado) return;
+            garantirAbaAtualPermitida();
             aplicarTravasVisuaisDeSeguranca();
             if (!document.getElementById('view-dashboard').classList.contains('hidden')) renderDashboard();
             if (!document.getElementById('view-matriz').classList.contains('hidden')) initMatrizView();
@@ -2040,6 +2351,7 @@
             if (!document.getElementById('view-pdi').classList.contains('hidden')) initPdiView();
             if (!document.getElementById('view-catalogo').classList.contains('hidden')) renderCatalogoArvore();
             if (!document.getElementById('view-equipe').classList.contains('hidden')) renderEquipe();
+            if (!document.getElementById('view-governanca').classList.contains('hidden')) renderGovernancaMatriz();
         }
 
         // ================= MOTOR DE CÁLCULO DA MATRIZ (PESOS 20% AUTO / 50% PRÁTICA / 30% TEÓRICA) =================
@@ -2095,21 +2407,23 @@
         // ================= PAGE 1: DASHBOARD & GRÁFICO RADAR =================
         function renderDashboard() {
             aplicarTravasVisuaisDeSeguranca();
-            const espSup = getEspecialidadeRestritaSupervisor();
-            const tecnicos = !isGestor(usuarioLogado.role)
-                ? [usuarioLogado]
-                : getTecnicosManutencao(espSup);
+            const temVisaoEquipe = podeAcessarGestao();
+            const tecnicos = temVisaoEquipe
+                ? getColaboradoresPermitidosPara(usuarioLogado, 'Todas', true)
+                : [usuarioLogado];
 
             const selRadar = document.getElementById('dashSelectTecnicoRadar');
             const prevRadar = selRadar.value;
-            if (!isGestor(usuarioLogado.role)) {
+            if (!temVisaoEquipe || tecnicos.length <= 1) {
                 selRadar.innerHTML = '<option value="' + usuarioLogado.id + '">Meu Radar (' + escapeHtml(usuarioLogado.nome) + ')</option>';
                 selRadar.disabled = true;
             } else {
                 selRadar.disabled = false;
-                selRadar.innerHTML = '<option value="EQUIPE">Média Geral (' + tecnicos.length + ' colab.)</option>' +
+                const valido = prevRadar === 'EQUIPE' || tecnicos.some(function(t) { return t.id === prevRadar; });
+                const selVal = valido ? prevRadar : 'EQUIPE';
+                selRadar.innerHTML = '<option value="EQUIPE" ' + (selVal === 'EQUIPE' ? 'selected' : '') + '>Média da Alçada (' + tecnicos.length + ' colab.)</option>' +
                     tecnicos.map(function(t) {
-                        return '<option value="' + t.id + '" ' + (t.id === prevRadar ? 'selected' : '') + '>' + escapeHtml(t.nome) + ' (' + escapeHtml(t.role) + ')</option>';
+                        return '<option value="' + t.id + '" ' + (t.id === selVal ? 'selected' : '') + '>' + escapeHtml(t.nome) + ' (' + escapeHtml(t.role) + ')</option>';
                     }).join('');
             }
 
@@ -2138,7 +2452,7 @@
                 });
             });
 
-            if (isGestor(usuarioLogado.role)) {
+            if (temVisaoEquipe && tecnicos.length > 1) {
                 listaSkills.forEach(function(sk) {
                     const tecsCompativeis = tecnicos.filter(function(t) {
                         return skillAplicaAoColaborador(sk, t);
@@ -2165,8 +2479,9 @@
             document.getElementById('kpiSubAvaliacoes').innerText = totalCalibradas + ' avaliações calibradas';
             document.getElementById('kpiTotalGaps').innerText = totalGaps;
             document.getElementById('kpiMultiplicadores').innerText = totalMult;
-            document.getElementById('kpiTotalSkills').innerText = isGestor(usuarioLogado.role) ? listaSkills.length : getSkillsParaColaborador(usuarioLogado).length;
-            const pdiBaseKpi = isGestor(usuarioLogado.role) ? listaPdi : listaPdi.filter(function(p) { return p.id_tecnico === usuarioLogado.id; });
+            document.getElementById('kpiTotalSkills').innerText = podeVerCatalogo() ? listaSkills.length : getSkillsParaColaborador(usuarioLogado).length;
+            const idsPermitidosKpi = new Set(tecnicos.map(function(t) { return t.id; }));
+            const pdiBaseKpi = listaPdi.filter(function(p) { return idsPermitidosKpi.has(p.id_tecnico); });
             document.getElementById('kpiSubPdiAtivos').innerText = pdiBaseKpi.filter(function(p) { return p.status !== 'Concluído'; }).length + ' ações ativas no PDI';
 
             const boxGargalos = document.getElementById('dashListaGargalos');
@@ -2230,17 +2545,14 @@
             });
         }
 
-        // ================= PAGE 2: MATRIZ GERAL DE HABILIDADES (EXCLUSIVA GESTOR) =================
+        // ================= PAGE 2: MATRIZ GERAL DE HABILIDADES (RESPEITA GOVERNANÇA) =================
         window.initMatrizView = function() {
-            if (!exigirPermissaoGestor()) return;
-            const espRestrita = getEspecialidadeRestritaSupervisor();
-            const selEsp = document.getElementById('matFiltroEsp');
-            if (espRestrita !== 'Todas') {
-                selEsp.value = espRestrita;
-                selEsp.disabled = true;
-            } else {
-                selEsp.disabled = false;
+            if (!podeAcessarMatrizGeral()) {
+                showToast("🔒 Sem permissão de governança para acessar a Matriz Geral.", "error");
+                return;
             }
+            const selEsp = document.getElementById('matFiltroEsp');
+            if (selEsp) selEsp.disabled = false;
             onMatFiltroEspChange(true);
         };
 
@@ -2248,12 +2560,10 @@
             const esp = document.getElementById('matFiltroEsp').value;
             const selGr = document.getElementById('matFiltroGrupo');
             const prev = keep ? selGr.value : '';
-            const colabs = getColaboradoresMatriz(esp);
-            const base = esp === 'Todas'
-                ? listaSkills
-                : listaSkills.filter(function(s) {
-                    return s.especialidade === esp || s.especialidade === 'Geral' || colabs.some(function(c) { return skillAplicaAoColaborador(s, c); });
-                });
+            const colabs = getColaboradoresPermitidosPara(usuarioLogado, esp, true);
+            const base = listaSkills.filter(function(s) {
+                return colabs.some(function(c) { return skillAplicaAoColaborador(s, c); });
+            });
             const grupos = [...new Set(base.map(function(s) { return s.grupo; }))].filter(Boolean).sort(function(a, b) {
                 return a.localeCompare(b, 'pt-BR', { numeric: true });
             });
@@ -2264,13 +2574,13 @@
         };
 
         window.renderMatrizGeral = function() {
-            if (!isGestor(usuarioLogado.role)) return;
+            if (!podeAcessarMatrizGeral()) return;
             const esp = document.getElementById('matFiltroEsp').value;
             const grupo = document.getElementById('matFiltroGrupo').value;
             const modo = document.getElementById('matModoExibicao').value;
             const busca = (document.getElementById('matFiltroBusca').value || '').trim().toLowerCase();
 
-            const tecnicos = getColaboradoresMatriz(esp);
+            const tecnicos = getColaboradoresPermitidosPara(usuarioLogado, esp, true);
             let skills = listaSkills.filter(function(s) {
                 if (tecnicos.length > 0 && tecnicos.some(function(t) { return skillAplicaAoColaborador(s, t); })) return true;
                 return esp === 'Todas' || s.especialidade === esp || s.especialidade === 'Geral';
@@ -2363,14 +2673,16 @@
         };
 
         window.abrirModalCalibrarCelula = function(idTec, idSkill) {
-            if (!exigirPermissaoGestor()) return;
             const tec = listaFunc.find(function(f) { return f.id === idTec; });
             const sk = listaSkills.find(function(s) { return s.id === idSkill; });
             if (!tec || !sk) return;
 
-            const espRestrita = getEspecialidadeRestritaSupervisor();
-            if (espRestrita !== 'Todas' && !getAreasDoColaborador(tec).includes(espRestrita) && normStrMh(tec.role) !== normStrMh(espRestrita)) {
-                showToast("Você só pode calibrar colaboradores da sua equipe (" + espRestrita + ").", "error");
+            if (!podeCalibrarAlvo(tec)) {
+                if (tec.id === usuarioLogado.id) {
+                    showToast("🔒 Auto-calibração bloqueada: apenas seu gestor ou Admin Master pode calibrar sua nota.", "error");
+                } else {
+                    showToast("🔒 Modo Visualização: você não tem permissão para calibrar este colaborador.", "error");
+                }
                 return;
             }
 
@@ -2411,8 +2723,12 @@
 
         window.salvarCalibracaoCelulaModal = async function(e) {
             e.preventDefault();
-            if (!exigirPermissaoGestor()) return;
             const idTec = document.getElementById('celCalTecId').value;
+            const tec = listaFunc.find(function(f) { return f.id === idTec; });
+            if (!tec || !podeCalibrarAlvo(tec)) {
+                showToast("🔒 Acesso negado para calibrar este colaborador.", "error");
+                return;
+            }
             const idSkill = document.getElementById('celCalSkillId').value;
             const nota_auto = Number(document.getElementById('celNotaAuto').value);
             const nota_pratica = Number(document.getElementById('celNotaPratica').value);
@@ -2438,33 +2754,43 @@
             }
         };
 
-        // ================= PAGE 3: AUTOAVALIAÇÃO DO COLABORADOR =================
+        // ================= PAGE 3: AUTOAVALIAÇÃO DO COLABORADOR (SIGILO TOTAL) =================
         window.initAutoavaliacaoView = function() {
             const wrapSel = document.getElementById('wrapSelectTecAutoAdmin');
             const selTec = document.getElementById('selTecAutoAdmin');
-            if (isGestor(usuarioLogado.role)) {
+            const podeVerOutros = podeVerAutoTerceiros();
+            const outros = podeVerOutros
+                ? getColaboradoresPermitidosPara(usuarioLogado, 'Todas', false)
+                : [];
+
+            if (podeVerOutros && outros.length > 0) {
                 wrapSel.classList.remove('hidden');
-                const outros = getColaboradoresMatriz(getEspecialidadeRestritaSupervisor()).filter(function(t) {
-                    return t.id !== usuarioLogado.id;
-                });
-                const prev = selTec.value || usuarioLogado.id;
-                const optProprio = '<option value="' + usuarioLogado.id + '" ' + (prev === usuarioLogado.id ? 'selected' : '') + '>★ Minha Autoavaliação: ' + escapeHtml(usuarioLogado.nome) + ' (' + escapeHtml(usuarioLogado.role) + ')</option>';
+                const prevVal = selTec.value;
+                const prevPermitido = prevVal === usuarioLogado.id || outros.some(function(t) { return t.id === prevVal; });
+                const selFinal = prevPermitido ? prevVal : usuarioLogado.id;
+                const optProprio = '<option value="' + usuarioLogado.id + '" ' + (selFinal === usuarioLogado.id ? 'selected' : '') + '>★ Minha Autoavaliação: ' + escapeHtml(usuarioLogado.nome) + ' (' + escapeHtml(usuarioLogado.role) + ')</option>';
                 const optsOutros = outros.map(function(t) {
-                    return '<option value="' + t.id + '" ' + (t.id === prev ? 'selected' : '') + '>Visualizar: ' + escapeHtml(t.nome) + ' (' + escapeHtml(t.role) + ')</option>';
+                    return '<option value="' + t.id + '" ' + (t.id === selFinal ? 'selected' : '') + '>👁️ Consultar: ' + escapeHtml(t.nome) + ' (' + escapeHtml(t.role) + ')</option>';
                 }).join('');
                 selTec.innerHTML = optProprio + optsOutros;
             } else {
                 wrapSel.classList.add('hidden');
+                selTec.innerHTML = '<option value="' + usuarioLogado.id + '" selected>' + escapeHtml(usuarioLogado.nome) + '</option>';
             }
             renderAutoavaliacao();
         };
 
         window.renderAutoavaliacao = function() {
             const selId = document.getElementById('selTecAutoAdmin').value;
-            const gestor = isGestor(usuarioLogado.role);
-            const tecAlvo = gestor
+            const master = isMasterAtivoMh();
+            const vendoTerceiroPermitido = (selId && selId !== usuarioLogado.id && podeVerAutoDe(selId));
+            const tecAlvo = vendoTerceiroPermitido
                 ? (listaFunc.find(function(f) { return f.id === selId; }) || usuarioLogado)
                 : usuarioLogado;
+
+            const vendoProprio = (tecAlvo.id === usuarioLogado.id);
+            const modoConsultaTerceiro = (!vendoProprio && !master);
+            const gestor = podeAcessarGestao();
 
             const container = document.getElementById('listaBlocosAutoavaliacao');
             if (!tecAlvo) {
@@ -2482,12 +2808,19 @@
             document.getElementById('autoProgTexto').innerText = respondidas + ' / ' + skills.length + ' respondidas (' + pct + '%)';
             document.getElementById('autoProgBarra').style.width = pct + '%';
 
+            const bannerConsulta = modoConsultaTerceiro
+                ? '<div class="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 text-xs font-bold text-sky-900 flex items-center gap-2.5">' +
+                      '<span class="text-base">👁️</span>' +
+                      '<span>Modo Consulta — Você está visualizando a autoavaliação de <strong>' + escapeHtml(tecAlvo.nome) + '</strong> (' + escapeHtml(tecAlvo.role) + '). Para atribuir notas técnicas, utilize a aba <strong>Calibrar</strong>.</span>' +
+                  '</div>'
+                : '';
+
             const grupos = [...new Set(skills.map(function(s) { return s.grupo; }))].filter(Boolean);
-            container.innerHTML = grupos.map(function(gr) {
+            container.innerHTML = bannerConsulta + grupos.map(function(gr) {
                 const itens = skills.filter(function(s) { return s.grupo === gr; });
                 const rows = itens.map(function(sk) {
                     const r = obterAvaliacaoConsolidada(tecAlvo.id, sk);
-                    const bloqueadoParaTecnico = (!gestor && r.temCalibracao);
+                    const bloqueadoParaTecnico = modoConsultaTerceiro || (!master && r.temCalibracao);
 
                     const opcoes = [
                         { n: 0, lbl: '0 • Não conheço' },
@@ -2551,14 +2884,14 @@
 
         window.salvarNotaAutoRapida = async function(idTec, idSkill, valor) {
             if (!usuarioLogado) return;
-            const gestor = isGestor(usuarioLogado.role);
-            if (!gestor && idTec !== usuarioLogado.id) {
-                showToast("Acesso negado: você só pode registrar sua própria autoavaliação.", "error");
+            const master = isMasterAtivoMh();
+            if (!master && idTec !== usuarioLogado.id) {
+                showToast("🔒 Acesso negado: apenas o próprio colaborador (ou Admin Master) pode alterar a autoavaliação.", "error");
                 return;
             }
             const atual = mapaAvaliacoes[idTec + '_' + idSkill] || {};
-            if (!gestor && atual.nota_pratica !== undefined && atual.nota_pratica !== null) {
-                showToast("Esta competência já foi validada pelo supervisor e está bloqueada.", "error");
+            if (!master && atual.nota_pratica !== undefined && atual.nota_pratica !== null) {
+                showToast("Esta competência já foi calibrada pela gestão e está bloqueada.", "error");
                 return;
             }
             const payload = {};
@@ -2575,18 +2908,24 @@
             }
         };
 
-        // ================= PAGE 4: CALIBRAÇÃO EM LOTE PELO SUPERVISOR (EXCLUSIVA GESTOR) =================
+        // ================= PAGE 4: CALIBRAÇÃO EM LOTE (RESPEITA GOVERNANÇA) =================
         window.initCalibracaoView = function() {
-            if (!exigirPermissaoGestor()) return;
-            const espSup = getEspecialidadeRestritaSupervisor();
-            const tecs = getTecnicosManutencao(espSup);
+            if (!podeCalibrar()) {
+                showToast("🔒 Você não possui permissão de calibração na governança.", "error");
+                return;
+            }
+            const tecs = getColaboradoresPermitidosPara(usuarioLogado, 'Todas', isMasterAtivoMh());
             const selTec = document.getElementById('calSelectTecnico');
             const prev = selTec.value;
-            selTec.innerHTML = tecs.map(function(t) {
-                return '<option value="' + t.id + '" ' + (t.id === prev ? 'selected' : '') + '>' + escapeHtml(t.nome) + ' (' + t.role + ')</option>';
-            }).join('');
+            selTec.innerHTML = tecs.length > 0
+                ? tecs.map(function(t) {
+                    return '<option value="' + t.id + '" ' + (t.id === prev ? 'selected' : '') + '>' + escapeHtml(t.nome) + ' (' + escapeHtml(t.role) + ')</option>';
+                }).join('')
+                : '<option value="">Nenhum colaborador sob sua alçada</option>';
 
-            const grupos = [...new Set(listaSkills.map(function(s) { return s.grupo; }))].filter(Boolean).sort();
+            const grupos = [...new Set(listaSkills.map(function(s) { return s.grupo; }))].filter(Boolean).sort(function(a, b) {
+                return a.localeCompare(b, 'pt-BR', { numeric: true });
+            });
             const selGr = document.getElementById('calFiltroGrupo');
             const prevGr = selGr.value;
             selGr.innerHTML = '<option value="">Todos os Pilares / Grupos</option>' + grupos.map(function(g) {
@@ -2597,12 +2936,12 @@
         };
 
         window.renderCalibracaoSupervisor = function() {
-            if (!isGestor(usuarioLogado.role)) return;
+            if (!podeCalibrar()) return;
             const idTec = document.getElementById('calSelectTecnico').value;
             const tec = listaFunc.find(function(f) { return f.id === idTec; });
             const container = document.getElementById('listaCalibracaoContainer');
-            if (!tec) {
-                container.innerHTML = '<div class="p-8 text-center text-slate-400 font-bold">Selecione um colaborador acima.</div>';
+            if (!tec || !podeCalibrarAlvo(tec)) {
+                container.innerHTML = '<div class="p-8 text-center text-slate-400 font-bold">Selecione um colaborador sob sua alçada acima.</div>';
                 return;
             }
 
@@ -2674,7 +3013,11 @@
         };
 
         window.salvarLinhaCalibracao = async function(idTec, idSkill, autoFallback) {
-            if (!exigirPermissaoGestor()) return;
+            const tec = listaFunc.find(function(f) { return f.id === idTec; });
+            if (!tec || !podeCalibrarAlvo(tec)) {
+                showToast("🔒 Acesso negado para calibrar este colaborador.", "error");
+                return;
+            }
             const nota_pratica = Number(document.getElementById('calP_' + idSkill).value);
             const nota_teorica = Number(document.getElementById('calT_' + idSkill).value);
             const avAtual = mapaAvaliacoes[idTec + '_' + idSkill];
@@ -2698,10 +3041,12 @@
         };
 
         window.gerarPdiAutomaticoDoTecnico = async function() {
-            if (!exigirPermissaoGestor()) return;
             const idTec = document.getElementById('calSelectTecnico').value;
             const tec = listaFunc.find(function(f) { return f.id === idTec; });
-            if (!tec) return;
+            if (!tec || !podeGerenciarPdiDe(tec)) {
+                showToast("🔒 Você não tem permissão para gerar PDI para este colaborador.", "error");
+                return;
+            }
 
             const skills = getSkillsParaColaborador(tec);
             const pdiAtualTec = Array.isArray(tec.mh_pdi) ? [...tec.mh_pdi] : [];
@@ -2768,14 +3113,18 @@
         window.initPdiView = function() {
             aplicarTravasVisuaisDeSeguranca();
             const selTec = document.getElementById('pdiFiltroTecnico');
-            if (!isGestor(usuarioLogado.role)) {
+            const temVisaoEquipe = podeAcessarGestao();
+            const permitidos = temVisaoEquipe
+                ? getColaboradoresPermitidosPara(usuarioLogado, 'Todas', true)
+                : [usuarioLogado];
+
+            if (!temVisaoEquipe || permitidos.length <= 1) {
                 selTec.innerHTML = '<option value="' + usuarioLogado.id + '">Meu PDI (' + escapeHtml(usuarioLogado.nome) + ')</option>';
                 selTec.disabled = true;
             } else {
                 selTec.disabled = false;
                 const prev = selTec.value;
-                const tecs = getTecnicosManutencao(getEspecialidadeRestritaSupervisor());
-                selTec.innerHTML = '<option value="">Todos os Colaboradores</option>' + tecs.map(function(t) {
+                selTec.innerHTML = '<option value="">Todos na Minha Alçada (' + permitidos.length + ')</option>' + permitidos.map(function(t) {
                     return '<option value="' + t.id + '" ' + (t.id === prev ? 'selected' : '') + '>' + escapeHtml(t.nome) + ' (' + escapeHtml(t.role) + ')</option>';
                 }).join('');
             }
@@ -2787,21 +3136,15 @@
             const fSt = document.getElementById('pdiFiltroStatus').value;
             const busca = (document.getElementById('pdiFiltroBusca').value || '').trim().toLowerCase();
 
-            let itens = [...listaPdi];
-            const espRestrita = getEspecialidadeRestritaSupervisor();
+            const temVisaoEquipe = podeAcessarGestao();
+            const permitidos = temVisaoEquipe
+                ? getColaboradoresPermitidosPara(usuarioLogado, 'Todas', true)
+                : [usuarioLogado];
+            const idsPermitidos = new Set(permitidos.map(function(t) { return t.id; }));
 
-            if (!isGestor(usuarioLogado.role)) {
-                itens = itens.filter(function(p) { return p.id_tecnico === usuarioLogado.id; });
-            } else {
-                if (espRestrita !== 'Todas') {
-                    itens = itens.filter(function(p) {
-                        const fObj = listaFunc.find(function(x) { return x.id === p.id_tecnico; }) || { role: p.role_tecnico };
-                        return getAreasDoColaborador(fObj).includes(espRestrita) || normStrMh(p.role_tecnico) === normStrMh(espRestrita);
-                    });
-                }
-                if (fTec) {
-                    itens = itens.filter(function(p) { return p.id_tecnico === fTec; });
-                }
+            let itens = listaPdi.filter(function(p) { return idsPermitidos.has(p.id_tecnico); });
+            if (temVisaoEquipe && fTec) {
+                itens = itens.filter(function(p) { return p.id_tecnico === fTec; });
             }
             if (fSt) itens = itens.filter(function(p) { return p.status === fSt; });
             if (busca) {
@@ -2821,7 +3164,8 @@
                 const stClass = p.status === 'Concluído' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
                 const nvAtual = (p.nivel_atual !== undefined && p.nivel_atual !== null) ? p.nivel_atual : 0;
 
-                const blocoGestor = isGestor(usuarioLogado.role)
+                const alvoObjPdi = listaFunc.find(function(x) { return x.id === p.id_tecnico; }) || { id: p.id_tecnico, role: p.role_tecnico };
+                const blocoGestor = podeGerenciarPdiDe(alvoObjPdi)
                     ? '<div class="pt-3 border-t border-slate-100 space-y-2">' +
                         '<select onchange="atualizarStatusPdi(\'' + p.id_tecnico + '\', \'' + p.id + '\', this.value)" class="input-clean py-2 text-xs font-extrabold">' +
                             '<option value="Pendente" ' + (p.status === 'Pendente' ? 'selected' : '') + '>Status: Pendente</option>' +
@@ -2853,9 +3197,11 @@
         };
 
         window.atualizarStatusPdi = async function(idTec, idPdi, novoSt) {
-            if (!exigirPermissaoGestor()) return;
             const tec = listaFunc.find(function(f) { return f.id === idTec; });
-            if (!tec || !Array.isArray(tec.mh_pdi)) return;
+            if (!tec || !Array.isArray(tec.mh_pdi) || !podeGerenciarPdiDe(tec)) {
+                showToast("🔒 Sem permissão para alterar PDI deste colaborador.", "error");
+                return;
+            }
 
             const novaLista = tec.mh_pdi.map(function(item) {
                 return item.id === idPdi ? { ...item, status: novoSt } : item;
@@ -2882,10 +3228,13 @@
         };
 
         window.abrirModalNovoPdiManual = function() {
-            if (!exigirPermissaoGestor()) return;
-            const tecs = getTecnicosManutencao(getEspecialidadeRestritaSupervisor());
+            if (!podeGerenciarPdi()) {
+                showToast("🔒 Você não tem permissão para criar ações de PDI.", "error");
+                return;
+            }
+            const tecs = getColaboradoresPermitidosPara(usuarioLogado, 'Todas', true);
             document.getElementById('pdiInputTecnico').innerHTML = tecs.map(function(t) {
-                return '<option value="' + t.id + '">' + escapeHtml(t.nome) + ' (' + t.role + ')</option>';
+                return '<option value="' + t.id + '">' + escapeHtml(t.nome) + ' (' + escapeHtml(t.role) + ')</option>';
             }).join('');
             document.getElementById('pdiInputSkill').innerHTML = listaSkills.map(function(s) {
                 return '<option value="' + s.id + '">[' + escapeHtml(s.especialidade) + '] ' + escapeHtml(s.titulo) + '</option>';
@@ -2926,12 +3275,14 @@
 
         window.salvarItemPdiGUT = async function(e) {
             e.preventDefault();
-            if (!exigirPermissaoGestor()) return;
             const idTec = document.getElementById('pdiInputTecnico').value;
             const idSkill = document.getElementById('pdiInputSkill').value;
             const tec = listaFunc.find(function(f) { return f.id === idTec; });
             const sk = listaSkills.find(function(s) { return s.id === idSkill; });
-            if (!tec || !sk) return;
+            if (!tec || !sk || !podeGerenciarPdiDe(tec)) {
+                showToast("🔒 Sem permissão para registrar PDI para este colaborador.", "error");
+                return;
+            }
 
             const r = obterAvaliacaoConsolidada(tec.id, sk);
             const g = Number(document.getElementById('pdiGutG').value);
@@ -3153,7 +3504,7 @@
         };
 
         window.renderCatalogoArvore = function() {
-            if (!isGestor(usuarioLogado.role)) return;
+            if (!podeVerCatalogo()) return;
             aplicarTravasVisuaisDeSeguranca();
             const master = isMasterAtivoMh();
             const esp = document.getElementById('catFiltroEsp').value;
@@ -3268,9 +3619,9 @@
             }
         };
 
-        // ================= PAGE 7: EQUIPE (EXCLUSIVA ADMIN / GERENTE) =================
+        // ================= PAGE 7: EQUIPE (EXCLUSIVA ADMIN MASTER ATIVO) =================
         window.abrirModalFuncionario = function() {
-            if (!usuarioLogado || !isPerfilAdmin(usuarioLogado.role)) return;
+            if (!exigirAdminMasterMh()) return;
             document.getElementById('fEditId').value = '';
             document.getElementById('modalFuncTitulo').innerText = 'Adicionar Colaborador';
             document.getElementById('fNome').value = '';
@@ -3281,7 +3632,7 @@
         };
 
         window.abrirModalEditarFuncionario = function(id) {
-            if (!usuarioLogado || !isPerfilAdmin(usuarioLogado.role)) return;
+            if (!exigirAdminMasterMh()) return;
             const func = listaFunc.find(function(f) { return f.id === id; });
             if (!func) return;
             document.getElementById('fEditId').value = func.id;
@@ -3295,7 +3646,7 @@
 
         window.salvarFuncionario = async function(e) {
             e.preventDefault();
-            if (!usuarioLogado || !isPerfilAdmin(usuarioLogado.role)) return;
+            if (!exigirAdminMasterMh()) return;
             const editId = document.getElementById('fEditId').value.trim();
             const data = {
                 nome: document.getElementById('fNome').value.trim(),
@@ -3314,7 +3665,7 @@
         };
 
         function renderEquipe() {
-            if (!usuarioLogado || !isPerfilAdmin(usuarioLogado.role)) return;
+            if (!isMasterAtivoMh()) return;
             const tbody = document.getElementById('tbodyEquipe');
             tbody.innerHTML = listaFunc.map(function(f) {
                 const rNorm = normStrMh(f.role);
@@ -3336,12 +3687,318 @@
             }).join('');
         }
 
-        // ================= IMPRESSÃO A4 =================
+        // ================= PAGE 8: GOVERNANÇA, SIGILO & ALÇADAS (ADMIN MASTER) =================
+        async function persistirGovernancaMatriz(novasRegras) {
+            const payload = {
+                regras: novasRegras,
+                updatedAt: Date.now(),
+                updatedBy: usuarioLogado ? usuarioLogado.nome : 'Admin Master'
+            };
+            await setDoc(refMatrizGovMh, payload, { merge: false });
+            matrizGovCfg = payload;
+        }
+
+        window.renderGovernancaMatriz = function() {
+            if (!isMasterAtivoMh()) return;
+            const colabs = getColaboradoresMatriz('Todas');
+            const busca = normStrMh(document.getElementById('govFiltroBusca')?.value || '');
+            const filtroNivel = document.getElementById('govFiltroNivel')?.value || '';
+            const filtroOrigem = document.getElementById('govFiltroOrigem')?.value || '';
+
+            let cGestor = 0, cVis = 0, cProp = 0;
+            const itens = colabs.map(function(f) {
+                const regra = getRegraEfetivaUsuario(f, false);
+                if (regra.nivel === 'gestor') cGestor++;
+                else if (regra.nivel === 'visualizador') cVis++;
+                else cProp++;
+                const visiveis = getColaboradoresPermitidosPara(f, 'Todas', false, false);
+                return { f: f, regra: regra, visiveis: visiveis };
+            });
+
+            const elTot = document.getElementById('govKpiTotal');
+            const elGes = document.getElementById('govKpiGestores');
+            const elVis = document.getElementById('govKpiVisualizadores');
+            const elPrp = document.getElementById('govKpiProprio');
+            if (elTot) elTot.innerText = colabs.length;
+            if (elGes) elGes.innerText = cGestor;
+            if (elVis) elVis.innerText = cVis;
+            if (elPrp) elPrp.innerText = cProp;
+
+            const ordemNivel = { gestor: 0, visualizador: 1, proprio: 2 };
+            const filtrados = itens.filter(function(it) {
+                if (busca && !normStrMh(it.f.nome + ' ' + it.f.role + ' ' + (it.f.user || '')).includes(busca)) return false;
+                if (filtroNivel && it.regra.nivel !== filtroNivel) return false;
+                if (filtroOrigem && it.regra.origem !== filtroOrigem) return false;
+                return true;
+            }).sort(function(a, b) {
+                return (ordemNivel[a.regra.nivel] - ordemNivel[b.regra.nivel]) || a.f.nome.localeCompare(b.f.nome, 'pt-BR');
+            });
+
+            const container = document.getElementById('listaGovernancaContainer');
+            if (!container) return;
+            if (filtrados.length === 0) {
+                container.innerHTML = '<div class="p-10 text-center text-slate-400 font-bold border-2 border-dashed border-slate-200 rounded-3xl bg-white/50">Nenhum colaborador encontrado para este filtro.</div>';
+                return;
+            }
+
+            container.innerHTML = filtrados.map(function(it) {
+                const f = it.f;
+                const r = it.regra;
+                const vis = it.visiveis;
+                const iniciais = (f.nome || 'U').split(' ').filter(Boolean).slice(0, 2).map(function(p) { return p[0].toUpperCase(); }).join('');
+
+                const pillNivel = r.nivel === 'gestor'
+                    ? '<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✅ Gestor / Avaliador</span>'
+                    : (r.nivel === 'visualizador'
+                        ? '<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800">👁️ Visualizador</span>'
+                        : '<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">🔒 Só Próprio (Sigiloso)</span>');
+
+                const pillOrigem = r.origem === 'personalizado'
+                    ? '<span class="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">Personalizado</span>'
+                    : '<span class="text-[9px] font-bold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-500">Padrão</span>';
+
+                let resumoAlcance = '🔒 Vê apenas a própria Autoavaliação, próprio PDI e Radar.';
+                if (r.nivel !== 'proprio') {
+                    const caps = [];
+                    if (r.ver_auto_terceiros) caps.push('Autoaval.');
+                    if (r.ver_matriz) caps.push('Matriz');
+                    if (r.calibrar) caps.push('Calibra');
+                    if (r.gerenciar_pdi) caps.push('PDI');
+                    const eqTxt = r.equipes.length > 0 ? r.equipes.join(', ') : 'Sem equipe fixa';
+                    const extrasTxt = r.pessoas_extras.length > 0 ? (' • +' + r.pessoas_extras.length + ' extra(s)') : '';
+                    const bloqTxt = r.pessoas_bloqueadas.length > 0 ? (' • 🚫 ' + r.pessoas_bloqueadas.length + ' bloqueado(s)') : '';
+                    resumoAlcance = '👥 Alçada: <strong>' + vis.length + ' terceiro(s)</strong> (' + escapeHtml(eqTxt) + extrasTxt + bloqTxt + ') &bull; Permissões: <strong>' + (caps.join(', ') || 'Nenhuma') + '</strong>';
+                }
+
+                return '<div class="glass-card p-4 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">' +
+                    '<div class="flex items-start gap-3 min-w-0">' +
+                        '<div class="w-10 h-10 rounded-2xl bg-slate-900 text-white font-extrabold text-xs flex items-center justify-center shrink-0">' + escapeHtml(iniciais) + '</div>' +
+                        '<div class="min-w-0 space-y-1">' +
+                            '<div class="flex flex-wrap items-center gap-1.5">' +
+                                '<span class="text-sm font-extrabold text-slate-900">' + escapeHtml(f.nome) + '</span>' +
+                                '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">' + escapeHtml(f.role) + '</span>' +
+                                pillNivel +
+                                pillOrigem +
+                            '</div>' +
+                            '<div class="text-[11px] text-slate-600">' + resumoAlcance + '</div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="flex items-center gap-2 shrink-0">' +
+                        '<button type="button" onclick="abrirModalEditarGovernanca(\'' + f.id + '\')" class="btn-touch bg-slate-900 hover:bg-slate-800 text-white py-2 px-4 text-xs">Configurar Alçada</button>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        };
+
+        window.abrirModalEditarGovernanca = function(userId) {
+            if (!exigirAdminMasterMh()) return;
+            const userObj = listaFunc.find(function(f) { return f.id === userId; });
+            if (!userObj) return;
+            const r = getRegraEfetivaUsuario(userObj, false);
+
+            document.getElementById('govEditUserId').value = userObj.id;
+            document.getElementById('govModalTituloUser').innerText = userObj.nome;
+            document.getElementById('govModalSubUser').innerText = 'Perfil atual: ' + userObj.role + ' (' + (userObj.user || '') + ')';
+
+            document.querySelectorAll('input[name="govNivelRadio"]').forEach(function(rad) {
+                rad.checked = (rad.value === r.nivel);
+            });
+            document.getElementById('govChkVerAuto').checked = Boolean(r.ver_auto_terceiros);
+            document.getElementById('govChkVerMatriz').checked = Boolean(r.ver_matriz);
+            document.getElementById('govChkCalibrar').checked = Boolean(r.calibrar);
+            document.getElementById('govChkPdi').checked = Boolean(r.gerenciar_pdi);
+
+            const setEq = new Set(r.equipes || []);
+            document.getElementById('govModalEquipesBox').innerHTML = EQUIPES_GOVERNANCA_MH.map(function(eq) {
+                const chk = setEq.has(eq) ? 'checked' : '';
+                return '<label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-slate-200 bg-white hover:border-sky-400 cursor-pointer text-[11px] font-bold text-slate-700 select-none">' +
+                    '<input type="checkbox" name="govEqChk" value="' + escapeHtml(eq) + '" ' + chk + ' onchange="atualizarPreviewGovModal()" class="accent-sky-600">' +
+                    '<span>' + escapeHtml(eq) + '</span>' +
+                '</label>';
+            }).join('');
+
+            const outros = getColaboradoresMatriz('Todas').filter(function(x) { return x.id !== userObj.id; });
+            const setExt = new Set(r.pessoas_extras || []);
+            const setBlq = new Set(r.pessoas_bloqueadas || []);
+
+            document.getElementById('govBuscaExtras').value = '';
+            document.getElementById('govBuscaBloq').value = '';
+
+            document.getElementById('govModalExtrasBox').innerHTML = outros.map(function(x) {
+                const chk = setExt.has(x.id) ? 'checked' : '';
+                const nm = x.nome.split(' ').slice(0, 2).join(' ');
+                return '<label data-gov-busca="' + escapeHtml(normStrMh(x.nome + ' ' + x.role)) + '" class="gov-chip-extras inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-emerald-200 bg-emerald-50/60 cursor-pointer text-[10px] font-bold text-slate-700 select-none">' +
+                    '<input type="checkbox" name="govExtraChk" value="' + escapeHtml(x.id) + '" ' + chk + ' onchange="atualizarPreviewGovModal()" class="accent-emerald-600">' +
+                    '<span>' + escapeHtml(nm) + ' (' + escapeHtml(x.role) + ')</span>' +
+                '</label>';
+            }).join('');
+
+            document.getElementById('govModalBloqBox').innerHTML = outros.map(function(x) {
+                const chk = setBlq.has(x.id) ? 'checked' : '';
+                const nm = x.nome.split(' ').slice(0, 2).join(' ');
+                return '<label data-gov-busca="' + escapeHtml(normStrMh(x.nome + ' ' + x.role)) + '" class="gov-chip-bloq inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-rose-200 bg-rose-50/60 cursor-pointer text-[10px] font-bold text-slate-700 select-none">' +
+                    '<input type="checkbox" name="govBloqChk" value="' + escapeHtml(x.id) + '" ' + chk + ' onchange="atualizarPreviewGovModal()" class="accent-rose-600">' +
+                    '<span>' + escapeHtml(nm) + ' (' + escapeHtml(x.role) + ')</span>' +
+                '</label>';
+            }).join('');
+
+            onGovNivelModalChange(true);
+            document.getElementById('modalEditarGovernancaMh').classList.remove('hidden');
+        };
+
+        window.filtrarChipsGovModal = function(tipo) {
+            const q = normStrMh(document.getElementById(tipo === 'extras' ? 'govBuscaExtras' : 'govBuscaBloq')?.value || '');
+            const cls = tipo === 'extras' ? '.gov-chip-extras' : '.gov-chip-bloq';
+            document.querySelectorAll(cls).forEach(function(el) {
+                const txt = el.getAttribute('data-gov-busca') || '';
+                el.style.display = (!q || txt.includes(q)) ? '' : 'none';
+            });
+        };
+
+        window.onGovNivelModalChange = function(keepChecks) {
+            const nivel = document.querySelector('input[name="govNivelRadio"]:checked')?.value || 'proprio';
+            const bloco = document.getElementById('govModalBlocoDetalhes');
+            const chkCal = document.getElementById('govChkCalibrar');
+            const chkPdi = document.getElementById('govChkPdi');
+            const wrapCal = document.getElementById('wrapGovChkCalibrar');
+            const wrapPdi = document.getElementById('wrapGovChkPdi');
+
+            if (bloco) bloco.classList.toggle('hidden', nivel === 'proprio');
+
+            if (!keepChecks) {
+                if (nivel === 'visualizador') {
+                    document.getElementById('govChkVerAuto').checked = false;
+                    document.getElementById('govChkVerMatriz').checked = true;
+                    chkCal.checked = false;
+                    chkPdi.checked = false;
+                } else if (nivel === 'gestor') {
+                    document.getElementById('govChkVerAuto').checked = true;
+                    document.getElementById('govChkVerMatriz').checked = true;
+                    chkCal.checked = true;
+                    chkPdi.checked = true;
+                }
+            }
+            const bloqueiaEscrita = (nivel !== 'gestor');
+            chkCal.disabled = bloqueiaEscrita;
+            chkPdi.disabled = bloqueiaEscrita;
+            if (bloqueiaEscrita) { chkCal.checked = false; chkPdi.checked = false; }
+            if (wrapCal) wrapCal.classList.toggle('opacity-50', bloqueiaEscrita);
+            if (wrapPdi) wrapPdi.classList.toggle('opacity-50', bloqueiaEscrita);
+
+            atualizarPreviewGovModal();
+        };
+
+        function lerRegraGovModal() {
+            const nivel = document.querySelector('input[name="govNivelRadio"]:checked')?.value || 'proprio';
+            if (nivel === 'proprio') {
+                return { nivel: 'proprio', equipes: [], pessoas_extras: [], pessoas_bloqueadas: [], ver_auto_terceiros: false, calibrar: false, gerenciar_pdi: false, ver_matriz: false };
+            }
+            const equipes = Array.from(document.querySelectorAll('input[name="govEqChk"]:checked')).map(function(el) { return el.value; });
+            const pessoas_extras = Array.from(document.querySelectorAll('input[name="govExtraChk"]:checked')).map(function(el) { return el.value; });
+            const pessoas_bloqueadas = Array.from(document.querySelectorAll('input[name="govBloqChk"]:checked')).map(function(el) { return el.value; });
+            return {
+                nivel: nivel,
+                equipes: equipes,
+                pessoas_extras: pessoas_extras,
+                pessoas_bloqueadas: pessoas_bloqueadas,
+                ver_auto_terceiros: Boolean(document.getElementById('govChkVerAuto').checked),
+                ver_matriz: Boolean(document.getElementById('govChkVerMatriz').checked),
+                calibrar: nivel === 'gestor' && Boolean(document.getElementById('govChkCalibrar').checked),
+                gerenciar_pdi: nivel === 'gestor' && Boolean(document.getElementById('govChkPdi').checked)
+            };
+        }
+
+        window.atualizarPreviewGovModal = function() {
+            const box = document.getElementById('govModalPreviewAlcance');
+            const userId = document.getElementById('govEditUserId').value;
+            const userObj = listaFunc.find(function(f) { return f.id === userId; });
+            if (!box || !userObj) return;
+
+            const regraSim = { ...lerRegraGovModal(), isMaster: false };
+            if (regraSim.nivel === 'proprio') {
+                box.className = 'p-3 rounded-2xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900';
+                box.innerText = '🔒 Modo Sigiloso: ' + userObj.nome.split(' ')[0] + ' verá APENAS a própria Autoavaliação, próprio PDI e próprio Radar.';
+                return;
+            }
+            const todos = getColaboradoresMatriz('Todas').filter(function(x) { return x.id !== userObj.id; });
+            const alcancados = todos.filter(function(alvo) { return usuarioPodeVerAlvo(userObj, alvo, regraSim); });
+            const nomes = alcancados.slice(0, 7).map(function(x) { return x.nome.split(' ')[0]; }).join(', ');
+            const extra = alcancados.length > 7 ? (' +' + (alcancados.length - 7)) : '';
+            box.className = 'p-3 rounded-2xl bg-sky-50 border border-sky-200 text-[11px] font-bold text-sky-900';
+            box.innerText = '👥 ' + userObj.nome.split(' ')[0] + ' terá acesso a ' + alcancados.length + ' terceiro(s)' + (alcancados.length > 0 ? (': ' + nomes + extra) : ' (selecione ao menos 1 equipe ou pessoa extra)') + '.';
+        };
+
+        window.salvarAlcadaUsuarioGovernanca = async function(e) {
+            e.preventDefault();
+            if (!exigirAdminMasterMh()) return;
+            const userId = document.getElementById('govEditUserId').value;
+            if (!userId) return;
+
+            const novasRegras = { ...(matrizGovCfg.regras || {}) };
+            novasRegras[userId] = lerRegraGovModal();
+            try {
+                await persistirGovernancaMatriz(novasRegras);
+                fecharModal('modalEditarGovernancaMh');
+                renderGovernancaMatriz();
+                showToast("Alçada de governança salva na nuvem!");
+            } catch (err) {
+                showToast("Erro ao salvar governança.", "error");
+            }
+        };
+
+        window.restaurarPadraoUsuarioGovernanca = async function() {
+            if (!exigirAdminMasterMh()) return;
+            const userId = document.getElementById('govEditUserId').value;
+            if (!userId) return;
+            const novasRegras = { ...(matrizGovCfg.regras || {}) };
+            delete novasRegras[userId];
+            try {
+                await persistirGovernancaMatriz(novasRegras);
+                fecharModal('modalEditarGovernancaMh');
+                renderGovernancaMatriz();
+                showToast("Usuário restaurado para a regra padrão da hierarquia.");
+            } catch (err) {
+                showToast("Erro ao restaurar padrão.", "error");
+            }
+        };
+
+        window.aplicarPresetHierarquiaCepera = async function() {
+            if (!exigirAdminMasterMh()) return;
+            if (!confirm('Aplicar Hierarquia Padrão Cepêra para todos os usuários?\n\n• Gerente / Coordenador → Gestor de todas as equipes\n• Supervisores → Gestor apenas da própria equipe (Sup. PCM bloqueado de ver Gerente)\n• Analistas (inclusive perfil Admin sem Master), Almoxarife e Técnicos → Sigiloso (Só Próprio)')) return;
+            const colabs = getColaboradoresMatriz('Todas');
+            const novasRegras = {};
+            colabs.forEach(function(f) {
+                const pad = getRegraPadraoParaUsuario(f);
+                novasRegras[f.id] = {
+                    nivel: pad.nivel,
+                    equipes: pad.equipes,
+                    pessoas_extras: pad.pessoas_extras,
+                    pessoas_bloqueadas: pad.pessoas_bloqueadas,
+                    ver_auto_terceiros: pad.ver_auto_terceiros,
+                    calibrar: pad.calibrar,
+                    gerenciar_pdi: pad.gerenciar_pdi,
+                    ver_matriz: pad.ver_matriz
+                };
+            });
+            try {
+                await persistirGovernancaMatriz(novasRegras);
+                renderGovernancaMatriz();
+                showToast("Hierarquia Padrão Cepêra aplicada e salva!");
+            } catch (err) {
+                showToast("Erro ao aplicar hierarquia padrão.", "error");
+            }
+        };
+
+        // ================= IMPRESSÃO A4 (RESPEITA GOVERNANÇA) =================
         window.imprimirProntuarioIndividual = function(origem) {
             const idTec = origem === 'calibracao'
                 ? document.getElementById('calSelectTecnico').value
-                : (isGestor(usuarioLogado.role) ? document.getElementById('selTecAutoAdmin').value : usuarioLogado.id);
+                : (podeVerAutoTerceiros() ? document.getElementById('selTecAutoAdmin').value : usuarioLogado.id);
             const tec = listaFunc.find(function(f) { return f.id === idTec; }) || usuarioLogado;
+            if (tec.id !== usuarioLogado.id && !podeVerAutoDe(tec.id) && !podeCalibrarAlvo(tec)) {
+                showToast("🔒 Sem permissão para imprimir prontuário deste colaborador.", "error");
+                return;
+            }
             const skills = getSkillsParaColaborador(tec);
 
             const rows = skills.map(function(sk) {
@@ -3364,11 +4021,18 @@
         };
 
         window.imprimirRelatorioMatrizGeral = function() {
+            if (!podeAcessarMatrizGeral()) {
+                showToast("🔒 Sem permissão para imprimir a Matriz Geral.", "error");
+                return;
+            }
             window.print();
         };
 
         window.imprimirRelatorioPdiGUT = function() {
-            const rows = listaPdi.map(function(p) {
+            const permitidos = podeAcessarGestao() ? getColaboradoresPermitidosPara(usuarioLogado, 'Todas', true) : [usuarioLogado];
+            const idsPerm = new Set(permitidos.map(function(t) { return t.id; }));
+            const pdiFiltrado = listaPdi.filter(function(p) { return idsPerm.has(p.id_tecnico); });
+            const rows = pdiFiltrado.map(function(p) {
                 const nvAt = (p.nivel_atual !== undefined && p.nivel_atual !== null) ? p.nivel_atual : 0;
                 return '<tr>' +
                     '<td style="text-align:center;font-weight:800;color:#dc2626;">' + (p.gut_score || 27) + '</td>' +
@@ -3380,7 +4044,7 @@
                     '<td style="text-align:center;font-weight:800;">' + escapeHtml(p.status) + '</td>' +
                 '</tr>';
             }).join('');
-            const html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Plano_Desenvolvimento_GUT_PCM</title><style>body{font-family:sans-serif;font-size:11px;padding:24px;color:#0f172a}h1{margin:4px 0 0;font-size:17px;text-transform:uppercase}.header{border-bottom:2.5px solid #dc2626;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#f1f5f9;font-size:9.5px;text-transform:uppercase}@media print{body{-webkit-print-color-adjust:exact}}</style></head><body><div class="header"><div><img src="CEPERA_LOGO.png" alt="Cepêra" style="height:36px;width:auto;object-fit:contain;margin-bottom:4px;"><h1>Plano de Desenvolvimento de Manutenção (Priorização GUT)</h1></div><div style="font-size:10px;color:#64748b;text-align:right;">Emissão: ' + new Date().toLocaleDateString('pt-BR') + '<br>Total de ações: ' + listaPdi.length + '</div></div><table><thead><tr><th>GUT</th><th>Técnico</th><th>Habilidade / Treinamento</th><th>Nível</th><th>Multiplicador</th><th>Prazo</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></body></html>';
+            const html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Plano_Desenvolvimento_GUT_PCM</title><style>body{font-family:sans-serif;font-size:11px;padding:24px;color:#0f172a}h1{margin:4px 0 0;font-size:17px;text-transform:uppercase}.header{border-bottom:2.5px solid #dc2626;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#f1f5f9;font-size:9.5px;text-transform:uppercase}@media print{body{-webkit-print-color-adjust:exact}}</style></head><body><div class="header"><div><img src="CEPERA_LOGO.png" alt="Cepêra" style="height:36px;width:auto;object-fit:contain;margin-bottom:4px;"><h1>Plano de Desenvolvimento de Manutenção (Priorização GUT)</h1></div><div style="font-size:10px;color:#64748b;text-align:right;">Emissão: ' + new Date().toLocaleDateString('pt-BR') + '<br>Total de ações: ' + pdiFiltrado.length + '</div></div><table><thead><tr><th>GUT</th><th>Técnico</th><th>Habilidade / Treinamento</th><th>Nível</th><th>Multiplicador</th><th>Prazo</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></body></html>';
             const win = window.open('', '_blank');
             win.document.write(html); win.document.close(); win.focus();
             setTimeout(function() { win.print(); }, 400);
