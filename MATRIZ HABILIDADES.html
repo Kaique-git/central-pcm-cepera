@@ -148,10 +148,14 @@
             box-shadow: 0 4px 10px -2px rgba(2, 132, 199, 0.25);
         }
 
-        .skill-matrix-wrap { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 1rem; background: #ffffff; }
-        .skill-table { border-collapse: collapse; min-width: 100%; }
-        .skill-table th, .skill-table td { border: 1px solid #f1f5f9; padding: 0.5rem 0.55rem; text-align: center; font-size: 0.75rem; }
-        .skill-table th { background: #f8fafc; font-weight: 800; position: sticky; top: 0; z-index: 10; color: #475569; }
+        .skill-matrix-wrap { overflow: auto; border: 1px solid #e2e8f0; border-radius: 1rem; background: #ffffff; }
+        .skill-table { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+        .skill-table th, .skill-table td { border-right: 1px solid #f1f5f9; border-bottom: 1px solid #f1f5f9; padding: 0.5rem 0.55rem; text-align: center; font-size: 0.75rem; }
+        .skill-table th { background: #f8fafc; font-weight: 800; position: sticky; top: 0; z-index: 15; color: #475569; }
+        .skill-table th.sticky-col-head { position: sticky !important; left: 0 !important; top: 0 !important; z-index: 40 !important; background: #f8fafc !important; box-shadow: 2px 0 8px -2px rgba(15, 23, 42, 0.12); }
+        .skill-table td.sticky-col-cell { position: sticky !important; left: 0 !important; z-index: 25 !important; background: #ffffff !important; box-shadow: 2px 0 8px -2px rgba(15, 23, 42, 0.10); }
+        body.theme-dark .skill-table th, body.theme-dark .skill-table th.sticky-col-head { background: #1e293b !important; color: #e2e8f0 !important; border-color: #334155 !important; }
+        body.theme-dark .skill-table td.sticky-col-cell { background: #0f172a !important; color: #f8fafc !important; border-color: #334155 !important; }
         .lvl-badge {
             width: 26px; height: 26px; border-radius: 0.55rem;
             display: inline-flex; align-items: center; justify-content: center;
@@ -1381,8 +1385,8 @@
                 </div>
             </div>
 
-            <div class="flex-1 overflow-auto p-4 sm:px-6 bg-slate-50/50">
-                <div class="skill-matrix-wrap">
+            <div class="flex-1 min-h-0 flex flex-col p-4 sm:px-6 bg-slate-50/50">
+                <div class="skill-matrix-wrap flex-1 min-h-0">
                     <table class="skill-table" id="gradeMetasTable"></table>
                 </div>
             </div>
@@ -2060,14 +2064,13 @@
             return { valor: padrao, isNA: false, origem: 'padrao', padrao: padrao };
         }
 
-        function skillAplicaAoColaborador(skill, funcObj) {
+        function skillElegivelPorEscopo(skill, funcObj) {
             if (!skill || !funcObj) return false;
-            if (getMetaDesejadaEfetiva(skill, funcObj).isNA) return false;
             const cargos = Array.isArray(skill.cargos_alvo) ? skill.cargos_alvo.filter(Boolean) : [];
             const pessoas = Array.isArray(skill.pessoas_alvo) ? skill.pessoas_alvo.filter(Boolean) : [];
 
             if (cargos.length > 0 || pessoas.length > 0 || skill.especialidade === 'Direcionado') {
-                if (pessoas.includes(funcObj.id)) return true;
+                if (funcObj.id && pessoas.includes(funcObj.id)) return true;
                 const roleNorm = normStrMh(funcObj.role);
                 const cargoNorm = normStrMh(funcObj.cargo || funcObj.funcao || '');
                 return cargos.some(function(c) {
@@ -2080,6 +2083,12 @@
             const areas = getAreasDoColaborador(funcObj);
             if (areas.includes(skill.especialidade)) return true;
             return normStrMh(funcObj.role) === normStrMh(skill.especialidade);
+        }
+
+        function skillAplicaAoColaborador(skill, funcObj) {
+            if (!skillElegivelPorEscopo(skill, funcObj)) return false;
+            if (getMetaDesejadaEfetiva(skill, funcObj).isNA) return false;
+            return true;
         }
 
         function getSkillsParaColaborador(funcObj) {
@@ -2778,7 +2787,7 @@
             }
 
             let thead = '<tr>' +
-                '<th class="text-left min-w-[270px] sticky left-0 bg-slate-50 z-20 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)]">Pilar / Competência</th>' +
+                '<th class="sticky-col-head text-left min-w-[270px]">Pilar / Competência</th>' +
                 '<th class="w-14" title="Classificação">Class.</th>' +
                 '<th class="w-14 !bg-slate-200/70 !text-slate-900" title="Nível Desejado (Meta)">Meta (D)</th>';
 
@@ -2802,7 +2811,7 @@
             skills.forEach(function(sk) {
                 const pubAlvo = descreverPublicoAlvoSkill(sk);
                 tbody += '<tr class="hover:bg-slate-50/80">' +
-                    '<td class="text-left sticky left-0 bg-white z-10 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)] py-2.5 px-3">' +
+                    '<td class="sticky-col-cell text-left py-2.5 px-3">' +
                         '<div class="flex items-center justify-between gap-1">' +
                             '<span class="text-[9px] font-extrabold uppercase text-indigo-600">' + escapeHtml(sk.grupo) + '</span>' +
                             '<div class="flex items-center gap-1">' +
@@ -3516,38 +3525,66 @@
         // ================= PAGE 6: CATÁLOGO, METAS DIFERENCIADAS & GRADE RÁPIDA (ADMIN MASTER) =================
         let skDraftMetasPessoas = {};
 
-        function popularMetasDiferenciadasModal(metasCargos, metasPessoas) {
-            const mapC = (metasCargos && typeof metasCargos === 'object') ? metasCargos : {};
-            skDraftMetasPessoas = (metasPessoas && typeof metasPessoas === 'object') ? { ...metasPessoas } : {};
+        let skDraftMetasCargos = {};
 
-            const cargos = getCargosDisponiveisMh();
+        function getEscopoAtualModalSkill() {
+            const esp = document.getElementById('skEspecialidade')?.value || 'Geral';
+            const dir = lerDirecionamentoModal();
+            return { especialidade: esp, cargos_alvo: dir.cargos_alvo, pessoas_alvo: dir.pessoas_alvo };
+        }
+
+        function popularMetasDiferenciadasModal(metasCargos, metasPessoas) {
+            if (metasCargos && typeof metasCargos === 'object') {
+                skDraftMetasCargos = { ...metasCargos };
+            }
+            if (metasPessoas && typeof metasPessoas === 'object') {
+                skDraftMetasPessoas = { ...metasPessoas };
+            }
+
+            const escopoSkill = getEscopoAtualModalSkill();
+            const cargos = getCargosDisponiveisMh().filter(function(c) {
+                return skillElegivelPorEscopo(escopoSkill, { id: '', role: c }) || Object.prototype.hasOwnProperty.call(skDraftMetasCargos, c);
+            });
             const boxC = document.getElementById('skMetasCargosBox');
             if (boxC) {
-                boxC.innerHTML = cargos.map(function(c) {
-                    const val = Object.prototype.hasOwnProperty.call(mapC, c) ? String(mapC[c]) : '';
-                    return '<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80">' +
-                        '<span class="text-[11px] font-bold text-slate-700 truncate">' + escapeHtml(c) + '</span>' +
-                        '<select data-meta-cargo="' + escapeHtml(c) + '" class="sk-meta-cargo-sel input-clean !py-1 !px-2 text-[11px] font-extrabold !w-28">' +
-                            '<option value="" ' + (val === '' ? 'selected' : '') + '>Padrão</option>' +
-                            '<option value="1" ' + (val === '1' ? 'selected' : '') + '>D = 1</option>' +
-                            '<option value="2" ' + (val === '2' ? 'selected' : '') + '>D = 2</option>' +
-                            '<option value="3" ' + (val === '3' ? 'selected' : '') + '>D = 3</option>' +
-                            '<option value="4" ' + (val === '4' ? 'selected' : '') + '>D = 4</option>' +
-                            '<option value="NA" ' + (val === 'NA' ? 'selected' : '') + '>N/A</option>' +
-                        '</select>' +
-                    '</div>';
-                }).join('');
+                if (cargos.length === 0) {
+                    boxC.innerHTML = '<span class="col-span-full text-[11px] text-slate-400 p-2">Nenhum cargo elegível para o escopo selecionado.</span>';
+                } else {
+                    boxC.innerHTML = cargos.map(function(c) {
+                        const val = Object.prototype.hasOwnProperty.call(skDraftMetasCargos, c) ? String(skDraftMetasCargos[c]) : '';
+                        return '<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80">' +
+                            '<span class="text-[11px] font-bold text-slate-700 truncate">' + escapeHtml(c) + '</span>' +
+                            '<select data-meta-cargo="' + escapeHtml(c) + '" onchange="onChangeMetaCargoSkillModal(this)" class="sk-meta-cargo-sel input-clean !py-1 !px-2 text-[11px] font-extrabold !w-28">' +
+                                '<option value="" ' + (val === '' ? 'selected' : '') + '>Padrão</option>' +
+                                '<option value="1" ' + (val === '1' ? 'selected' : '') + '>D = 1</option>' +
+                                '<option value="2" ' + (val === '2' ? 'selected' : '') + '>D = 2</option>' +
+                                '<option value="3" ' + (val === '3' ? 'selected' : '') + '>D = 3</option>' +
+                                '<option value="4" ' + (val === '4' ? 'selected' : '') + '>D = 4</option>' +
+                                '<option value="NA" ' + (val === 'NA' ? 'selected' : '') + '>N/A</option>' +
+                            '</select>' +
+                        '</div>';
+                    }).join('');
+                }
             }
 
             const selP = document.getElementById('skMetaPessoaSelect');
             if (selP) {
-                const colabs = getColaboradoresMatriz('Todas');
-                selP.innerHTML = '<option value="">Selecionar colaborador...</option>' + colabs.map(function(f) {
+                const colabs = getColaboradoresMatriz('Todas').filter(function(f) {
+                    return skillElegivelPorEscopo(escopoSkill, f);
+                });
+                selP.innerHTML = '<option value="">Selecionar colaborador elegível...</option>' + colabs.map(function(f) {
                     return '<option value="' + escapeHtml(f.id) + '">' + escapeHtml(f.nome) + ' (' + escapeHtml(f.role) + ')</option>';
                 }).join('');
             }
             renderMetasPessoasChipsModal();
         }
+
+        window.onChangeMetaCargoSkillModal = function(el) {
+            const c = el.getAttribute('data-meta-cargo');
+            if (!c) return;
+            if (el.value === '') delete skDraftMetasCargos[c];
+            else skDraftMetasCargos[c] = (el.value === 'NA') ? 'NA' : Number(el.value);
+        };
 
         function renderMetasPessoasChipsModal() {
             const box = document.getElementById('skMetasPessoasList');
@@ -3589,9 +3626,9 @@
         };
 
         window.limparMetasDiferenciadasSkillModal = function() {
-            document.querySelectorAll('.sk-meta-cargo-sel').forEach(function(el) { el.value = ''; });
+            skDraftMetasCargos = {};
             skDraftMetasPessoas = {};
-            renderMetasPessoasChipsModal();
+            popularMetasDiferenciadasModal({}, {});
         };
 
         function lerMetasDiferenciadasModal() {
@@ -3701,23 +3738,31 @@
                 return true;
             });
 
-            const colunas = gmModoAtual === 'pessoa'
+            const todasColunas = gmModoAtual === 'pessoa'
                 ? getColaboradoresMatriz(eqP).map(function(f) {
                     return { key: f.id, titulo: f.nome.split(' ').slice(0, 2).join(' '), sub: f.role, obj: f };
                 })
                 : getCargosDisponiveisMh().map(function(c) {
-                    return { key: c, titulo: c, sub: 'Cargo / Perfil', obj: null };
+                    return { key: c, titulo: c, sub: 'Cargo / Perfil', obj: { id: '', role: c } };
                 });
 
+            // Exibe APENAS cargos/pessoas que possuem ao menos 1 competência aplicável no filtro atual
+            const colunas = todasColunas.filter(function(col) {
+                return skills.some(function(sk) {
+                    const mapa = gmModoAtual === 'pessoa' ? sk.metas_por_pessoa : sk.metas_por_cargo;
+                    return skillElegivelPorEscopo(sk, col.obj) || Object.prototype.hasOwnProperty.call(mapa, col.key);
+                });
+            });
+
             if (skills.length === 0 || colunas.length === 0) {
-                table.innerHTML = '<tbody><tr><td class="p-8 text-center text-slate-400 font-bold">Nenhuma competência ou coluna encontrada para este filtro.</td></tr></tbody>';
+                table.innerHTML = '<tbody><tr><td class="p-8 text-center text-slate-400 font-bold">Nenhuma competência ou cargo aplicável encontrado para este filtro.</td></tr></tbody>';
                 return;
             }
 
             let thead = '<tr>' +
-                '<th class="text-left min-w-[260px] sticky left-0 bg-slate-50 z-20 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)]">Competência / Padrão (D)</th>';
+                '<th class="sticky-col-head text-left min-w-[270px] max-w-[320px]">Competência / Padrão (D)</th>';
             colunas.forEach(function(col) {
-                thead += '<th class="min-w-[104px]">' +
+                thead += '<th class="min-w-[122px]">' +
                     '<div class="text-[11px] font-extrabold text-slate-900 truncate">' + escapeHtml(col.titulo) + '</div>' +
                     '<div class="text-[9px] font-bold uppercase text-slate-400 truncate">' + escapeHtml(col.sub) + '</div>' +
                 '</th>';
@@ -3728,8 +3773,8 @@
             skills.forEach(function(sk) {
                 const padrao = Number(sk.desejado || 3);
                 tbody += '<tr class="hover:bg-slate-50/80">' +
-                    '<td class="text-left sticky left-0 bg-white z-10 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)] py-2 px-3">' +
-                        '<div class="flex items-center justify-between gap-1">' +
+                    '<td class="sticky-col-cell text-left py-2 px-3 max-w-[320px]">' +
+                        '<div class="flex items-center justify-between gap-1.5">' +
                             '<span class="text-[9px] font-extrabold uppercase text-indigo-600 truncate">' + escapeHtml(sk.grupo) + '</span>' +
                             '<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">Padrão D' + padrao + '</span>' +
                         '</div>' +
@@ -3738,15 +3783,23 @@
 
                 colunas.forEach(function(col) {
                     const mapa = gmModoAtual === 'pessoa' ? sk.metas_por_pessoa : sk.metas_por_cargo;
-                    const val = Object.prototype.hasOwnProperty.call(mapa, col.key) ? String(mapa[col.key]) : '';
-                    let lblPadrao = 'Padrão (D' + padrao + ')';
+                    const temOverride = Object.prototype.hasOwnProperty.call(mapa, col.key);
+                    const elegivel = skillElegivelPorEscopo(sk, col.obj) || temOverride;
+
+                    if (!elegivel) {
+                        tbody += '<td class="bg-slate-50/70 text-slate-300 font-bold text-[10px] select-none" title="Não se aplica a ' + escapeHtml(col.titulo) + '">—</td>';
+                        return;
+                    }
+
+                    const val = temOverride ? String(mapa[col.key]) : '';
+                    let lblPadrao = 'Padrão D' + padrao;
                     if (gmModoAtual === 'pessoa' && col.obj) {
                         const metaCargo = getMetaDesejadaEfetiva({ ...sk, metas_por_pessoa: {} }, col.obj);
-                        lblPadrao = metaCargo.isNA ? 'Cargo: N/A' : ('Auto (D' + metaCargo.valor + ')');
+                        lblPadrao = metaCargo.isNA ? 'Cargo N/A' : ('Auto D' + metaCargo.valor);
                     }
                     const cls = getClasseSelectGradeMeta(val, gmModoAtual);
                     tbody += '<td class="p-1.5">' +
-                        '<select onchange="alterarCelulaGradeMeta(\'' + escapeHtml(sk.id) + '\', \'' + escapeHtml(col.key) + '\', this.value, this)" class="w-full rounded-lg border px-1.5 py-1 text-[11px] font-extrabold cursor-pointer ' + cls + '">' +
+                        '<select onchange="alterarCelulaGradeMeta(\'' + escapeHtml(sk.id) + '\', \'' + escapeHtml(col.key) + '\', this.value, this)" class="w-full min-w-[106px] rounded-lg border px-2 py-1 text-[11px] font-extrabold cursor-pointer ' + cls + '">' +
                             '<option value="" ' + (val === '' ? 'selected' : '') + '>' + escapeHtml(lblPadrao) + '</option>' +
                             '<option value="1" ' + (val === '1' ? 'selected' : '') + '>D1</option>' +
                             '<option value="2" ' + (val === '2' ? 'selected' : '') + '>D2</option>' +
@@ -3854,6 +3907,7 @@
             const modoTxt = isDir ? 'Direcionamento fino ativo' : ('Escopo: ' + escapeHtml(esp));
             box.className = 'px-3 py-2 rounded-xl bg-sky-50 border border-sky-200 text-[11px] font-bold text-sky-900 flex items-center gap-1.5';
             box.innerHTML = icoModo + '<span>' + modoTxt + ' — Alcance: ' + atingidos.length + ' colaborador(es)' + (atingidos.length > 0 ? (' (' + escapeHtml(nomes + extra) + ')') : ' (nenhum perfil correspondente ainda)') + '</span>';
+            popularMetasDiferenciadasModal();
         };
 
         window.abrirModalNovaHabilidade = function() {
