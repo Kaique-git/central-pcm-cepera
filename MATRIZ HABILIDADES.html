@@ -1444,7 +1444,8 @@
             ban: '<svg class="w-3.5 h-3.5 inline-block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>',
             warn: '<svg class="w-3.5 h-3.5 inline-block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>',
             globe: '<svg class="w-3.5 h-3.5 inline-block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
-            sliders: '<svg class="w-3.5 h-3.5 inline-block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>'
+            sliders: '<svg class="w-3.5 h-3.5 inline-block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>',
+            trash: '<svg class="w-3.5 h-3.5 inline-block shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>'
         };
 
         const DEFAULT_ADMIN = { id: 'default_admin', nome: 'Administrador PCM', user: 'admin', pass: 'admin', role: 'Admin' };
@@ -3358,10 +3359,14 @@
                 return;
             }
 
+            const masterAtivoPdi = isMasterAtivoMh();
             container.innerHTML = itens.map(function(p) {
                 const gutClass = p.gut_score >= 36 ? 'bg-rose-600 text-white' : (p.gut_score >= 18 ? 'bg-amber-500 text-white' : 'bg-sky-600 text-white');
                 const stClass = p.status === 'Concluído' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
                 const nvAtual = (p.nivel_atual !== undefined && p.nivel_atual !== null) ? p.nivel_atual : 0;
+                const btnExcluirMasterPdi = masterAtivoPdi
+                    ? '<button type="button" onclick="excluirItemPdiMaster(\'' + p.id_tecnico + '\', \'' + p.id + '\')" title="Excluir ação de PDI (Admin Master)" aria-label="Excluir PDI" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors">' + ICO_MH.trash + '</button>'
+                    : '';
 
                 const alvoObjPdi = listaFunc.find(function(x) { return x.id === p.id_tecnico; }) || { id: p.id_tecnico, role: p.role_tecnico };
                 const blocoGestor = podeGerenciarPdiDe(alvoObjPdi)
@@ -3379,7 +3384,10 @@
                     '<div>' +
                         '<div class="flex items-center justify-between gap-2 mb-2">' +
                             '<span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ' + gutClass + '">GUT: ' + (p.gut_score || 27) + ' (' + p.gravidade + 'x' + p.urgencia + 'x' + p.tendencia + ')</span>' +
-                            '<span class="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ' + stClass + '">' + escapeHtml(p.status) + '</span>' +
+                            '<div class="flex items-center gap-1">' +
+                                '<span class="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ' + stClass + '">' + escapeHtml(p.status) + '</span>' +
+                                btnExcluirMasterPdi +
+                            '</div>' +
                         '</div>' +
                         '<p class="text-[10px] font-extrabold uppercase text-indigo-600">' + escapeHtml(p.grupo_skill) + '</p>' +
                         '<h3 class="text-sm font-extrabold text-slate-900 leading-snug mt-0.5">' + escapeHtml(p.titulo_skill) + '</h3>' +
@@ -3423,6 +3431,24 @@
                 showToast(novoSt === 'Concluído' ? "Treinamento concluído e nível atualizado na Matriz!" : "Status do PDI atualizado!");
             } catch (err) {
                 showToast("Erro ao atualizar PDI.", "error");
+            }
+        };
+
+        window.excluirItemPdiMaster = async function(idTec, idPdi) {
+            if (!exigirAdminMasterMh()) return;
+            const tec = listaFunc.find(function(f) { return f.id === idTec; });
+            if (!tec || !Array.isArray(tec.mh_pdi)) return;
+            const alvo = tec.mh_pdi.find(function(item) { return item.id === idPdi; });
+            if (!alvo) return;
+            const ok = confirm("Excluir esta ação de PDI?\n\nColaborador: " + tec.nome + "\nCompetência: " + (alvo.titulo_skill || "-"));
+            if (!ok) return;
+
+            const novaLista = tec.mh_pdi.filter(function(item) { return item.id !== idPdi; });
+            try {
+                await updateDoc(doc(db, "ir_funcionarios", idTec), { mh_pdi: novaLista });
+                showToast("Ação de PDI excluída.");
+            } catch (err) {
+                showToast("Erro ao excluir ação de PDI.", "error");
             }
         };
 
